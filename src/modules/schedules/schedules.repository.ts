@@ -1,0 +1,221 @@
+import { Db, Filter, ObjectId, WithId } from "mongodb";
+import {
+  AcademicYearDoc,
+  ClassDoc,
+  DayOfWeek,
+  EnrollmentDoc,
+  ScheduleDoc,
+  Semester,
+  StudentDoc,
+  SubjectDoc,
+  TeacherDoc,
+  getTenantCollections,
+} from "../../database/collections";
+
+export interface ScheduleListFilter {
+  academicYearId?: ObjectId;
+  semester?: Semester;
+  classId?: ObjectId;
+  classIds?: ObjectId[];
+  subjectId?: ObjectId;
+  teacherId?: ObjectId;
+  day?: DayOfWeek;
+}
+
+export async function listSchedules(
+  db: Db,
+  filterParams: ScheduleListFilter,
+  pagination: { page: number; limit: number }
+): Promise<{ items: WithId<ScheduleDoc>[]; total: number }> {
+  const { schedules } = getTenantCollections(db);
+  const filter: Filter<ScheduleDoc> = {};
+
+  if (filterParams.academicYearId) {
+    filter.academicYearId = filterParams.academicYearId;
+  }
+  if (filterParams.semester) {
+    filter.semester = filterParams.semester;
+  }
+  if (filterParams.classIds) {
+    filter.classId = { $in: filterParams.classIds };
+  } else if (filterParams.classId) {
+    filter.classId = filterParams.classId;
+  }
+  if (filterParams.subjectId) {
+    filter.subjectId = filterParams.subjectId;
+  }
+  if (filterParams.teacherId) {
+    filter.teacherId = filterParams.teacherId;
+  }
+  if (filterParams.day) {
+    filter.day = filterParams.day;
+  }
+
+  const skip = (pagination.page - 1) * pagination.limit;
+  const [items, total] = await Promise.all([
+    schedules
+      .find(filter)
+      .sort({ day: 1, startTime: 1 })
+      .skip(skip)
+      .limit(pagination.limit)
+      .toArray(),
+    schedules.countDocuments(filter),
+  ]);
+
+  return { items, total };
+}
+
+export async function findScheduleById(
+  db: Db,
+  id: ObjectId
+): Promise<WithId<ScheduleDoc> | null> {
+  const { schedules } = getTenantCollections(db);
+  return schedules.findOne({ _id: id });
+}
+
+export async function findOverlappingSchedule(
+  db: Db,
+  params: {
+    academicYearId: ObjectId;
+    semester: Semester;
+    day: DayOfWeek;
+    classId: ObjectId;
+    teacherId: ObjectId;
+    startTime: string;
+    endTime: string;
+    excludeId?: ObjectId;
+  }
+): Promise<WithId<ScheduleDoc> | null> {
+  const { schedules } = getTenantCollections(db);
+
+  const filter: Filter<ScheduleDoc> = {
+    academicYearId: params.academicYearId,
+    semester: params.semester,
+    day: params.day,
+    $or: [{ classId: params.classId }, { teacherId: params.teacherId }],
+    startTime: { $lt: params.endTime },
+    endTime: { $gt: params.startTime },
+  };
+
+  if (params.excludeId) {
+    filter._id = { $ne: params.excludeId };
+  }
+
+  return schedules.findOne(filter);
+}
+
+export async function createSchedule(
+  db: Db,
+  doc: Omit<ScheduleDoc, "_id">
+): Promise<WithId<ScheduleDoc>> {
+  const { schedules } = getTenantCollections(db);
+  const result = await schedules.insertOne(doc);
+  return { _id: result.insertedId, ...doc };
+}
+
+export async function updateScheduleById(
+  db: Db,
+  id: ObjectId,
+  setFields: Partial<
+    Pick<
+      ScheduleDoc,
+      | "academicYearId"
+      | "semester"
+      | "classId"
+      | "subjectId"
+      | "teacherId"
+      | "day"
+      | "startTime"
+      | "endTime"
+    >
+  >
+): Promise<WithId<ScheduleDoc> | null> {
+  const { schedules } = getTenantCollections(db);
+  return schedules.findOneAndUpdate(
+    { _id: id },
+    { $set: { ...setFields, updatedAt: new Date() } },
+    { returnDocument: "after" }
+  );
+}
+
+export async function deleteScheduleById(db: Db, id: ObjectId): Promise<boolean> {
+  const { schedules } = getTenantCollections(db);
+  const result = await schedules.deleteOne({ _id: id });
+  return result.deletedCount > 0;
+}
+
+export async function findAcademicYearById(
+  db: Db,
+  id: ObjectId
+): Promise<WithId<AcademicYearDoc> | null> {
+  const { academicYears } = getTenantCollections(db);
+  return academicYears.findOne({ _id: id });
+}
+
+export async function findClassById(
+  db: Db,
+  id: ObjectId
+): Promise<WithId<ClassDoc> | null> {
+  const { classes } = getTenantCollections(db);
+  return classes.findOne({ _id: id });
+}
+
+export async function findSubjectById(
+  db: Db,
+  id: ObjectId
+): Promise<WithId<SubjectDoc> | null> {
+  const { subjects } = getTenantCollections(db);
+  return subjects.findOne({ _id: id });
+}
+
+export async function findTeacherById(
+  db: Db,
+  id: ObjectId
+): Promise<WithId<TeacherDoc> | null> {
+  const { teachers } = getTenantCollections(db);
+  return teachers.findOne({ _id: id });
+}
+
+export async function findTeacherByUserId(
+  db: Db,
+  userId: ObjectId
+): Promise<WithId<TeacherDoc> | null> {
+  const { teachers } = getTenantCollections(db);
+  return teachers.findOne({ userId });
+}
+
+export async function findStudentByUserId(
+  db: Db,
+  userId: ObjectId
+): Promise<WithId<StudentDoc> | null> {
+  const { students } = getTenantCollections(db);
+  return students.findOne({ userId });
+}
+
+export async function findEnrollmentsByStudentId(
+  db: Db,
+  studentId: ObjectId,
+  academicYearId?: ObjectId
+): Promise<WithId<EnrollmentDoc>[]> {
+  const { enrollments } = getTenantCollections(db);
+  const filter: Filter<EnrollmentDoc> = { studentId };
+  if (academicYearId) {
+    filter.academicYearId = academicYearId;
+  }
+  return enrollments.find(filter).toArray();
+}
+
+export async function createAuditLog(
+  db: Db,
+  userId: ObjectId,
+  action: string,
+  target: string
+): Promise<void> {
+  const { auditLogs } = getTenantCollections(db);
+  await auditLogs.insertOne({
+    userId,
+    action,
+    target,
+    createdAt: new Date(),
+  });
+}
