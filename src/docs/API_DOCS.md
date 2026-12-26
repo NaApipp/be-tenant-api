@@ -1,7 +1,7 @@
 # API Documentation — Multi-Tenant School Platform (SIMS)
 
-> **Status:** `DRAFT`  
-> **Terakhir diperbarui:** 2026-12-25  
+> **Status:** `READY`  
+> **Terakhir diperbarui:** 2026-12-27  
 > **Base Path:** `/api/v1/:schoolSlug`  
 > **Timezone:** `Asia/Jakarta`  
 > **Format Tanggal / Jam:** `YYYY-MM-DD` / `HH:mm`
@@ -15,7 +15,7 @@
   ```http
   Authorization: Bearer <accessToken>
   ```
-- `:schoolSlug` menentukan database tenant sekolah (`sims_<schoolId>`).
+- `:schoolSlug` menentukan sekolah aktif (`status: "paid"` berdasarkan field `name` di DB admin) dan database tenant sekolah (`school.dbName` atau fallback `sims_<schoolId>`).
 - `schoolId` di dalam JWT **wajib sama** dengan sekolah dari `:schoolSlug` (jika tidak → `403 TENANT_MISMATCH`).
 - Role yang tersedia: `admin`, `principal`, `teacher`, `student`.
 
@@ -107,7 +107,7 @@
 | Method | Endpoint | Auth / Role | Keterangan |
 |---|---|---|---|
 | `GET` | `/accounts` | `admin` | List akun user |
-| `POST` | `/accounts/bulk` | `admin` | Buat akun massal |
+| `POST` | `/accounts/bulk` | `admin` | Aksi massal akun (`activate`, `deactivate`, `revoke_tokens`) |
 | `PATCH` | `/accounts/:id` | `admin` | Ubah status / data akun |
 
 ### 8. Invoices (`/invoices`)
@@ -180,6 +180,7 @@
 | HTTP | Code | Keterangan |
 |---|---|---|
 | `400` | `VALIDATION_ERROR` | Payload / query / params tidak sesuai skema Zod |
+| `400` | `INVALID_JSON` | Format JSON pada request body tidak valid |
 | `400` | `INVALID_OBJECT_ID` | Format ObjectId tidak valid |
 | `401` | `UNAUTHORIZED` / `INVALID_TOKEN` | Token tidak ada / tidak valid / kadaluarsa |
 | `403` | `TENANT_MISMATCH` | `schoolId` token tidak cocok dengan `:schoolSlug` |
