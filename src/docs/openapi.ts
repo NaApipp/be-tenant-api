@@ -1,12 +1,16 @@
 export const openApiSpec = {
   openapi: "3.0.3",
   info: {
-    title: "API SIMS Documentation",
+    title: "API Tenant SIMS Documentation",
     version: "1.0.0",
     description:
-      "Dokumentasi API untuk layanan SIMS (Vendor Auth, Konsultasi/Pesan, Manajemen Vendor Admin, Katalog Modul, Mitra Sekolah, Invois & Tagihan, serta Sidebar Counts).\n\n" +
-      "**Autentikasi:** Kirim token dari `/api/vendor_auth/login` pada header `Authorization: Bearer <token>`. " +
-      "Middleware `authMiddleware` memverifikasi token menggunakan `JWT_SECRET` dan menetapkan payload JWT ke `req.user` pada seluruh endpoint yang dilindungi.",
+      "Dokumentasi OpenAPI 3.0.3 untuk **Multi-Tenant School Platform (SIMS)** (`/api/v1/{schoolSlug}`).\n\n" +
+      "### Konvensi Umum\n" +
+      "- **Multi-Tenant:** `{schoolSlug}` menentukan sekolah aktif (`status: \"paid\"`) dan database tenant-nya.\n" +
+      "- **Autentikasi:** Gunakan header `Authorization: Bearer <accessToken>` dari `/api/v1/{schoolSlug}/auth/login`. " +
+      "`schoolId` di dalam JWT wajib cocok dengan `{schoolSlug}` (jika tidak → `403 TENANT_MISMATCH`).\n" +
+      "- **Role:** `admin`, `principal`, `teacher`, `student`.\n" +
+      "- **Timezone & Format:** `Asia/Jakarta`, tanggal `YYYY-MM-DD`, jam `HH:mm`, password/tanggal lahir `ddmmyy` (6 digit).",
   },
   servers: [
     {
@@ -19,45 +23,427 @@ export const openApiSpec = {
     },
   ],
   tags: [
-    {
-      name: "Health",
-      description: "Pengecekan status layanan API",
-    },
-    {
-      name: "Vendor Auth",
-      description: "Autentikasi dan manajemen akun admin vendor (`/api/vendor_auth`)",
-    },
-    {
-      name: "Message",
-      description: "Form konsultasi dan daftar pesan (`/api/message`)",
-    },
-    {
-      name: "Vendor Admin",
-      description: "Manajemen data user vendor admin (`/api/vendor_admin`)",
-    },
-    {
-      name: "Module",
-      description: "Katalog modul layanan SIMS (`/api/module`)",
-    },
-    {
-      name: "Schools",
-      description: "Manajemen sekolah mitra dan modul aktif (`/api/schools`)",
-    },
-    {
-      name: "Invoices",
-      description: "Pratinjau, penerbitan, PDF, pengingat, dan pembayaran invois (`/api/invoices`)",
-    },
-    {
-      name: "Sidebar",
-      description: "Ringkasan jumlah badge navigasi sidebar (`/api/sidebar`)",
-    },
+    { name: "Health", description: "Pengecekan status layanan API" },
+    { name: "Auth", description: "Autentikasi tenant, refresh token, logout, dan ganti password awal" },
+    { name: "Academic Years", description: "Manajemen tahun ajaran & semester aktif (admin)" },
+    { name: "Subjects", description: "Manajemen mata pelajaran (admin)" },
+    { name: "Teachers", description: "Manajemen data guru & akun guru (admin)" },
+    { name: "Students", description: "Manajemen data siswa & akun siswa (admin)" },
+    { name: "Classes", description: "Manajemen kelas, wali kelas, dan enrollment siswa (admin)" },
+    { name: "Accounts", description: "Manajemen akun user tenant (admin)" },
+    { name: "Invoices", description: "Daftar dan detail invois sekolah dari DB admin (admin, read-only)" },
+    { name: "Schedules", description: "Manajemen & daftar jadwal pelajaran" },
+    { name: "Attendances", description: "Absensi harian siswa per kelas" },
+    { name: "Grades", description: "Nilai siswa (tugas, UTS, UAS)" },
+    { name: "Journals", description: "Jurnal mengajar guru" },
+    { name: "Announcements", description: "Pengumuman sekolah berbasis target role" },
+    { name: "Principal", description: "Ringkasan dashboard kepala sekolah" },
+    { name: "Student Portal", description: "Portal agregat siswa (self-service)" },
+    { name: "Public", description: "Endpoint publik tanpa autentikasi" },
   ],
+  components: {
+    securitySchemes: {
+      bearerAuth: {
+        type: "http",
+        scheme: "bearer",
+        bearerFormat: "JWT",
+        description: "Access token JWT dari endpoint `/api/v1/{schoolSlug}/auth/login`",
+      },
+    },
+    parameters: {
+      SchoolSlug: {
+        name: "schoolSlug",
+        in: "path",
+        required: true,
+        description: "Slug atau nama sekolah aktif (contoh: `sma-testing`)",
+        schema: { type: "string", example: "sma-testing" },
+      },
+      ResourceId: {
+        name: "id",
+        in: "path",
+        required: true,
+        description: "MongoDB ObjectId 24 karakter hex",
+        schema: { type: "string", pattern: "^[a-fA-F0-9]{24}$", example: "6b2e5bc6507a1a9b1bfe4fa9" },
+      },
+      PageQuery: {
+        name: "page",
+        in: "query",
+        required: false,
+        schema: { type: "integer", minimum: 1, default: 1 },
+      },
+      LimitQuery: {
+        name: "limit",
+        in: "query",
+        required: false,
+        schema: { type: "integer", minimum: 1, maximum: 100, default: 20 },
+      },
+    },
+    schemas: {
+      MetaPagination: {
+        type: "object",
+        properties: {
+          page: { type: "integer", example: 1 },
+          limit: { type: "integer", example: 20 },
+          total: { type: "integer", example: 100 },
+        },
+      },
+      ErrorResponse: {
+        type: "object",
+        properties: {
+          success: { type: "boolean", example: false },
+          error: {
+            type: "object",
+            properties: {
+              code: { type: "string", example: "VALIDATION_ERROR" },
+              message: { type: "string", example: "Validasi input gagal." },
+            },
+          },
+        },
+      },
+      DeleteResult: {
+        type: "object",
+        properties: {
+          success: { type: "boolean", example: true },
+          data: {
+            type: "object",
+            properties: {
+              deleted: { type: "boolean", example: true },
+              id: { type: "string", example: "6b2e5bc6507a1a9b1bfe4fab" },
+            },
+          },
+        },
+      },
+      UserSummary: {
+        type: "object",
+        properties: {
+          id: { type: "string" },
+          identifier: { type: "string", example: "admin_testing" },
+          email: { type: "string", nullable: true, example: "admin.testing@sma-testing.sch.id" },
+          role: { type: "string", enum: ["admin", "principal", "teacher", "student"] },
+          status: { type: "string", enum: ["active", "inactive"] },
+          mustSetPassword: { type: "boolean" },
+          schoolId: { type: "string" },
+          schoolName: { type: "string", example: "SMA TESTING" },
+        },
+      },
+      LoginRequest: {
+        type: "object",
+        required: ["identifier", "password"],
+        properties: {
+          identifier: { type: "string", example: "admin_testing" },
+          password: { type: "string", pattern: "^\\d{6}$", example: "010190" },
+        },
+      },
+      RefreshRequest: {
+        type: "object",
+        required: ["refreshToken"],
+        properties: {
+          refreshToken: { type: "string" },
+        },
+      },
+      FirstLoginChangeRequest: {
+        type: "object",
+        required: ["currentPassword", "newPassword"],
+        properties: {
+          currentPassword: { type: "string", pattern: "^\\d{6}$", example: "150590" },
+          newPassword: { type: "string", pattern: "^\\d{6}$", example: "150591" },
+        },
+      },
+      CreateAcademicYearRequest: {
+        type: "object",
+        required: ["year"],
+        properties: {
+          year: { type: "string", pattern: "^\\d{4}/\\d{4}$", example: "2026/2027" },
+          activeSemester: { type: "string", enum: ["ganjil", "genap"], default: "ganjil" },
+          isActive: { type: "boolean", default: false },
+        },
+      },
+      UpdateAcademicYearRequest: {
+        type: "object",
+        properties: {
+          year: { type: "string", pattern: "^\\d{4}/\\d{4}$", example: "2026/2027" },
+          activeSemester: { type: "string", enum: ["ganjil", "genap"] },
+          isActive: { type: "boolean" },
+        },
+      },
+      CreateSubjectRequest: {
+        type: "object",
+        required: ["code", "name"],
+        properties: {
+          code: { type: "string", example: "MTK01" },
+          name: { type: "string", example: "Matematika" },
+        },
+      },
+      UpdateSubjectRequest: {
+        type: "object",
+        properties: {
+          code: { type: "string" },
+          name: { type: "string" },
+        },
+      },
+      CreateTeacherRequest: {
+        type: "object",
+        required: ["name", "tanggal_lahir"],
+        description: "Wajib menyertakan minimal `nip` atau `email` untuk login.",
+        properties: {
+          nip: { type: "string", example: "199001012020011001" },
+          email: { type: "string", format: "email", example: "guru@sekolah.sch.id" },
+          name: { type: "string", example: "Budi Santoso" },
+          subjectIds: { type: "array", items: { type: "string" }, default: [] },
+          tanggal_lahir: { type: "string", pattern: "^\\d{6}$", example: "150590" },
+        },
+      },
+      UpdateTeacherRequest: {
+        type: "object",
+        properties: {
+          nip: { type: "string", nullable: true },
+          email: { type: "string", format: "email", nullable: true },
+          name: { type: "string" },
+          subjectIds: { type: "array", items: { type: "string" } },
+          tanggal_lahir: { type: "string", pattern: "^\\d{6}$" },
+        },
+      },
+      CreateStudentRequest: {
+        type: "object",
+        required: ["nisn", "name", "gender", "tanggal_lahir"],
+        properties: {
+          nisn: { type: "string", example: "9900112201" },
+          name: { type: "string", example: "Andi Pratama" },
+          gender: { type: "string", enum: ["L", "P"] },
+          status: { type: "string", enum: ["active", "inactive"], default: "active" },
+          tanggal_lahir: { type: "string", pattern: "^\\d{6}$", example: "101008" },
+        },
+      },
+      UpdateStudentRequest: {
+        type: "object",
+        properties: {
+          nisn: { type: "string" },
+          name: { type: "string" },
+          gender: { type: "string", enum: ["L", "P"] },
+          status: { type: "string", enum: ["active", "inactive"] },
+          tanggal_lahir: { type: "string", pattern: "^\\d{6}$" },
+        },
+      },
+      CreateClassRequest: {
+        type: "object",
+        required: ["name", "grade", "academicYearId"],
+        properties: {
+          name: { type: "string", example: "X IPA 1" },
+          grade: { type: "string", example: "10" },
+          major: { type: "string", example: "IPA" },
+          academicYearId: { type: "string" },
+          homeroomTeacherId: { type: "string", nullable: true },
+        },
+      },
+      UpdateClassRequest: {
+        type: "object",
+        properties: {
+          name: { type: "string" },
+          grade: { type: "string" },
+          major: { type: "string", nullable: true },
+          academicYearId: { type: "string" },
+        },
+      },
+      SetHomeroomRequest: {
+        type: "object",
+        required: ["homeroomTeacherId"],
+        properties: {
+          homeroomTeacherId: { type: "string", nullable: true },
+        },
+      },
+      AddClassStudentsRequest: {
+        type: "object",
+        required: ["studentIds"],
+        properties: {
+          studentIds: { type: "array", minItems: 1, maxItems: 100, items: { type: "string" } },
+        },
+      },
+      UpdateAccountRequest: {
+        type: "object",
+        properties: {
+          status: { type: "string", enum: ["active", "inactive"] },
+          role: { type: "string", enum: ["admin", "principal", "teacher", "student"] },
+          email: { type: "string", format: "email", nullable: true },
+          password: { type: "string", pattern: "^\\d{6}$" },
+          mustSetPassword: { type: "boolean" },
+        },
+      },
+      BulkAccountsRequest: {
+        type: "object",
+        required: ["ids", "action"],
+        properties: {
+          ids: { type: "array", minItems: 1, maxItems: 100, items: { type: "string" } },
+          action: { type: "string", enum: ["activate", "deactivate", "revoke_tokens"] },
+        },
+      },
+      CreateScheduleRequest: {
+        type: "object",
+        required: [
+          "academicYearId",
+          "semester",
+          "classId",
+          "subjectId",
+          "teacherId",
+          "day",
+          "startTime",
+          "endTime",
+        ],
+        properties: {
+          academicYearId: { type: "string" },
+          semester: { type: "string", enum: ["ganjil", "genap"] },
+          classId: { type: "string" },
+          subjectId: { type: "string" },
+          teacherId: { type: "string" },
+          day: { type: "string", enum: ["senin", "selasa", "rabu", "kamis", "jumat", "sabtu"] },
+          startTime: { type: "string", pattern: "^([01]\\d|2[0-3]):[0-5]\\d$", example: "07:30" },
+          endTime: { type: "string", pattern: "^([01]\\d|2[0-3]):[0-5]\\d$", example: "09:00" },
+        },
+      },
+      UpdateScheduleRequest: {
+        type: "object",
+        properties: {
+          academicYearId: { type: "string" },
+          semester: { type: "string", enum: ["ganjil", "genap"] },
+          classId: { type: "string" },
+          subjectId: { type: "string" },
+          teacherId: { type: "string" },
+          day: { type: "string", enum: ["senin", "selasa", "rabu", "kamis", "jumat", "sabtu"] },
+          startTime: { type: "string", example: "07:30" },
+          endTime: { type: "string", example: "09:30" },
+        },
+      },
+      BulkUpsertAttendanceRequest: {
+        type: "object",
+        required: ["classId", "date", "records"],
+        properties: {
+          classId: { type: "string" },
+          date: { type: "string", pattern: "^\\d{4}-\\d{2}-\\d{2}$", example: "2026-12-25" },
+          records: {
+            type: "array",
+            minItems: 1,
+            maxItems: 200,
+            items: {
+              type: "object",
+              required: ["studentId", "status"],
+              properties: {
+                studentId: { type: "string" },
+                status: { type: "string", enum: ["hadir", "izin", "sakit", "alpa"] },
+              },
+            },
+          },
+        },
+      },
+      UpdateAttendanceRequest: {
+        type: "object",
+        required: ["status"],
+        properties: {
+          status: { type: "string", enum: ["hadir", "izin", "sakit", "alpa"] },
+        },
+      },
+      CreateGradeRequest: {
+        type: "object",
+        required: ["studentId", "subjectId", "academicYearId", "semester", "type", "score"],
+        properties: {
+          studentId: { type: "string" },
+          subjectId: { type: "string" },
+          academicYearId: { type: "string" },
+          semester: { type: "string", enum: ["ganjil", "genap"] },
+          type: { type: "string", enum: ["tugas", "uts", "uas"] },
+          score: { type: "number", minimum: 0, maximum: 100, example: 88 },
+        },
+      },
+      UpdateGradeRequest: {
+        type: "object",
+        properties: {
+          type: { type: "string", enum: ["tugas", "uts", "uas"] },
+          score: { type: "number", minimum: 0, maximum: 100 },
+        },
+      },
+      CreateJournalRequest: {
+        type: "object",
+        required: ["scheduleId", "date", "topic"],
+        properties: {
+          scheduleId: { type: "string" },
+          date: { type: "string", pattern: "^\\d{4}-\\d{2}-\\d{2}$", example: "2026-12-25" },
+          topic: { type: "string", example: "Aljabar Linear" },
+          notes: { type: "string", example: "Latihan soal halaman 10-12." },
+        },
+      },
+      UpdateJournalRequest: {
+        type: "object",
+        properties: {
+          topic: { type: "string" },
+          notes: { type: "string", nullable: true },
+        },
+      },
+      CreateAnnouncementRequest: {
+        type: "object",
+        required: ["title", "content", "targetRoles"],
+        properties: {
+          title: { type: "string", example: "Pengumuman Sekolah" },
+          content: { type: "string", example: "Informasi kegiatan semester ganjil." },
+          targetRoles: {
+            type: "array",
+            minItems: 1,
+            maxItems: 4,
+            items: { type: "string", enum: ["admin", "principal", "teacher", "student"] },
+          },
+          publishedAt: { type: "string", format: "date-time", example: "2026-12-25T08:00:00+07:00" },
+        },
+      },
+      UpdateAnnouncementRequest: {
+        type: "object",
+        properties: {
+          title: { type: "string" },
+          content: { type: "string" },
+          targetRoles: {
+            type: "array",
+            minItems: 1,
+            maxItems: 4,
+            items: { type: "string", enum: ["admin", "principal", "teacher", "student"] },
+          },
+          publishedAt: { type: "string", format: "date-time" },
+        },
+      },
+    },
+    responses: {
+      ValidationError: {
+        description: "Payload / query / params tidak valid",
+        content: {
+          "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } },
+        },
+      },
+      UnauthorizedError: {
+        description: "Token tidak ada, tidak valid, atau kadaluarsa",
+        content: {
+          "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } },
+        },
+      },
+      ForbiddenError: {
+        description: "Role tidak diizinkan atau tenant mismatch",
+        content: {
+          "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } },
+        },
+      },
+      NotFoundError: {
+        description: "Sekolah atau resource tidak ditemukan",
+        content: {
+          "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } },
+        },
+      },
+      ConflictError: {
+        description: "Konflik jadwal atau duplikasi data",
+        content: {
+          "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } },
+        },
+      },
+    },
+  },
   paths: {
     "/": {
       get: {
         tags: ["Health"],
         summary: "Cek status API",
-        description: "Mengembalikan status aktif layanan API SIMS.",
         responses: {
           "200": {
             description: "API aktif",
@@ -65,12 +451,7 @@ export const openApiSpec = {
               "application/json": {
                 schema: {
                   type: "object",
-                  properties: {
-                    message: {
-                      type: "string",
-                      example: "API SIMS Active",
-                    },
-                  },
+                  properties: { message: { type: "string", example: "API Tenant SIMS Active" } },
                 },
               },
             },
@@ -78,38 +459,16 @@ export const openApiSpec = {
         },
       },
     },
-    "/api/vendor_auth/login": {
+
+    // 1. Auth
+    "/api/v1/{schoolSlug}/auth/login": {
       post: {
-        tags: ["Vendor Auth"],
-        summary: "Login vendor admin",
-        description:
-          "Melakukan autentikasi menggunakan `username` atau `email` beserta `password` pada koleksi `vendor_admin`, lalu mengembalikan JWT token (`JWT_EXPIRES_IN`, default `1d`). " +
-          "Payload token berisi `_id`, `username`, serta `role` dan `fullName` bila tersedia.",
+        tags: ["Auth"],
+        summary: "Login user tenant",
+        parameters: [{ $ref: "#/components/parameters/SchoolSlug" }],
         requestBody: {
           required: true,
-          content: {
-            "application/json": {
-              schema: {
-                $ref: "#/components/schemas/LoginRequest",
-              },
-              examples: {
-                byUsername: {
-                  summary: "Login dengan username",
-                  value: {
-                    username: "admin_sims",
-                    password: "Password123",
-                  },
-                },
-                byEmail: {
-                  summary: "Login dengan email",
-                  value: {
-                    email: "admin@example.com",
-                    password: "Password123",
-                  },
-                },
-              },
-            },
-          },
+          content: { "application/json": { schema: { $ref: "#/components/schemas/LoginRequest" } } },
         },
         responses: {
           "200": {
@@ -117,486 +476,15 @@ export const openApiSpec = {
             content: {
               "application/json": {
                 schema: {
-                  $ref: "#/components/schemas/LoginResponse",
-                },
-              },
-            },
-          },
-          "400": {
-            description: "Username/email atau password tidak diisi",
-            content: {
-              "application/json": {
-                schema: {
-                  $ref: "#/components/schemas/ErrorMessageResponse",
-                },
-                example: {
-                  success: false,
-                  message: "Username / Email dan password wajib diisi.",
-                },
-              },
-            },
-          },
-          "401": {
-            description: "Username/email atau password salah",
-            content: {
-              "application/json": {
-                schema: {
-                  $ref: "#/components/schemas/ErrorMessageResponse",
-                },
-                example: {
-                  success: false,
-                  message: "Username atau password salah.",
-                },
-              },
-            },
-          },
-          "500": {
-            description: "Kesalahan konfigurasi environment atau server",
-            content: {
-              "application/json": {
-                schema: {
-                  $ref: "#/components/schemas/ErrorMessageResponse",
-                },
-                examples: {
-                  missingJwtSecret: {
-                    summary: "JWT_SECRET belum diset",
-                    value: {
-                      success: false,
-                      message: "Konfigurasi JWT_SECRET belum diset.",
-                    },
-                  },
-                  missingDbName: {
-                    summary: "DB_DASHBOARD_ADMIN belum diset",
-                    value: {
-                      success: false,
-                      message: "Konfigurasi DB_DASHBOARD_ADMIN belum diset.",
-                    },
-                  },
-                  serverError: {
-                    summary: "Kesalahan server",
-                    value: {
-                      success: false,
-                      message: "Terjadi kesalahan server",
-                    },
-                  },
-                },
-              },
-            },
-          },
-        },
-      },
-    },
-    "/api/vendor_auth/logout": {
-      post: {
-        tags: ["Vendor Auth"],
-        summary: "Logout vendor admin",
-        description:
-          "Menghapus cookie `token` (jika ada) dan mengatur header `Cache-Control: no-store`. Karena JWT bersifat stateless dan disimpan di `sessionStorage` frontend, client harus menghapus token dari `sessionStorage` setelah logout.",
-        security: [],
-        responses: {
-          "200": {
-            description: "Logout berhasil",
-            headers: {
-              "Cache-Control": {
-                schema: { type: "string", example: "no-store" },
-                description: "Mencegah caching response logout",
-              },
-            },
-            content: {
-              "application/json": {
-                schema: {
                   type: "object",
                   properties: {
                     success: { type: "boolean", example: true },
-                    message: {
-                      type: "string",
-                      example: "Logout berhasil.",
-                    },
-                  },
-                },
-              },
-            },
-          },
-        },
-      },
-    },
-    "/api/vendor_auth/me": {
-      get: {
-        tags: ["Vendor Auth"],
-        summary: "Ambil profil user aktif",
-        description:
-          "Mengembalikan profil dari payload JWT yang telah diverifikasi oleh `authMiddleware` dengan header `Cache-Control: no-store`.",
-        security: [{ bearerAuth: [] }],
-        responses: {
-          "200": {
-            description: "Profil user aktif berhasil diambil",
-            headers: {
-              "Cache-Control": {
-                schema: { type: "string", example: "no-store" },
-                description: "Mencegah caching data profil",
-              },
-            },
-            content: {
-              "application/json": {
-                schema: {
-                  $ref: "#/components/schemas/MeResponse",
-                },
-              },
-            },
-          },
-          "401": {
-            description: "Token tidak ditemukan, tidak valid, atau kedaluwarsa",
-            content: {
-              "application/json": {
-                schema: {
-                  oneOf: [
-                    { $ref: "#/components/schemas/UnauthorizedResponse" },
-                    { $ref: "#/components/schemas/ErrorMessageResponse" },
-                  ],
-                },
-              },
-            },
-          },
-        },
-      },
-    },
-    "/api/vendor_auth/change_password": {
-      post: {
-        tags: ["Vendor Auth"],
-        summary: "Ganti password vendor admin",
-        description:
-          "Mengubah password akun vendor admin yang sedang login (`req.user._id`), memvalidasi `oldPassword` dan `newPassword` menggunakan `changePasswordSchema`, menyimpan `passwordHash` baru, `passwordChangedAt`, dan `time.updatedAt`, serta mengembalikan header `Cache-Control: no-store`.\n\n" +
-          "Setelah berhasil (`200`), frontend harus menghapus token dari `sessionStorage` dan mengarahkan user untuk login ulang.",
-        security: [{ bearerAuth: [] }],
-        requestBody: {
-          required: true,
-          content: {
-            "application/json": {
-              schema: {
-                $ref: "#/components/schemas/ChangePasswordRequest",
-              },
-            },
-          },
-        },
-        responses: {
-          "200": {
-            description: "Password berhasil diubah",
-            headers: {
-              "Cache-Control": {
-                schema: { type: "string", example: "no-store" },
-                description: "Mencegah caching response perubahan password",
-              },
-            },
-            content: {
-              "application/json": {
-                schema: {
-                  type: "object",
-                  properties: {
-                    success: { type: "boolean", example: true },
-                    message: {
-                      type: "string",
-                      example:
-                        "Password berhasil diubah, silakan login ulang.",
-                    },
-                  },
-                },
-              },
-            },
-          },
-          "400": {
-            description:
-              "Validasi gagal, ID user pada token tidak valid, atau password lama salah",
-            content: {
-              "application/json": {
-                schema: {
-                  oneOf: [
-                    {
-                      $ref: "#/components/schemas/ChangePasswordValidationErrorResponse",
-                    },
-                    { $ref: "#/components/schemas/ErrorMessageResponse" },
-                  ],
-                },
-                examples: {
-                  validationFailed: {
-                    summary: "Validasi Zod gagal",
-                    value: {
-                      success: false,
-                      message: "Validasi gagal",
-                      errors: [
-                        {
-                          field: "newPassword",
-                          message:
-                            "Password baru tidak boleh sama dengan password lama.",
-                        },
-                      ],
-                    },
-                  },
-                  wrongOldPassword: {
-                    summary: "Password lama salah",
-                    value: {
-                      success: false,
-                      message: "Password lama salah.",
-                    },
-                  },
-                  invalidUserId: {
-                    summary: "ID user tidak valid",
-                    value: {
-                      success: false,
-                      message: "ID user tidak valid.",
-                    },
-                  },
-                },
-              },
-            },
-          },
-          "401": {
-            description: "Token tidak ditemukan, tidak valid, atau kedaluwarsa",
-            content: {
-              "application/json": {
-                schema: {
-                  oneOf: [
-                    { $ref: "#/components/schemas/UnauthorizedResponse" },
-                    { $ref: "#/components/schemas/ErrorMessageResponse" },
-                  ],
-                },
-              },
-            },
-          },
-          "404": {
-            description: "User tidak ditemukan",
-            content: {
-              "application/json": {
-                schema: {
-                  $ref: "#/components/schemas/ErrorMessageResponse",
-                },
-                example: {
-                  success: false,
-                  message: "User tidak ditemukan.",
-                },
-              },
-            },
-          },
-          "500": {
-            description: "Kesalahan konfigurasi environment atau server",
-            content: {
-              "application/json": {
-                schema: {
-                  $ref: "#/components/schemas/ErrorMessageResponse",
-                },
-                examples: {
-                  missingDbName: {
-                    summary: "DB_DASHBOARD_ADMIN belum diset",
-                    value: {
-                      success: false,
-                      message: "Konfigurasi DB_DASHBOARD_ADMIN belum diset.",
-                    },
-                  },
-                  serverError: {
-                    summary: "Kesalahan server",
-                    value: {
-                      success: false,
-                      message: "Terjadi kesalahan server",
-                    },
-                  },
-                },
-              },
-            },
-          },
-        },
-      },
-    },
-    "/api/message": {
-      post: {
-        tags: ["Message"],
-        summary: "Kirim pesan konsultasi",
-        description:
-          "Endpoint publik untuk mengirim formulir konsultasi ke koleksi `lp_message` dengan validasi `consultationSchema`.",
-        requestBody: {
-          required: true,
-          content: {
-            "application/json": {
-              schema: {
-                $ref: "#/components/schemas/CreateMessageRequest",
-              },
-            },
-          },
-        },
-        responses: {
-          "201": {
-            description: "Pesan konsultasi berhasil disimpan",
-            content: {
-              "application/json": {
-                schema: {
-                  $ref: "#/components/schemas/CreateMessageResponse",
-                },
-              },
-            },
-          },
-          "400": {
-            description: "Validasi gagal atau field wajib kosong",
-            content: {
-              "application/json": {
-                schema: {
-                  oneOf: [
-                    { $ref: "#/components/schemas/ValidationErrorResponse" },
-                    { $ref: "#/components/schemas/ErrorMessageWithTitleResponse" },
-                  ],
-                },
-              },
-            },
-          },
-          "500": {
-            description: "Terjadi kesalahan server",
-            content: {
-              "application/json": {
-                schema: {
-                  $ref: "#/components/schemas/ServerErrorDetailResponse",
-                },
-              },
-            },
-          },
-        },
-      },
-      get: {
-        tags: ["Message"],
-        summary: "Ambil semua pesan konsultasi",
-        description:
-          "Mengambil seluruh dokumen pesan dari koleksi `lp_message`. Endpoint dilindungi oleh `authMiddleware`.",
-        security: [{ bearerAuth: [] }],
-        responses: {
-          "200": {
-            description: "Daftar pesan berhasil diambil",
-            content: {
-              "application/json": {
-                schema: {
-                  type: "object",
-                  properties: {
-                    success: { type: "boolean", example: true },
-                    data: {
-                      type: "array",
-                      items: {
-                        $ref: "#/components/schemas/MessageItem",
-                      },
-                    },
-                  },
-                },
-              },
-            },
-          },
-          "401": {
-            description: "Token tidak ditemukan, tidak valid, atau kedaluwarsa",
-            content: {
-              "application/json": {
-                schema: {
-                  $ref: "#/components/schemas/UnauthorizedResponse",
-                },
-              },
-            },
-          },
-          "500": {
-            description: "Terjadi kesalahan server",
-            content: {
-              "application/json": {
-                schema: {
-                  $ref: "#/components/schemas/SimpleServerErrorResponse",
-                },
-              },
-            },
-          },
-        },
-      },
-    },
-    "/api/vendor_admin": {
-      post: {
-        tags: ["Vendor Admin"],
-        summary: "Tambah user vendor admin",
-        description:
-          "Membuat user admin baru pada koleksi `vendor_admin` dengan validasi `addUserAdminSchema`, proteksi `authMiddleware`, dan hashing password menggunakan bcrypt.",
-        security: [{ bearerAuth: [] }],
-        requestBody: {
-          required: true,
-          content: {
-            "application/json": {
-              schema: {
-                $ref: "#/components/schemas/VendorAdminInput",
-              },
-            },
-          },
-        },
-        responses: {
-          "201": {
-            description: "User vendor admin berhasil ditambahkan",
-            content: {
-              "application/json": {
-                schema: {
-                  $ref: "#/components/schemas/CreateVendorAdminResponse",
-                },
-              },
-            },
-          },
-          "400": {
-            description: "Validasi Zod gagal atau field wajib belum lengkap",
-            content: {
-              "application/json": {
-                schema: {
-                  oneOf: [
-                    { $ref: "#/components/schemas/ValidationErrorResponse" },
-                    { $ref: "#/components/schemas/ErrorMessageResponse" },
-                  ],
-                },
-              },
-            },
-          },
-          "401": {
-            description: "Token tidak ditemukan, tidak valid, atau kedaluwarsa",
-            content: {
-              "application/json": {
-                schema: {
-                  $ref: "#/components/schemas/UnauthorizedResponse",
-                },
-              },
-            },
-          },
-          "500": {
-            description: "Terjadi kesalahan server",
-            content: {
-              "application/json": {
-                schema: {
-                  $ref: "#/components/schemas/ServerErrorDetailResponse",
-                },
-              },
-            },
-          },
-        },
-      },
-      get: {
-        tags: ["Vendor Admin"],
-        summary: "Ambil semua user vendor admin",
-        description:
-          "Mengambil seluruh data dari koleksi `vendor_admin`. Endpoint dilindungi oleh `authMiddleware`.",
-        security: [{ bearerAuth: [] }],
-        responses: {
-          "200": {
-            description: "Daftar vendor admin berhasil diambil",
-            content: {
-              "application/json": {
-                schema: {
-                  type: "object",
-                  properties: {
-                    success: { type: "boolean", example: true },
-                    msg_tittle: {
-                      type: "string",
-                      example: "Get data Succes",
-                    },
                     data: {
                       type: "object",
                       properties: {
-                        message: {
-                          type: "array",
-                          items: {
-                            $ref: "#/components/schemas/VendorAdminItem",
-                          },
-                        },
+                        accessToken: { type: "string" },
+                        refreshToken: { type: "string" },
+                        user: { $ref: "#/components/schemas/UserSummary" },
                       },
                     },
                   },
@@ -604,2008 +492,733 @@ export const openApiSpec = {
               },
             },
           },
-          "401": {
-            description: "Token tidak ditemukan, tidak valid, atau kedaluwarsa",
-            content: {
-              "application/json": {
-                schema: {
-                  $ref: "#/components/schemas/UnauthorizedResponse",
-                },
-              },
-            },
-          },
-          "500": {
-            description: "Terjadi kesalahan server",
-            content: {
-              "application/json": {
-                schema: {
-                  $ref: "#/components/schemas/SimpleServerErrorResponse",
-                },
-              },
-            },
-          },
+          "400": { $ref: "#/components/responses/ValidationError" },
+          "401": { $ref: "#/components/responses/UnauthorizedError" },
+          "404": { $ref: "#/components/responses/NotFoundError" },
         },
       },
     },
-    "/api/vendor_admin/{_id}": {
-      get: {
-        tags: ["Vendor Admin"],
-        summary: "Ambil detail user vendor admin berdasarkan ID",
-        description:
-          "Mengambil satu dokumen user vendor admin berdasarkan MongoDB ObjectId (`_id`). Field `passwordHash` dikecualikan dari hasil response. Endpoint dilindungi oleh `authMiddleware`.",
-        security: [{ bearerAuth: [] }],
-        parameters: [
-          {
-            $ref: "#/components/parameters/AdminObjectId",
-          },
-        ],
-        responses: {
-          "200": {
-            description: "Detail vendor admin ditemukan",
-            content: {
-              "application/json": {
-                schema: {
-                  type: "object",
-                  properties: {
-                    success: { type: "boolean", example: true },
-                    data: {
-                      $ref: "#/components/schemas/VendorAdminPublicItem",
-                    },
-                  },
-                },
-              },
-            },
-          },
-          "400": {
-            description: "Format ID tidak valid",
-            content: {
-              "application/json": {
-                schema: {
-                  $ref: "#/components/schemas/ErrorMessageResponse",
-                },
-                example: {
-                  success: false,
-                  message: "ID user tidak valid.",
-                },
-              },
-            },
-          },
-          "401": {
-            description: "Token tidak ditemukan, tidak valid, atau kedaluwarsa",
-            content: {
-              "application/json": {
-                schema: {
-                  $ref: "#/components/schemas/UnauthorizedResponse",
-                },
-              },
-            },
-          },
-          "404": {
-            description: "User tidak ditemukan",
-            content: {
-              "application/json": {
-                schema: {
-                  $ref: "#/components/schemas/ErrorMessageResponse",
-                },
-                example: {
-                  success: false,
-                  message: "User tidak ditemukan.",
-                },
-              },
-            },
-          },
-          "500": {
-            description: "Terjadi kesalahan server",
-            content: {
-              "application/json": {
-                schema: {
-                  $ref: "#/components/schemas/ErrorMessageResponse",
-                },
-                example: {
-                  success: false,
-                  message: "Terjadi kesalahan server",
-                },
-              },
-            },
-          },
-        },
-      },
-      patch: {
-        tags: ["Vendor Admin"],
-        summary: "Perbarui data user vendor admin",
-        description:
-          "Memperbarui data user vendor admin berdasarkan MongoDB ObjectId (`_id`) dengan validasi `updateUserAdminSchema` dan proteksi `authMiddleware`. " +
-          "Sesuai schema saat ini, seluruh field pada body wajib dikirim.",
-        security: [{ bearerAuth: [] }],
-        parameters: [
-          {
-            $ref: "#/components/parameters/AdminObjectId",
-          },
-        ],
+    "/api/v1/{schoolSlug}/auth/refresh": {
+      post: {
+        tags: ["Auth"],
+        summary: "Perbarui accessToken menggunakan refreshToken",
+        parameters: [{ $ref: "#/components/parameters/SchoolSlug" }],
         requestBody: {
           required: true,
-          content: {
-            "application/json": {
-              schema: {
-                $ref: "#/components/schemas/VendorAdminInput",
-              },
-            },
-          },
+          content: { "application/json": { schema: { $ref: "#/components/schemas/RefreshRequest" } } },
         },
         responses: {
+          "200": { description: "Token baru berhasil diterbitkan" },
+          "401": { $ref: "#/components/responses/UnauthorizedError" },
+        },
+      },
+    },
+    "/api/v1/{schoolSlug}/auth/logout": {
+      post: {
+        tags: ["Auth"],
+        summary: "Logout dan revoke refreshToken",
+        parameters: [{ $ref: "#/components/parameters/SchoolSlug" }],
+        requestBody: {
+          required: true,
+          content: { "application/json": { schema: { $ref: "#/components/schemas/RefreshRequest" } } },
+        },
+        responses: { "200": { description: "Logout berhasil" } },
+      },
+    },
+    "/api/v1/{schoolSlug}/auth/first-login-change": {
+      post: {
+        tags: ["Auth"],
+        summary: "Ganti password pertama kali (mustSetPassword)",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ $ref: "#/components/parameters/SchoolSlug" }],
+        requestBody: {
+          required: true,
+          content: { "application/json": { schema: { $ref: "#/components/schemas/FirstLoginChangeRequest" } } },
+        },
+        responses: {
+          "200": { description: "Password berhasil diubah" },
+          "400": { $ref: "#/components/responses/ValidationError" },
+          "401": { $ref: "#/components/responses/UnauthorizedError" },
+        },
+      },
+    },
+    "/api/v1/{schoolSlug}/auth/me": {
+      get: {
+        tags: ["Auth"],
+        summary: "Informasi user yang sedang login",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ $ref: "#/components/parameters/SchoolSlug" }],
+        responses: {
           "200": {
-            description: "Data vendor admin berhasil diperbarui",
+            description: "Profil user aktif",
             content: {
               "application/json": {
                 schema: {
                   type: "object",
                   properties: {
                     success: { type: "boolean", example: true },
-                    data: {
-                      $ref: "#/components/schemas/MongoUpdateResult",
-                    },
+                    data: { $ref: "#/components/schemas/UserSummary" },
                   },
                 },
               },
             },
           },
-          "400": {
-            description: "Validasi gagal atau ID tidak valid",
-            content: {
-              "application/json": {
-                schema: {
-                  oneOf: [
-                    { $ref: "#/components/schemas/ValidationErrorResponse" },
-                    { $ref: "#/components/schemas/ErrorMessageResponse" },
-                  ],
-                },
-              },
-            },
-          },
-          "401": {
-            description: "Token tidak ditemukan, tidak valid, atau kedaluwarsa",
-            content: {
-              "application/json": {
-                schema: {
-                  $ref: "#/components/schemas/UnauthorizedResponse",
-                },
-              },
-            },
-          },
-          "404": {
-            description: "User tidak ditemukan",
-            content: {
-              "application/json": {
-                schema: {
-                  $ref: "#/components/schemas/ErrorMessageResponse",
-                },
-                example: {
-                  success: false,
-                  message: "User tidak ditemukan",
-                },
-              },
-            },
-          },
-          "500": {
-            description: "Terjadi kesalahan server",
-            content: {
-              "application/json": {
-                schema: {
-                  $ref: "#/components/schemas/SimpleServerErrorResponse",
-                },
-              },
-            },
-          },
+          "401": { $ref: "#/components/responses/UnauthorizedError" },
         },
+      },
+    },
+
+    // 2. Academic Years
+    "/api/v1/{schoolSlug}/academic-years": {
+      get: {
+        tags: ["Academic Years"],
+        summary: "List tahun ajaran (admin)",
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { $ref: "#/components/parameters/SchoolSlug" },
+          { $ref: "#/components/parameters/PageQuery" },
+          { $ref: "#/components/parameters/LimitQuery" },
+          { name: "search", in: "query", schema: { type: "string" } },
+        ],
+        responses: { "200": { description: "Daftar tahun ajaran" }, "401": { $ref: "#/components/responses/UnauthorizedError" }, "403": { $ref: "#/components/responses/ForbiddenError" } },
+      },
+      post: {
+        tags: ["Academic Years"],
+        summary: "Tambah tahun ajaran (admin)",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ $ref: "#/components/parameters/SchoolSlug" }],
+        requestBody: {
+          required: true,
+          content: { "application/json": { schema: { $ref: "#/components/schemas/CreateAcademicYearRequest" } } },
+        },
+        responses: { "201": { description: "Tahun ajaran dibuat" }, "400": { $ref: "#/components/responses/ValidationError" }, "409": { $ref: "#/components/responses/ConflictError" } },
+      },
+    },
+    "/api/v1/{schoolSlug}/academic-years/{id}": {
+      patch: {
+        tags: ["Academic Years"],
+        summary: "Ubah tahun ajaran / semester aktif (admin)",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ $ref: "#/components/parameters/SchoolSlug" }, { $ref: "#/components/parameters/ResourceId" }],
+        requestBody: {
+          required: true,
+          content: { "application/json": { schema: { $ref: "#/components/schemas/UpdateAcademicYearRequest" } } },
+        },
+        responses: { "200": { description: "Tahun ajaran diperbarui" }, "404": { $ref: "#/components/responses/NotFoundError" } },
       },
       delete: {
-        tags: ["Vendor Admin"],
-        summary: "Hapus user vendor admin",
-        description:
-          "Menghapus satu user vendor admin dari koleksi `vendor_admin` berdasarkan MongoDB ObjectId (`_id`). Endpoint dilindungi oleh `authMiddleware`.",
+        tags: ["Academic Years"],
+        summary: "Hapus tahun ajaran (admin)",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ $ref: "#/components/parameters/SchoolSlug" }, { $ref: "#/components/parameters/ResourceId" }],
+        responses: {
+          "200": { description: "Tahun ajaran dihapus", content: { "application/json": { schema: { $ref: "#/components/schemas/DeleteResult" } } } },
+          "404": { $ref: "#/components/responses/NotFoundError" },
+        },
+      },
+    },
+
+    // 3. Subjects
+    "/api/v1/{schoolSlug}/subjects": {
+      get: {
+        tags: ["Subjects"],
+        summary: "List mata pelajaran (admin)",
         security: [{ bearerAuth: [] }],
         parameters: [
-          {
-            $ref: "#/components/parameters/AdminObjectId",
-          },
+          { $ref: "#/components/parameters/SchoolSlug" },
+          { $ref: "#/components/parameters/PageQuery" },
+          { $ref: "#/components/parameters/LimitQuery" },
+          { name: "search", in: "query", schema: { type: "string" } },
         ],
-        responses: {
-          "200": {
-            description: "User vendor admin berhasil dihapus",
-            content: {
-              "application/json": {
-                schema: {
-                  type: "object",
-                  properties: {
-                    success: { type: "boolean", example: true },
-                    data: {
-                      $ref: "#/components/schemas/MongoDeleteResult",
-                    },
-                  },
-                },
-              },
-            },
-          },
-          "400": {
-            description: "Format ID tidak valid",
-            content: {
-              "application/json": {
-                schema: {
-                  $ref: "#/components/schemas/ErrorMessageResponse",
-                },
-                example: {
-                  success: false,
-                  message: "ID user tidak valid.",
-                },
-              },
-            },
-          },
-          "401": {
-            description: "Token tidak ditemukan, tidak valid, atau kedaluwarsa",
-            content: {
-              "application/json": {
-                schema: {
-                  $ref: "#/components/schemas/UnauthorizedResponse",
-                },
-              },
-            },
-          },
-          "404": {
-            description: "User tidak ditemukan",
-            content: {
-              "application/json": {
-                schema: {
-                  $ref: "#/components/schemas/ErrorMessageResponse",
-                },
-                example: {
-                  success: false,
-                  message: "User tidak ditemukan",
-                },
-              },
-            },
-          },
-          "500": {
-            description: "Terjadi kesalahan server",
-            content: {
-              "application/json": {
-                schema: {
-                  $ref: "#/components/schemas/SimpleServerErrorResponse",
-                },
-              },
-            },
-          },
-        },
-      },
-    },
-    "/api/module": {
-      get: {
-        tags: ["Module"],
-        summary: "Ambil daftar katalog modul",
-        description:
-          "Mengambil seluruh daftar katalog modul layanan SIMS beserta harga, tipe penagihan (`monthly` atau `one_time`), dan status wajib. Endpoint dilindungi oleh `authMiddleware`.",
-        security: [{ bearerAuth: [] }],
-        responses: {
-          "200": {
-            description: "Daftar modul berhasil diambil",
-            content: {
-              "application/json": {
-                schema: {
-                  type: "object",
-                  properties: {
-                    success: { type: "boolean", example: true },
-                    data: {
-                      type: "array",
-                      items: {
-                        $ref: "#/components/schemas/ModuleItem",
-                      },
-                    },
-                  },
-                },
-                example: {
-                  success: true,
-                  data: [
-                    {
-                      id: "core",
-                      name: "Data Induk & Dasbor Inti",
-                      description: "Siswa, guru, kelas & tahun ajaran.",
-                      price: 350000,
-                      type: "monthly",
-                      required: true,
-                    },
-                    {
-                      id: "schedule",
-                      name: "Jadwal Pelajaran",
-                      description: "Deteksi bentrok & portal jadwal.",
-                      price: 150000,
-                      type: "monthly",
-                      required: false,
-                    },
-                    {
-                      id: "attendance",
-                      name: "Absensi Digital",
-                      description: "Presensi harian & per jam ajar.",
-                      price: 150000,
-                      type: "monthly",
-                      required: false,
-                    },
-                    {
-                      id: "grading",
-                      name: "Penilaian & Rapor",
-                      description: "Input nilai, leger & cetak rapor.",
-                      price: 200000,
-                      type: "monthly",
-                      required: false,
-                    },
-                    {
-                      id: "mobile",
-                      name: "Portal Siswa Mobile",
-                      description: "Akses jadwal, nilai & info via HP.",
-                      price: 200000,
-                      type: "monthly",
-                      required: false,
-                    },
-                    {
-                      id: "dapodik",
-                      name: "Migrasi Dapodik",
-                      description: "Impor awal data siswa & guru.",
-                      price: 500000,
-                      type: "one_time",
-                      required: false,
-                    },
-                    {
-                      id: "homeroom_account",
-                      name: "Kelola Wali Kelas & Akun",
-                      description:
-                        "Penugasan wali kelas serta pengelolaan akun guru, siswa & staf.",
-                      price: 150000,
-                      type: "monthly",
-                      required: false,
-                    },
-                  ],
-                },
-              },
-            },
-          },
-          "401": {
-            description: "Token tidak ditemukan, tidak valid, atau kedaluwarsa",
-            content: {
-              "application/json": {
-                schema: {
-                  $ref: "#/components/schemas/UnauthorizedResponse",
-                },
-              },
-            },
-          },
-          "500": {
-            description: "Terjadi kesalahan server",
-            content: {
-              "application/json": {
-                schema: {
-                  $ref: "#/components/schemas/ServerErrorDetailResponse",
-                },
-              },
-            },
-          },
-        },
-      },
-    },
-    "/api/schools/stats": {
-      get: {
-        tags: ["Schools"],
-        summary: "Ambil statistik sekolah mitra",
-        description: "Mengembalikan jumlah sekolah total, unpaid, paid, dan cancelled.",
-        security: [{ bearerAuth: [] }],
-        responses: {
-          "200": {
-            description: "Statistik sekolah berhasil diambil",
-            content: {
-              "application/json": {
-                schema: {
-                  type: "object",
-                  properties: {
-                    success: { type: "boolean", example: true },
-                    data: {
-                      type: "object",
-                      properties: {
-                        total: { type: "integer", example: 142 },
-                        unpaid: { type: "integer", example: 19 },
-                        paid: { type: "integer", example: 114 },
-                        cancelled: { type: "integer", example: 9 },
-                      },
-                    },
-                  },
-                },
-              },
-            },
-          },
-          "401": {
-            description: "Token tidak ditemukan atau tidak valid",
-            content: {
-              "application/json": {
-                schema: { $ref: "#/components/schemas/UnauthorizedResponse" },
-              },
-            },
-          },
-          "500": {
-            description: "Terjadi kesalahan server (`INTERNAL_ERROR`)",
-            content: {
-              "application/json": {
-                schema: { $ref: "#/components/schemas/CodeErrorResponse" },
-              },
-            },
-          },
-        },
-      },
-    },
-    "/api/schools": {
-      get: {
-        tags: ["Schools"],
-        summary: "Ambil daftar sekolah mitra",
-        security: [{ bearerAuth: [] }],
-        parameters: [
-          {
-            name: "status",
-            in: "query",
-            schema: { type: "string", enum: ["unpaid", "paid", "cancelled"] },
-          },
-          {
-            name: "search",
-            in: "query",
-            description: "Cari berdasarkan nama sekolah atau NPSN",
-            schema: { type: "string" },
-          },
-          {
-            name: "page",
-            in: "query",
-            schema: { type: "integer", default: 1 },
-          },
-          {
-            name: "limit",
-            in: "query",
-            schema: { type: "integer", default: 20, maximum: 100 },
-          },
-        ],
-        responses: {
-          "200": {
-            description: "Daftar sekolah mitra berhasil diambil",
-            content: {
-              "application/json": {
-                schema: {
-                  type: "object",
-                  properties: {
-                    success: { type: "boolean", example: true },
-                    data: {
-                      type: "array",
-                      items: { $ref: "#/components/schemas/SchoolListItem" },
-                    },
-                    meta: { $ref: "#/components/schemas/PaginationMeta" },
-                  },
-                },
-              },
-            },
-          },
-          "401": {
-            description: "Token tidak ditemukan atau tidak valid",
-            content: {
-              "application/json": {
-                schema: { $ref: "#/components/schemas/UnauthorizedResponse" },
-              },
-            },
-          },
-          "500": {
-            description: "Terjadi kesalahan server (`INTERNAL_ERROR`)",
-            content: {
-              "application/json": {
-                schema: { $ref: "#/components/schemas/CodeErrorResponse" },
-              },
-            },
-          },
-        },
+        responses: { "200": { description: "Daftar mata pelajaran" } },
       },
       post: {
-        tags: ["Schools"],
-        summary: "Tambah mitra sekolah baru dan terbitkan invois pertama",
-        description:
-          "Menyimpan data sekolah mitra dengan status awal `unpaid` dan langsung menerbitkan invois pertama dengan perhitungan harga dari `calculateInvoicePricing`. " +
-          "Jika pembuatan invois gagal, dokumen sekolah yang baru dibuat akan di-rollback.",
+        tags: ["Subjects"],
+        summary: "Tambah mata pelajaran (admin)",
         security: [{ bearerAuth: [] }],
+        parameters: [{ $ref: "#/components/parameters/SchoolSlug" }],
         requestBody: {
           required: true,
-          content: {
-            "application/json": {
-              schema: { $ref: "#/components/schemas/CreateSchoolRequest" },
-            },
-          },
+          content: { "application/json": { schema: { $ref: "#/components/schemas/CreateSubjectRequest" } } },
         },
-        responses: {
-          "201": {
-            description: "Mitra sekolah dan invois berhasil dibuat",
-            content: {
-              "application/json": {
-                schema: { $ref: "#/components/schemas/CreateSchoolResponse" },
-              },
-            },
-          },
-          "400": {
-            description: "Validasi gagal",
-            content: {
-              "application/json": {
-                schema: { $ref: "#/components/schemas/ValidationErrorResponse" },
-              },
-            },
-          },
-          "401": {
-            description: "Token tidak ditemukan atau tidak valid",
-            content: {
-              "application/json": {
-                schema: { $ref: "#/components/schemas/UnauthorizedResponse" },
-              },
-            },
-          },
-          "409": {
-            description: "NPSN sudah terdaftar (`NPSN_EXISTS`)",
-            content: {
-              "application/json": {
-                schema: { $ref: "#/components/schemas/CodeErrorResponse" },
-              },
-            },
-          },
-          "500": {
-            description: "Terjadi kesalahan server (`INTERNAL_ERROR`)",
-            content: {
-              "application/json": {
-                schema: { $ref: "#/components/schemas/CodeErrorResponse" },
-              },
-            },
-          },
-        },
+        responses: { "201": { description: "Mata pelajaran dibuat" }, "409": { $ref: "#/components/responses/ConflictError" } },
       },
     },
-    "/api/schools/{id}": {
-      get: {
-        tags: ["Schools"],
-        summary: "Ambil detail sekolah mitra",
+    "/api/v1/{schoolSlug}/subjects/{id}": {
+      patch: {
+        tags: ["Subjects"],
+        summary: "Ubah mata pelajaran (admin)",
         security: [{ bearerAuth: [] }],
-        parameters: [{ $ref: "#/components/parameters/ResourceObjectId" }],
-        responses: {
-          "200": {
-            description: "Detail sekolah berhasil diambil",
-            content: {
-              "application/json": {
-                schema: {
-                  type: "object",
-                  properties: {
-                    success: { type: "boolean", example: true },
-                    data: { $ref: "#/components/schemas/SchoolDetail" },
-                  },
-                },
-              },
-            },
-          },
-          "400": {
-            description: "ID tidak valid",
-            content: {
-              "application/json": {
-                schema: { $ref: "#/components/schemas/CodeErrorResponse" },
-              },
-            },
-          },
-          "401": {
-            description: "Token tidak ditemukan atau tidak valid",
-            content: {
-              "application/json": {
-                schema: { $ref: "#/components/schemas/UnauthorizedResponse" },
-              },
-            },
-          },
-          "404": {
-            description: "Sekolah tidak ditemukan",
-            content: {
-              "application/json": {
-                schema: { $ref: "#/components/schemas/CodeErrorResponse" },
-              },
-            },
-          },
-          "500": {
-            description: "Terjadi kesalahan server (`INTERNAL_ERROR`)",
-            content: {
-              "application/json": {
-                schema: { $ref: "#/components/schemas/CodeErrorResponse" },
-              },
-            },
-          },
+        parameters: [{ $ref: "#/components/parameters/SchoolSlug" }, { $ref: "#/components/parameters/ResourceId" }],
+        requestBody: {
+          required: true,
+          content: { "application/json": { schema: { $ref: "#/components/schemas/UpdateSubjectRequest" } } },
         },
+        responses: { "200": { description: "Mata pelajaran diperbarui" } },
+      },
+      delete: {
+        tags: ["Subjects"],
+        summary: "Hapus mata pelajaran (admin)",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ $ref: "#/components/parameters/SchoolSlug" }, { $ref: "#/components/parameters/ResourceId" }],
+        responses: { "200": { description: "Mata pelajaran dihapus", content: { "application/json": { schema: { $ref: "#/components/schemas/DeleteResult" } } } } },
       },
     },
-    "/api/schools/{id}/modules": {
+
+    // 4. Teachers
+    "/api/v1/{schoolSlug}/teachers": {
+      get: {
+        tags: ["Teachers"],
+        summary: "List guru (admin)",
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { $ref: "#/components/parameters/SchoolSlug" },
+          { $ref: "#/components/parameters/PageQuery" },
+          { $ref: "#/components/parameters/LimitQuery" },
+          { name: "search", in: "query", schema: { type: "string" } },
+        ],
+        responses: { "200": { description: "Daftar guru" } },
+      },
+      post: {
+        tags: ["Teachers"],
+        summary: "Tambah guru & buat akun login guru (admin)",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ $ref: "#/components/parameters/SchoolSlug" }],
+        requestBody: {
+          required: true,
+          content: { "application/json": { schema: { $ref: "#/components/schemas/CreateTeacherRequest" } } },
+        },
+        responses: { "201": { description: "Guru & akun berhasil dibuat" }, "409": { $ref: "#/components/responses/ConflictError" } },
+      },
+    },
+    "/api/v1/{schoolSlug}/teachers/{id}": {
+      get: {
+        tags: ["Teachers"],
+        summary: "Detail guru (admin)",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ $ref: "#/components/parameters/SchoolSlug" }, { $ref: "#/components/parameters/ResourceId" }],
+        responses: { "200": { description: "Detail guru" }, "404": { $ref: "#/components/responses/NotFoundError" } },
+      },
+      patch: {
+        tags: ["Teachers"],
+        summary: "Ubah data guru (admin)",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ $ref: "#/components/parameters/SchoolSlug" }, { $ref: "#/components/parameters/ResourceId" }],
+        requestBody: {
+          required: true,
+          content: { "application/json": { schema: { $ref: "#/components/schemas/UpdateTeacherRequest" } } },
+        },
+        responses: { "200": { description: "Data guru diperbarui" } },
+      },
+      delete: {
+        tags: ["Teachers"],
+        summary: "Hapus guru (admin)",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ $ref: "#/components/parameters/SchoolSlug" }, { $ref: "#/components/parameters/ResourceId" }],
+        responses: { "200": { description: "Guru dihapus", content: { "application/json": { schema: { $ref: "#/components/schemas/DeleteResult" } } } } },
+      },
+    },
+
+    // 5. Students
+    "/api/v1/{schoolSlug}/students": {
+      get: {
+        tags: ["Students"],
+        summary: "List siswa (admin)",
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { $ref: "#/components/parameters/SchoolSlug" },
+          { $ref: "#/components/parameters/PageQuery" },
+          { $ref: "#/components/parameters/LimitQuery" },
+          { name: "search", in: "query", schema: { type: "string" } },
+          { name: "status", in: "query", schema: { type: "string", enum: ["active", "inactive"] } },
+        ],
+        responses: { "200": { description: "Daftar siswa" } },
+      },
+      post: {
+        tags: ["Students"],
+        summary: "Tambah siswa & buat akun login siswa (admin)",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ $ref: "#/components/parameters/SchoolSlug" }],
+        requestBody: {
+          required: true,
+          content: { "application/json": { schema: { $ref: "#/components/schemas/CreateStudentRequest" } } },
+        },
+        responses: { "201": { description: "Siswa & akun berhasil dibuat" }, "409": { $ref: "#/components/responses/ConflictError" } },
+      },
+    },
+    "/api/v1/{schoolSlug}/students/{id}": {
+      get: {
+        tags: ["Students"],
+        summary: "Detail siswa (admin)",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ $ref: "#/components/parameters/SchoolSlug" }, { $ref: "#/components/parameters/ResourceId" }],
+        responses: { "200": { description: "Detail siswa" }, "404": { $ref: "#/components/responses/NotFoundError" } },
+      },
+      patch: {
+        tags: ["Students"],
+        summary: "Ubah data siswa (admin)",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ $ref: "#/components/parameters/SchoolSlug" }, { $ref: "#/components/parameters/ResourceId" }],
+        requestBody: {
+          required: true,
+          content: { "application/json": { schema: { $ref: "#/components/schemas/UpdateStudentRequest" } } },
+        },
+        responses: { "200": { description: "Data siswa diperbarui" } },
+      },
+      delete: {
+        tags: ["Students"],
+        summary: "Hapus siswa (admin)",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ $ref: "#/components/parameters/SchoolSlug" }, { $ref: "#/components/parameters/ResourceId" }],
+        responses: { "200": { description: "Siswa dihapus", content: { "application/json": { schema: { $ref: "#/components/schemas/DeleteResult" } } } } },
+      },
+    },
+
+    // 6. Classes
+    "/api/v1/{schoolSlug}/classes": {
+      get: {
+        tags: ["Classes"],
+        summary: "List kelas (admin)",
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { $ref: "#/components/parameters/SchoolSlug" },
+          { $ref: "#/components/parameters/PageQuery" },
+          { $ref: "#/components/parameters/LimitQuery" },
+          { name: "search", in: "query", schema: { type: "string" } },
+          { name: "academicYearId", in: "query", schema: { type: "string" } },
+        ],
+        responses: { "200": { description: "Daftar kelas" } },
+      },
+      post: {
+        tags: ["Classes"],
+        summary: "Tambah kelas (admin)",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ $ref: "#/components/parameters/SchoolSlug" }],
+        requestBody: {
+          required: true,
+          content: { "application/json": { schema: { $ref: "#/components/schemas/CreateClassRequest" } } },
+        },
+        responses: { "201": { description: "Kelas dibuat" } },
+      },
+    },
+    "/api/v1/{schoolSlug}/classes/{id}": {
+      patch: {
+        tags: ["Classes"],
+        summary: "Ubah data kelas (admin)",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ $ref: "#/components/parameters/SchoolSlug" }, { $ref: "#/components/parameters/ResourceId" }],
+        requestBody: {
+          required: true,
+          content: { "application/json": { schema: { $ref: "#/components/schemas/UpdateClassRequest" } } },
+        },
+        responses: { "200": { description: "Data kelas diperbarui" } },
+      },
+      delete: {
+        tags: ["Classes"],
+        summary: "Hapus kelas (admin, ditolak jika masih ada siswa terdaftar)",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ $ref: "#/components/parameters/SchoolSlug" }, { $ref: "#/components/parameters/ResourceId" }],
+        responses: { "200": { description: "Kelas dihapus" }, "409": { $ref: "#/components/responses/ConflictError" } },
+      },
+    },
+    "/api/v1/{schoolSlug}/classes/{id}/homeroom": {
       put: {
-        tags: ["Schools"],
-        summary: "Perbarui daftar modul aktif sekolah",
-        description:
-          "Mengganti seluruh daftar modul aktif sekolah. Wajib menyertakan modul `core`, tanpa ID duplikat.",
+        tags: ["Classes"],
+        summary: "Set atau hapus wali kelas (admin)",
         security: [{ bearerAuth: [] }],
-        parameters: [{ $ref: "#/components/parameters/ResourceObjectId" }],
+        parameters: [{ $ref: "#/components/parameters/SchoolSlug" }, { $ref: "#/components/parameters/ResourceId" }],
         requestBody: {
           required: true,
-          content: {
-            "application/json": {
-              schema: {
-                type: "object",
-                required: ["moduleIds"],
-                properties: {
-                  moduleIds: {
-                    type: "array",
-                    items: { type: "string" },
-                    example: ["core", "attendance", "schedule"],
-                  },
-                },
-              },
-            },
-          },
+          content: { "application/json": { schema: { $ref: "#/components/schemas/SetHomeroomRequest" } } },
         },
-        responses: {
-          "200": {
-            description: "Modul sekolah berhasil diperbarui",
-            content: {
-              "application/json": {
-                schema: {
-                  type: "object",
-                  properties: {
-                    success: { type: "boolean", example: true },
-                    data: {
-                      type: "object",
-                      properties: {
-                        schoolId: { type: "string" },
-                        modules: {
-                          type: "array",
-                          items: { type: "string" },
-                        },
-                      },
-                    },
-                  },
-                },
-              },
-            },
-          },
-          "400": {
-            description: "Validasi modul atau ID sekolah tidak valid",
-            content: {
-              "application/json": {
-                schema: {
-                  oneOf: [
-                    { $ref: "#/components/schemas/ValidationErrorResponse" },
-                    { $ref: "#/components/schemas/CodeErrorResponse" },
-                  ],
-                },
-              },
-            },
-          },
-          "401": {
-            description: "Token tidak ditemukan atau tidak valid",
-            content: {
-              "application/json": {
-                schema: { $ref: "#/components/schemas/UnauthorizedResponse" },
-              },
-            },
-          },
-          "404": {
-            description: "Sekolah tidak ditemukan",
-            content: {
-              "application/json": {
-                schema: { $ref: "#/components/schemas/CodeErrorResponse" },
-              },
-            },
-          },
-          "500": {
-            description: "Terjadi kesalahan server (`INTERNAL_ERROR`)",
-            content: {
-              "application/json": {
-                schema: { $ref: "#/components/schemas/CodeErrorResponse" },
-              },
-            },
-          },
-        },
+        responses: { "200": { description: "Wali kelas diperbarui" } },
       },
     },
-    "/api/invoices/preview": {
-      post: {
-        tags: ["Invoices"],
-        summary: "Pratinjau rincian harga & PPN invois",
-        description:
-          "Menghitung rincian item, subtotal, diskon siklus tahunan (15%), PPN (11%), total tagihan, dan perkiraan tanggal jatuh tempo tanpa menyimpan ke database.",
-        security: [{ bearerAuth: [] }],
-        requestBody: {
-          required: true,
-          content: {
-            "application/json": {
-              schema: { $ref: "#/components/schemas/PreviewInvoiceRequest" },
-            },
-          },
-        },
-        responses: {
-          "200": {
-            description: "Hasil pratinjau invois",
-            content: {
-              "application/json": {
-                schema: { $ref: "#/components/schemas/PreviewInvoiceResponse" },
-              },
-            },
-          },
-          "400": {
-            description: "Validasi gagal",
-            content: {
-              "application/json": {
-                schema: { $ref: "#/components/schemas/ValidationErrorResponse" },
-              },
-            },
-          },
-          "401": {
-            description: "Token tidak ditemukan atau tidak valid",
-            content: {
-              "application/json": {
-                schema: { $ref: "#/components/schemas/UnauthorizedResponse" },
-              },
-            },
-          },
-          "500": {
-            description: "Terjadi kesalahan server (`INTERNAL_ERROR`)",
-            content: {
-              "application/json": {
-                schema: { $ref: "#/components/schemas/CodeErrorResponse" },
-              },
-            },
-          },
-        },
-      },
-    },
-    "/api/invoices/stats": {
+    "/api/v1/{schoolSlug}/classes/{id}/students": {
       get: {
-        tags: ["Invoices"],
-        summary: "Ambil statistik invois & tagihan",
-        security: [{ bearerAuth: [] }],
-        responses: {
-          "200": {
-            description: "Statistik invois berhasil diambil",
-            content: {
-              "application/json": {
-                schema: {
-                  type: "object",
-                  properties: {
-                    success: { type: "boolean", example: true },
-                    data: {
-                      type: "object",
-                      properties: {
-                        billedThisMonth: { type: "integer", example: 148500000 },
-                        paidThisMonth: { type: "integer", example: 126200000 },
-                        pendingCount: { type: "integer", example: 3 },
-                        overdueCount: { type: "integer", example: 0 },
-                      },
-                    },
-                  },
-                },
-              },
-            },
-          },
-          "401": {
-            description: "Token tidak ditemukan atau tidak valid",
-            content: {
-              "application/json": {
-                schema: { $ref: "#/components/schemas/UnauthorizedResponse" },
-              },
-            },
-          },
-          "500": {
-            description: "Terjadi kesalahan server (`INTERNAL_ERROR`)",
-            content: {
-              "application/json": {
-                schema: { $ref: "#/components/schemas/CodeErrorResponse" },
-              },
-            },
-          },
-        },
-      },
-    },
-    "/api/invoices": {
-      get: {
-        tags: ["Invoices"],
-        summary: "Ambil daftar invois",
+        tags: ["Classes"],
+        summary: "List siswa dalam kelas (admin)",
         security: [{ bearerAuth: [] }],
         parameters: [
-          {
-            name: "status",
-            in: "query",
-            schema: { type: "string", enum: ["unpaid", "paid", "cancelled"] },
-          },
-          {
-            name: "search",
-            in: "query",
-            description: "Cari berdasarkan nomor invois atau nama sekolah",
-            schema: { type: "string" },
-          },
-          {
-            name: "page",
-            in: "query",
-            schema: { type: "integer", default: 1 },
-          },
-          {
-            name: "limit",
-            in: "query",
-            schema: { type: "integer", default: 20, maximum: 100 },
-          },
+          { $ref: "#/components/parameters/SchoolSlug" },
+          { $ref: "#/components/parameters/ResourceId" },
+          { $ref: "#/components/parameters/PageQuery" },
+          { $ref: "#/components/parameters/LimitQuery" },
+          { name: "search", in: "query", schema: { type: "string" } },
         ],
-        responses: {
-          "200": {
-            description: "Daftar invois berhasil diambil",
-            content: {
-              "application/json": {
-                schema: {
-                  type: "object",
-                  properties: {
-                    success: { type: "boolean", example: true },
-                    data: {
-                      type: "array",
-                      items: { $ref: "#/components/schemas/InvoiceListItem" },
-                    },
-                    meta: { $ref: "#/components/schemas/PaginationMeta" },
-                  },
-                },
-              },
-            },
-          },
-          "401": {
-            description: "Token tidak ditemukan atau tidak valid",
-            content: {
-              "application/json": {
-                schema: { $ref: "#/components/schemas/UnauthorizedResponse" },
-              },
-            },
-          },
-          "500": {
-            description: "Terjadi kesalahan server (`INTERNAL_ERROR`)",
-            content: {
-              "application/json": {
-                schema: { $ref: "#/components/schemas/CodeErrorResponse" },
-              },
-            },
-          },
-        },
+        responses: { "200": { description: "Daftar siswa dalam kelas" } },
       },
       post: {
-        tags: ["Invoices"],
-        summary: "Terbitkan invois baru untuk sekolah terdaftar",
+        tags: ["Classes"],
+        summary: "Daftarkan siswa massal ke kelas (admin)",
         security: [{ bearerAuth: [] }],
+        parameters: [{ $ref: "#/components/parameters/SchoolSlug" }, { $ref: "#/components/parameters/ResourceId" }],
         requestBody: {
           required: true,
-          content: {
-            "application/json": {
-              schema: { $ref: "#/components/schemas/CreateInvoiceRequest" },
-            },
-          },
+          content: { "application/json": { schema: { $ref: "#/components/schemas/AddClassStudentsRequest" } } },
         },
-        responses: {
-          "201": {
-            description: "Invois berhasil diterbitkan",
-            content: {
-              "application/json": {
-                schema: {
-                  type: "object",
-                  properties: {
-                    success: { type: "boolean", example: true },
-                    data: {
-                      type: "object",
-                      properties: {
-                        id: { type: "string" },
-                        number: { type: "string", example: "INV/SIMS/2026/12/0144" },
-                        total: { type: "integer", example: 5661000 },
-                        status: { type: "string", example: "unpaid" },
-                        dueDate: { type: "string", example: "2027-01-07" },
-                      },
-                    },
-                  },
-                },
-              },
-            },
-          },
-          "400": {
-            description: "Validasi gagal atau `schoolId` tidak valid",
-            content: {
-              "application/json": {
-                schema: {
-                  oneOf: [
-                    { $ref: "#/components/schemas/ValidationErrorResponse" },
-                    { $ref: "#/components/schemas/CodeErrorResponse" },
-                  ],
-                },
-              },
-            },
-          },
-          "401": {
-            description: "Token tidak ditemukan atau tidak valid",
-            content: {
-              "application/json": {
-                schema: { $ref: "#/components/schemas/UnauthorizedResponse" },
-              },
-            },
-          },
-          "404": {
-            description: "Sekolah tidak ditemukan",
-            content: {
-              "application/json": {
-                schema: { $ref: "#/components/schemas/CodeErrorResponse" },
-              },
-            },
-          },
-          "409": {
-            description:
-              "Masih ada invois `unpaid` untuk siklus yang sama (`UNPAID_INVOICE_EXISTS`) atau modul `one_time` sudah pernah ditagih (`ONE_TIME_MODULE_ALREADY_BILLED`)",
-            content: {
-              "application/json": {
-                schema: { $ref: "#/components/schemas/CodeErrorResponse" },
-              },
-            },
-          },
-          "500": {
-            description: "Terjadi kesalahan server (`INTERNAL_ERROR`)",
-            content: {
-              "application/json": {
-                schema: { $ref: "#/components/schemas/CodeErrorResponse" },
-              },
-            },
-          },
-        },
+        responses: { "200": { description: "Siswa didaftarkan ke kelas" } },
       },
     },
-    "/api/invoices/{id}/pdf": {
+
+    // 7. Accounts
+    "/api/v1/{schoolSlug}/accounts": {
       get: {
-        tags: ["Invoices"],
-        summary: "Unduh PDF invois",
+        tags: ["Accounts"],
+        summary: "List akun user tenant (admin)",
         security: [{ bearerAuth: [] }],
-        parameters: [{ $ref: "#/components/parameters/ResourceObjectId" }],
-        responses: {
-          "200": {
-            description: "File PDF invois",
-            content: {
-              "application/pdf": {
-                schema: { type: "string", format: "binary" },
-              },
-            },
-          },
-          "400": {
-            description: "ID invois tidak valid",
-            content: {
-              "application/json": {
-                schema: { $ref: "#/components/schemas/CodeErrorResponse" },
-              },
-            },
-          },
-          "401": {
-            description: "Token tidak ditemukan atau tidak valid",
-            content: {
-              "application/json": {
-                schema: { $ref: "#/components/schemas/UnauthorizedResponse" },
-              },
-            },
-          },
-          "404": {
-            description: "Invois tidak ditemukan",
-            content: {
-              "application/json": {
-                schema: { $ref: "#/components/schemas/CodeErrorResponse" },
-              },
-            },
-          },
-          "500": {
-            description: "Terjadi kesalahan server (`INTERNAL_ERROR`)",
-            content: {
-              "application/json": {
-                schema: { $ref: "#/components/schemas/CodeErrorResponse" },
-              },
-            },
-          },
-        },
+        parameters: [
+          { $ref: "#/components/parameters/SchoolSlug" },
+          { $ref: "#/components/parameters/PageQuery" },
+          { $ref: "#/components/parameters/LimitQuery" },
+          { name: "search", in: "query", schema: { type: "string" } },
+          { name: "role", in: "query", schema: { type: "string", enum: ["admin", "principal", "teacher", "student"] } },
+          { name: "status", in: "query", schema: { type: "string", enum: ["active", "inactive"] } },
+        ],
+        responses: { "200": { description: "Daftar akun" } },
       },
     },
-    "/api/invoices/{id}/payments": {
+    "/api/v1/{schoolSlug}/accounts/bulk": {
       post: {
-        tags: ["Invoices"],
-        summary: "Konfirmasi pembayaran manual (tandai invois lunas & auto-create DB sekolah)",
-        description:
-          "Mengonfirmasi pembayaran manual secara atomik (`unpaid` -> `paid`), mencatat transaksi ke koleksi `payments`, " +
-          "mengubah status sekolah menjadi `paid`, memperpanjang `subscriptionEndsAt` sesuai `billingCycle` (+12 bulan untuk `yearly`, +1 bulan untuk `monthly`), " +
-          "serta **otomatis membuat database MongoDB** sesuai nama sekolah secara idempoten (format `snake_case` huruf kecil, maks. 63 karakter, contoh: `\"SMA Bina Bangsa\"` -> `\"sma_bina_bangsa\"`). " +
-          "Database diinisialisasi dengan dokumen awal pada koleksi `school_profile` (`_id: \"profile\"`) dan nama database disimpan ke field `dbName` pada koleksi `schools`.",
+        tags: ["Accounts"],
+        summary: "Aksi massal akun (activate / deactivate / revoke_tokens) (admin)",
         security: [{ bearerAuth: [] }],
-        parameters: [{ $ref: "#/components/parameters/ResourceObjectId" }],
+        parameters: [{ $ref: "#/components/parameters/SchoolSlug" }],
         requestBody: {
           required: true,
-          content: {
-            "application/json": {
-              schema: { $ref: "#/components/schemas/PayInvoiceRequest" },
-            },
-          },
+          content: { "application/json": { schema: { $ref: "#/components/schemas/BulkAccountsRequest" } } },
         },
-        responses: {
-          "200": {
-            description:
-              "Invois ditandai lunas, status sekolah menjadi `paid`, langganan diperpanjang, dan database sekolah dibuat/dipastikan tersedia",
-            content: {
-              "application/json": {
-                schema: {
-                  type: "object",
-                  properties: {
-                    success: { type: "boolean", example: true },
-                    data: {
-                      type: "object",
-                      properties: {
-                        invoiceId: { type: "string", example: "67f1a2b3c4d5e6f7a8b9c0d2" },
-                        status: { type: "string", example: "paid" },
-                        dbName: {
-                          type: "string",
-                          description: "Nama database MongoDB sekolah yang dibuat atau digunakan kembali",
-                          example: "sma_bina_bangsa",
-                        },
-                      },
-                    },
-                  },
-                },
-              },
-            },
-          },
-          "400": {
-            description: "ID invois atau body pembayaran tidak valid",
-            content: {
-              "application/json": {
-                schema: {
-                  oneOf: [
-                    { $ref: "#/components/schemas/ValidationErrorResponse" },
-                    { $ref: "#/components/schemas/CodeErrorResponse" },
-                  ],
-                },
-              },
-            },
-          },
-          "401": {
-            description: "Token tidak ditemukan atau tidak valid",
-            content: {
-              "application/json": {
-                schema: { $ref: "#/components/schemas/UnauthorizedResponse" },
-              },
-            },
-          },
-          "404": {
-            description: "Invois tidak ditemukan",
-            content: {
-              "application/json": {
-                schema: { $ref: "#/components/schemas/CodeErrorResponse" },
-              },
-            },
-          },
-          "409": {
-            description: "Invois sudah lunas (`INVOICE_ALREADY_PAID`) atau dibatalkan (`INVOICE_CANCELLED`)",
-            content: {
-              "application/json": {
-                schema: { $ref: "#/components/schemas/CodeErrorResponse" },
-              },
-            },
-          },
-          "422": {
-            description: "Nominal pembayaran tidak sesuai total tagihan (`AMOUNT_MISMATCH`)",
-            content: {
-              "application/json": {
-                schema: { $ref: "#/components/schemas/CodeErrorResponse" },
-              },
-            },
-          },
-          "500": {
-            description: "Terjadi kesalahan server (`INTERNAL_ERROR`)",
-            content: {
-              "application/json": {
-                schema: { $ref: "#/components/schemas/CodeErrorResponse" },
-              },
-            },
-          },
-        },
+        responses: { "200": { description: "Aksi massal berhasil" } },
       },
     },
-    "/api/invoices/{id}/reminders": {
-      post: {
-        tags: ["Invoices"],
-        summary: "Kirim pengingat tagihan invois",
-        description:
-          "Mengirim pengingat tagihan ke PIC sekolah dan mencatat riwayatnya pada koleksi `invoice_reminders`. " +
-          "Untuk channel `email`, jika `RESEND_API_KEY` dikonfigurasi, email dikirim melalui Resend menggunakan template HTML profesional (`buildInvoiceReminderEmail`) beserta fallback plain text. " +
-          "Diberlakukan jeda cooldown 24 jam per invois dan channel.",
+    "/api/v1/{schoolSlug}/accounts/{id}": {
+      patch: {
+        tags: ["Accounts"],
+        summary: "Ubah status, role, email, atau password akun (admin)",
         security: [{ bearerAuth: [] }],
-        parameters: [{ $ref: "#/components/parameters/ResourceObjectId" }],
+        parameters: [{ $ref: "#/components/parameters/SchoolSlug" }, { $ref: "#/components/parameters/ResourceId" }],
         requestBody: {
-          required: false,
-          content: {
-            "application/json": {
-              schema: {
-                type: "object",
-                properties: {
-                  channels: {
-                    type: "array",
-                    items: { type: "string", enum: ["email", "whatsapp"] },
-                    example: ["email"],
-                  },
-                },
-              },
-            },
-          },
+          required: true,
+          content: { "application/json": { schema: { $ref: "#/components/schemas/UpdateAccountRequest" } } },
         },
-        responses: {
-          "200": {
-            description: "Pengingat berhasil diproses",
-            content: {
-              "application/json": {
-                schema: {
-                  type: "object",
-                  properties: {
-                    success: { type: "boolean", example: true },
-                    data: {
-                      type: "object",
-                      properties: {
-                        sentAt: { type: "string", format: "date-time" },
-                        channels: {
-                          type: "array",
-                          items: { type: "string" },
-                        },
-                      },
-                    },
-                  },
-                },
-              },
-            },
-          },
-          "400": {
-            description: "ID invois atau payload tidak valid",
-            content: {
-              "application/json": {
-                schema: {
-                  oneOf: [
-                    { $ref: "#/components/schemas/ValidationErrorResponse" },
-                    { $ref: "#/components/schemas/CodeErrorResponse" },
-                  ],
-                },
-              },
-            },
-          },
-          "401": {
-            description: "Token tidak ditemukan atau tidak valid",
-            content: {
-              "application/json": {
-                schema: { $ref: "#/components/schemas/UnauthorizedResponse" },
-              },
-            },
-          },
-          "404": {
-            description: "Invois tidak ditemukan",
-            content: {
-              "application/json": {
-                schema: { $ref: "#/components/schemas/CodeErrorResponse" },
-              },
-            },
-          },
-          "409": {
-            description: "Invois sudah lunas (`INVOICE_ALREADY_PAID`) atau dibatalkan (`INVOICE_CANCELLED`)",
-            content: {
-              "application/json": {
-                schema: { $ref: "#/components/schemas/CodeErrorResponse" },
-              },
-            },
-          },
-          "429": {
-            description: "Jeda pengiriman pengingat 24 jam belum terpenuhi (`REMINDER_COOLDOWN`)",
-            content: {
-              "application/json": {
-                schema: { $ref: "#/components/schemas/CodeErrorResponse" },
-              },
-            },
-          },
-          "500": {
-            description: "Terjadi kesalahan server (`INTERNAL_ERROR`)",
-            content: {
-              "application/json": {
-                schema: { $ref: "#/components/schemas/CodeErrorResponse" },
-              },
-            },
-          },
-          "502": {
-            description: "Pengiriman pengingat ke provider eksternal gagal (`REMINDER_DELIVERY_FAILED`)",
-            content: {
-              "application/json": {
-                schema: { $ref: "#/components/schemas/CodeErrorResponse" },
-              },
-            },
-          },
-        },
+        responses: { "200": { description: "Akun diperbarui" } },
       },
     },
-    "/api/sidebar/counts": {
+
+    // 8. Invoices
+    "/api/v1/{schoolSlug}/invoices": {
       get: {
-        tags: ["Sidebar"],
-        summary: "Ambil jumlah badge navigasi sidebar",
+        tags: ["Invoices"],
+        summary: "List invois sekolah (admin, read-only dari DB admin)",
         security: [{ bearerAuth: [] }],
-        responses: {
-          "200": {
-            description: "Jumlah badge sidebar berhasil diambil",
-            content: {
-              "application/json": {
-                schema: {
-                  type: "object",
-                  properties: {
-                    success: { type: "boolean", example: true },
-                    data: {
-                      type: "object",
-                      properties: {
-                        consultations: { type: "integer", example: 5 },
-                        schools: { type: "integer", example: 142 },
-                        unpaidInvoices: { type: "integer", example: 3 },
-                        faqs: { nullable: true, type: "integer", example: null },
-                      },
-                    },
-                  },
-                },
-              },
-            },
-          },
-          "401": {
-            description: "Token tidak ditemukan atau tidak valid",
-            content: {
-              "application/json": {
-                schema: { $ref: "#/components/schemas/UnauthorizedResponse" },
-              },
-            },
-          },
-          "500": {
-            description: "Terjadi kesalahan server (`INTERNAL_ERROR`)",
-            content: {
-              "application/json": {
-                schema: { $ref: "#/components/schemas/CodeErrorResponse" },
-              },
-            },
-          },
+        parameters: [
+          { $ref: "#/components/parameters/SchoolSlug" },
+          { $ref: "#/components/parameters/PageQuery" },
+          { $ref: "#/components/parameters/LimitQuery" },
+          { name: "search", in: "query", schema: { type: "string" } },
+          { name: "status", in: "query", schema: { type: "string" } },
+        ],
+        responses: { "200": { description: "Daftar invois sekolah" } },
+      },
+    },
+    "/api/v1/{schoolSlug}/invoices/{id}": {
+      get: {
+        tags: ["Invoices"],
+        summary: "Detail invois sekolah (admin)",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ $ref: "#/components/parameters/SchoolSlug" }, { $ref: "#/components/parameters/ResourceId" }],
+        responses: { "200": { description: "Detail invois" }, "404": { $ref: "#/components/responses/NotFoundError" } },
+      },
+    },
+
+    // 9. Schedules
+    "/api/v1/{schoolSlug}/schedules": {
+      get: {
+        tags: ["Schedules"],
+        summary: "List jadwal pelajaran (admin, principal, teacher, student)",
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { $ref: "#/components/parameters/SchoolSlug" },
+          { $ref: "#/components/parameters/PageQuery" },
+          { $ref: "#/components/parameters/LimitQuery" },
+          { name: "academicYearId", in: "query", schema: { type: "string" } },
+          { name: "semester", in: "query", schema: { type: "string", enum: ["ganjil", "genap"] } },
+          { name: "classId", in: "query", schema: { type: "string" } },
+          { name: "subjectId", in: "query", schema: { type: "string" } },
+          { name: "teacherId", in: "query", schema: { type: "string" } },
+          { name: "day", in: "query", schema: { type: "string", enum: ["senin", "selasa", "rabu", "kamis", "jumat", "sabtu"] } },
+        ],
+        responses: { "200": { description: "Daftar jadwal" } },
+      },
+      post: {
+        tags: ["Schedules"],
+        summary: "Tambah jadwal pelajaran (admin)",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ $ref: "#/components/parameters/SchoolSlug" }],
+        requestBody: {
+          required: true,
+          content: { "application/json": { schema: { $ref: "#/components/schemas/CreateScheduleRequest" } } },
         },
+        responses: { "201": { description: "Jadwal dibuat" }, "409": { $ref: "#/components/responses/ConflictError" } },
+      },
+    },
+    "/api/v1/{schoolSlug}/schedules/{id}": {
+      patch: {
+        tags: ["Schedules"],
+        summary: "Ubah jadwal pelajaran (admin)",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ $ref: "#/components/parameters/SchoolSlug" }, { $ref: "#/components/parameters/ResourceId" }],
+        requestBody: {
+          required: true,
+          content: { "application/json": { schema: { $ref: "#/components/schemas/UpdateScheduleRequest" } } },
+        },
+        responses: { "200": { description: "Jadwal diperbarui" }, "409": { $ref: "#/components/responses/ConflictError" } },
+      },
+      delete: {
+        tags: ["Schedules"],
+        summary: "Hapus jadwal pelajaran (admin)",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ $ref: "#/components/parameters/SchoolSlug" }, { $ref: "#/components/parameters/ResourceId" }],
+        responses: { "200": { description: "Jadwal dihapus", content: { "application/json": { schema: { $ref: "#/components/schemas/DeleteResult" } } } } },
+      },
+    },
+
+    // 10. Attendances
+    "/api/v1/{schoolSlug}/attendances": {
+      get: {
+        tags: ["Attendances"],
+        summary: "List absensi siswa (admin, principal, teacher wali kelas, student)",
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { $ref: "#/components/parameters/SchoolSlug" },
+          { $ref: "#/components/parameters/PageQuery" },
+          { $ref: "#/components/parameters/LimitQuery" },
+          { name: "classId", in: "query", schema: { type: "string" } },
+          { name: "studentId", in: "query", schema: { type: "string" } },
+          { name: "date", in: "query", schema: { type: "string", example: "2026-12-25" } },
+          { name: "startDate", in: "query", schema: { type: "string", example: "2026-12-01" } },
+          { name: "endDate", in: "query", schema: { type: "string", example: "2026-12-31" } },
+          { name: "status", in: "query", schema: { type: "string", enum: ["hadir", "izin", "sakit", "alpa"] } },
+        ],
+        responses: { "200": { description: "Daftar absensi" } },
+      },
+      post: {
+        tags: ["Attendances"],
+        summary: "Input absensi massal harian per kelas (upsert, teacher wali kelas / admin)",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ $ref: "#/components/parameters/SchoolSlug" }],
+        requestBody: {
+          required: true,
+          content: { "application/json": { schema: { $ref: "#/components/schemas/BulkUpsertAttendanceRequest" } } },
+        },
+        responses: { "200": { description: "Absensi diproses" }, "403": { $ref: "#/components/responses/ForbiddenError" } },
+      },
+    },
+    "/api/v1/{schoolSlug}/attendances/{id}": {
+      patch: {
+        tags: ["Attendances"],
+        summary: "Koreksi status absensi (teacher wali kelas / admin)",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ $ref: "#/components/parameters/SchoolSlug" }, { $ref: "#/components/parameters/ResourceId" }],
+        requestBody: {
+          required: true,
+          content: { "application/json": { schema: { $ref: "#/components/schemas/UpdateAttendanceRequest" } } },
+        },
+        responses: { "200": { description: "Status absensi diperbarui" }, "403": { $ref: "#/components/responses/ForbiddenError" } },
+      },
+    },
+
+    // 11. Grades
+    "/api/v1/{schoolSlug}/grades": {
+      get: {
+        tags: ["Grades"],
+        summary: "List nilai siswa (admin, principal, teacher, student)",
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { $ref: "#/components/parameters/SchoolSlug" },
+          { $ref: "#/components/parameters/PageQuery" },
+          { $ref: "#/components/parameters/LimitQuery" },
+          { name: "studentId", in: "query", schema: { type: "string" } },
+          { name: "subjectId", in: "query", schema: { type: "string" } },
+          { name: "academicYearId", in: "query", schema: { type: "string" } },
+          { name: "semester", in: "query", schema: { type: "string", enum: ["ganjil", "genap"] } },
+          { name: "type", in: "query", schema: { type: "string", enum: ["tugas", "uts", "uas"] } },
+        ],
+        responses: { "200": { description: "Daftar nilai" } },
+      },
+      post: {
+        tags: ["Grades"],
+        summary: "Tambah nilai siswa (teacher pengampu)",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ $ref: "#/components/parameters/SchoolSlug" }],
+        requestBody: {
+          required: true,
+          content: { "application/json": { schema: { $ref: "#/components/schemas/CreateGradeRequest" } } },
+        },
+        responses: { "201": { description: "Nilai ditambahkan" }, "403": { $ref: "#/components/responses/ForbiddenError" } },
+      },
+    },
+    "/api/v1/{schoolSlug}/grades/{id}": {
+      patch: {
+        tags: ["Grades"],
+        summary: "Ubah nilai siswa (teacher pengampu)",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ $ref: "#/components/parameters/SchoolSlug" }, { $ref: "#/components/parameters/ResourceId" }],
+        requestBody: {
+          required: true,
+          content: { "application/json": { schema: { $ref: "#/components/schemas/UpdateGradeRequest" } } },
+        },
+        responses: { "200": { description: "Nilai diperbarui" } },
+      },
+      delete: {
+        tags: ["Grades"],
+        summary: "Hapus nilai siswa (teacher pengampu)",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ $ref: "#/components/parameters/SchoolSlug" }, { $ref: "#/components/parameters/ResourceId" }],
+        responses: { "200": { description: "Nilai dihapus", content: { "application/json": { schema: { $ref: "#/components/schemas/DeleteResult" } } } } },
+      },
+    },
+
+    // 12. Journals
+    "/api/v1/{schoolSlug}/journals": {
+      get: {
+        tags: ["Journals"],
+        summary: "List jurnal mengajar (admin, principal, teacher)",
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { $ref: "#/components/parameters/SchoolSlug" },
+          { $ref: "#/components/parameters/PageQuery" },
+          { $ref: "#/components/parameters/LimitQuery" },
+          { name: "teacherId", in: "query", schema: { type: "string" } },
+          { name: "scheduleId", in: "query", schema: { type: "string" } },
+          { name: "date", in: "query", schema: { type: "string" } },
+          { name: "startDate", in: "query", schema: { type: "string" } },
+          { name: "endDate", in: "query", schema: { type: "string" } },
+        ],
+        responses: { "200": { description: "Daftar jurnal" } },
+      },
+      post: {
+        tags: ["Journals"],
+        summary: "Tambah jurnal mengajar (teacher pemilik jadwal)",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ $ref: "#/components/parameters/SchoolSlug" }],
+        requestBody: {
+          required: true,
+          content: { "application/json": { schema: { $ref: "#/components/schemas/CreateJournalRequest" } } },
+        },
+        responses: { "201": { description: "Jurnal dibuat" }, "409": { $ref: "#/components/responses/ConflictError" } },
+      },
+    },
+    "/api/v1/{schoolSlug}/journals/{id}": {
+      patch: {
+        tags: ["Journals"],
+        summary: "Ubah jurnal mengajar (teacher pemilik)",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ $ref: "#/components/parameters/SchoolSlug" }, { $ref: "#/components/parameters/ResourceId" }],
+        requestBody: {
+          required: true,
+          content: { "application/json": { schema: { $ref: "#/components/schemas/UpdateJournalRequest" } } },
+        },
+        responses: { "200": { description: "Jurnal diperbarui" } },
+      },
+      delete: {
+        tags: ["Journals"],
+        summary: "Hapus jurnal mengajar (teacher pemilik)",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ $ref: "#/components/parameters/SchoolSlug" }, { $ref: "#/components/parameters/ResourceId" }],
+        responses: { "200": { description: "Jurnal dihapus", content: { "application/json": { schema: { $ref: "#/components/schemas/DeleteResult" } } } } },
+      },
+    },
+
+    // 13. Announcements
+    "/api/v1/{schoolSlug}/announcements": {
+      get: {
+        tags: ["Announcements"],
+        summary: "List pengumuman (semua role login)",
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { $ref: "#/components/parameters/SchoolSlug" },
+          { $ref: "#/components/parameters/PageQuery" },
+          { $ref: "#/components/parameters/LimitQuery" },
+          { name: "targetRole", in: "query", schema: { type: "string", enum: ["admin", "principal", "teacher", "student"] } },
+          { name: "search", in: "query", schema: { type: "string" } },
+        ],
+        responses: { "200": { description: "Daftar pengumuman" } },
+      },
+      post: {
+        tags: ["Announcements"],
+        summary: "Buat pengumuman (admin, principal)",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ $ref: "#/components/parameters/SchoolSlug" }],
+        requestBody: {
+          required: true,
+          content: { "application/json": { schema: { $ref: "#/components/schemas/CreateAnnouncementRequest" } } },
+        },
+        responses: { "201": { description: "Pengumuman dibuat" } },
+      },
+    },
+    "/api/v1/{schoolSlug}/announcements/{id}": {
+      patch: {
+        tags: ["Announcements"],
+        summary: "Ubah pengumuman (admin, principal)",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ $ref: "#/components/parameters/SchoolSlug" }, { $ref: "#/components/parameters/ResourceId" }],
+        requestBody: {
+          required: true,
+          content: { "application/json": { schema: { $ref: "#/components/schemas/UpdateAnnouncementRequest" } } },
+        },
+        responses: { "200": { description: "Pengumuman diperbarui" } },
+      },
+      delete: {
+        tags: ["Announcements"],
+        summary: "Hapus pengumuman (admin, principal)",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ $ref: "#/components/parameters/SchoolSlug" }, { $ref: "#/components/parameters/ResourceId" }],
+        responses: { "200": { description: "Pengumuman dihapus", content: { "application/json": { schema: { $ref: "#/components/schemas/DeleteResult" } } } } },
+      },
+    },
+
+    // 14. Principal Dashboard
+    "/api/v1/{schoolSlug}/principal/dashboard-summary": {
+      get: {
+        tags: ["Principal"],
+        summary: "Ringkasan dashboard kepala sekolah (principal)",
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { $ref: "#/components/parameters/SchoolSlug" },
+          { name: "date", in: "query", schema: { type: "string", example: "2026-12-25" } },
+        ],
+        responses: { "200": { description: "Ringkasan dashboard" }, "403": { $ref: "#/components/responses/ForbiddenError" } },
+      },
+    },
+
+    // 15. Student Portal
+    "/api/v1/{schoolSlug}/student/portal": {
+      get: {
+        tags: ["Student Portal"],
+        summary: "Portal agregat siswa (student)",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ $ref: "#/components/parameters/SchoolSlug" }],
+        responses: { "200": { description: "Data portal siswa" }, "403": { $ref: "#/components/responses/ForbiddenError" } },
+      },
+    },
+
+    // 16. Public Schedule
+    "/api/v1/{schoolSlug}/public/schedule": {
+      get: {
+        tags: ["Public"],
+        summary: "Jadwal pelajaran publik (tanpa login)",
+        parameters: [
+          { $ref: "#/components/parameters/SchoolSlug" },
+          { $ref: "#/components/parameters/PageQuery" },
+          { $ref: "#/components/parameters/LimitQuery" },
+          { name: "academicYearId", in: "query", schema: { type: "string" } },
+          { name: "semester", in: "query", schema: { type: "string", enum: ["ganjil", "genap"] } },
+          { name: "classId", in: "query", schema: { type: "string" } },
+          { name: "day", in: "query", schema: { type: "string", enum: ["senin", "selasa", "rabu", "kamis", "jumat", "sabtu"] } },
+        ],
+        responses: { "200": { description: "Daftar jadwal publik" }, "404": { $ref: "#/components/responses/NotFoundError" } },
       },
     },
   },
-  components: {
-    securitySchemes: {
-      bearerAuth: {
-        type: "http",
-        scheme: "bearer",
-        bearerFormat: "JWT",
-        description:
-          "Token JWT dari `/api/vendor_auth/login`. Format header: `Authorization: Bearer <token>`. " +
-          "Token diverifikasi oleh `authMiddleware` menggunakan `JWT_SECRET`; payload yang valid harus berisi `_id` dan `username`.",
-      },
-    },
-    parameters: {
-      AdminObjectId: {
-        name: "_id",
-        in: "path",
-        required: true,
-        description: "MongoDB ObjectId user vendor admin (24 karakter hex)",
-        schema: {
-          type: "string",
-          pattern: "^[a-fA-F0-9]{24}$",
-          example: "67f1a2b3c4d5e6f7a8b9c0d1",
-        },
-      },
-      ResourceObjectId: {
-        name: "id",
-        in: "path",
-        required: true,
-        description: "MongoDB ObjectId (24 karakter hex)",
-        schema: {
-          type: "string",
-          pattern: "^[a-fA-F0-9]{24}$",
-          example: "67f1a2b3c4d5e6f7a8b9c0d1",
-        },
-      },
-    },
-    schemas: {
-      JwtPayload: {
-        type: "object",
-        required: ["_id", "username"],
-        description:
-          "Payload JWT yang diterima `verifyToken` dan tersedia pada `req.user` setelah `authMiddleware` berhasil.",
-        properties: {
-          _id: {
-            type: "string",
-            description: "ObjectId admin dalam bentuk string",
-            example: "67f1a2b3c4d5e6f7a8b9c0d1",
-          },
-          username: {
-            type: "string",
-            example: "admin_sims",
-          },
-          role: {
-            type: "string",
-            enum: ["super_admin", "staff", "admin", "super_service"],
-            example: "admin",
-          },
-          fullName: {
-            type: "string",
-            example: "Budi Santoso",
-          },
-          iat: {
-            type: "integer",
-            description: "Waktu token diterbitkan (Unix timestamp)",
-          },
-          exp: {
-            type: "integer",
-            description: "Waktu token kedaluwarsa (Unix timestamp)",
-          },
-        },
-      },
-      UnauthorizedResponse: {
-        type: "object",
-        properties: {
-          message: {
-            type: "string",
-            enum: [
-              "Token tidak ditemukan. Gunakan header: Authorization: Bearer <token>",
-              "Token tidak valid atau kadaluarsa",
-            ],
-          },
-        },
-      },
-      LoginRequest: {
-        type: "object",
-        required: ["password"],
-        description:
-          "Kirim salah satu dari `username` atau `email` bersama `password`.",
-        properties: {
-          username: {
-            type: "string",
-            example: "admin_sims",
-          },
-          email: {
-            type: "string",
-            format: "email",
-            example: "admin@example.com",
-          },
-          password: {
-            type: "string",
-            format: "password",
-            example: "Password123",
-          },
-        },
-      },
-      LoginResponse: {
-        type: "object",
-        properties: {
-          success: { type: "boolean", example: true },
-          message: { type: "string", example: "Login berhasil" },
-          user: {
-            type: "object",
-            properties: {
-              _id: { type: "string", example: "67f1a2b3c4d5e6f7a8b9c0d1" },
-              username: { type: "string", example: "admin_sims" },
-              fullName: { type: "string", example: "Budi Santoso" },
-              role: {
-                type: "string",
-                enum: ["super_admin", "staff", "admin", "super_service"],
-                example: "admin",
-              },
-            },
-          },
-          token: {
-            type: "string",
-            example: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
-          },
-        },
-      },
-      MeResponse: {
-        type: "object",
-        properties: {
-          success: { type: "boolean", example: true },
-          user: {
-            type: "object",
-            properties: {
-              _id: { type: "string", example: "67f1a2b3c4d5e6f7a8b9c0d1" },
-              username: { type: "string", example: "admin_sims" },
-              fullName: { type: "string", example: "Budi Santoso" },
-              role: {
-                type: "string",
-                enum: ["super_admin", "staff", "admin", "super_service"],
-                example: "admin",
-              },
-            },
-          },
-        },
-      },
-      ChangePasswordRequest: {
-        type: "object",
-        required: ["oldPassword", "newPassword"],
-        properties: {
-          oldPassword: {
-            type: "string",
-            format: "password",
-            minLength: 1,
-            example: "Password123",
-          },
-          newPassword: {
-            type: "string",
-            format: "password",
-            minLength: 8,
-            maxLength: 72,
-            description:
-              "Minimal 8 karakter, maksimal 72 karakter, harus mengandung huruf kecil, huruf besar, angka, dan tidak boleh sama dengan `oldPassword`.",
-            example: "NewPassword123",
-          },
-        },
-      },
-      ChangePasswordValidationErrorResponse: {
-        type: "object",
-        properties: {
-          success: { type: "boolean", example: false },
-          message: { type: "string", example: "Validasi gagal" },
-          errors: {
-            type: "array",
-            items: {
-              type: "object",
-              properties: {
-                field: { type: "string", example: "newPassword" },
-                message: {
-                  type: "string",
-                  example: "Password baru minimal 8 karakter.",
-                },
-              },
-            },
-          },
-        },
-      },
-      CreateMessageRequest: {
-        type: "object",
-        required: ["fullName", "contact", "schoolName", "educationLevel", "notes"],
-        properties: {
-          fullName: {
-            type: "string",
-            minLength: 3,
-            maxLength: 100,
-            example: "Siti Aminah",
-          },
-          contact: {
-            type: "string",
-            minLength: 1,
-            description: "Email atau nomor WhatsApp",
-            example: "081234567890",
-          },
-          schoolName: {
-            type: "string",
-            minLength: 3,
-            maxLength: 150,
-            example: "SMA Negeri 1 Jakarta",
-          },
-          educationLevel: {
-            type: "string",
-            enum: ["SD", "SMP", "SMA", "YAYASAN"],
-            example: "SMA",
-          },
-          notes: {
-            type: "string",
-            minLength: 10,
-            example: "Kami tertarik berkonsultasi mengenai implementasi SIMS di sekolah kami.",
-          },
-        },
-      },
-      MessageItem: {
-        type: "object",
-        properties: {
-          _id: { type: "string", example: "67f1a2b3c4d5e6f7a8b9c0d2" },
-          fullName: { type: "string", example: "Siti Aminah" },
-          notes: {
-            type: "string",
-            example: "Kami tertarik berkonsultasi mengenai implementasi SIMS di sekolah kami.",
-          },
-          schoolName: { type: "string", example: "SMA Negeri 1 Jakarta" },
-          contact: { type: "string", example: "081234567890" },
-          educationLevel: {
-            type: "string",
-            enum: ["SD", "SMP", "SMA", "YAYASAN"],
-            example: "SMA",
-          },
-          date: {
-            type: "string",
-            format: "date-time",
-            example: "2026-12-22T13:19:11.000Z",
-          },
-        },
-      },
-      CreateMessageResponse: {
-        type: "object",
-        properties: {
-          success: { type: "boolean", example: true },
-          message_tittle: {
-            type: "string",
-            example: "Permintaan berhasil dikirim!",
-          },
-          message: {
-            type: "string",
-            example: "Terima kasih. Tim kami akan segera menghubungi Anda.",
-          },
-          data: {
-            $ref: "#/components/schemas/MessageItem",
-          },
-        },
-      },
-      VendorAdminInput: {
-        type: "object",
-        required: [
-          "username",
-          "fullName",
-          "email",
-          "phoneNumber",
-          "role",
-          "password",
-        ],
-        properties: {
-          username: {
-            type: "string",
-            minLength: 3,
-            maxLength: 50,
-            pattern: "^[a-zA-Z0-9._-]+$",
-            example: "admin.sims01",
-          },
-          fullName: {
-            type: "string",
-            minLength: 3,
-            maxLength: 100,
-            example: "Budi Santoso",
-          },
-          email: {
-            type: "string",
-            format: "email",
-            maxLength: 100,
-            example: "budi@example.com",
-          },
-          phoneNumber: {
-            type: "string",
-            minLength: 8,
-            maxLength: 20,
-            pattern: "^[0-9+\\s()-]+$",
-            example: "+6281234567890",
-          },
-          role: {
-            type: "string",
-            enum: ["super_admin", "staff", "admin", "super_service"],
-            example: "admin",
-          },
-          password: {
-            type: "string",
-            format: "password",
-            minLength: 8,
-            maxLength: 72,
-            description:
-              "Minimal 8 karakter, harus mengandung huruf kecil, huruf besar, dan angka.",
-            example: "Password123",
-          },
-        },
-      },
-      VendorAdminPublicItem: {
-        type: "object",
-        properties: {
-          _id: { type: "string", example: "67f1a2b3c4d5e6f7a8b9c0d1" },
-          fullName: { type: "string", example: "Budi Santoso" },
-          username: { type: "string", example: "admin.sims01" },
-          email: { type: "string", format: "email", example: "budi@example.com" },
-          phoneNumber: { type: "string", example: "+6281234567890" },
-          role: {
-            type: "string",
-            enum: ["super_admin", "staff", "admin", "super_service"],
-            example: "admin",
-          },
-          status: { type: "string", example: "active" },
-          time: {
-            type: "object",
-            properties: {
-              createdAt: {
-                type: "string",
-                format: "date-time",
-                example: "2026-12-22T13:19:11.000Z",
-              },
-              updatedAt: {
-                type: "string",
-                format: "date-time",
-                example: "2026-12-22T13:19:11.000Z",
-              },
-            },
-          },
-        },
-      },
-      VendorAdminItem: {
-        allOf: [
-          { $ref: "#/components/schemas/VendorAdminPublicItem" },
-          {
-            type: "object",
-            properties: {
-              passwordHash: {
-                type: "string",
-                example: "$2b$10$...",
-              },
-            },
-          },
-        ],
-      },
-      CreateVendorAdminResponse: {
-        type: "object",
-        properties: {
-          success: { type: "boolean", example: true },
-          success_tittle: {
-            type: "string",
-            example: "Tambah admin succes",
-          },
-          message: {
-            type: "string",
-            example: "Terima kasih. Tim kami akan segera menghubungi Anda.",
-          },
-          data: {
-            $ref: "#/components/schemas/VendorAdminItem",
-          },
-        },
-      },
-      MongoUpdateResult: {
-        type: "object",
-        properties: {
-          acknowledged: { type: "boolean", example: true },
-          modifiedCount: { type: "integer", example: 1 },
-          upsertedId: { nullable: true, type: "string", example: null },
-          upsertedCount: { type: "integer", example: 0 },
-          matchedCount: { type: "integer", example: 1 },
-        },
-      },
-      MongoDeleteResult: {
-        type: "object",
-        properties: {
-          acknowledged: { type: "boolean", example: true },
-          deletedCount: { type: "integer", example: 1 },
-        },
-      },
-      ValidationErrorResponse: {
-        type: "object",
-        description:
-          "Format error dari middleware `validate` (`src/lib/middleware/validate.ts`).",
-        properties: {
-          success: { type: "boolean", example: false },
-          message_tittle: { type: "string", example: "Validasi Gagal" },
-          errors: {
-            type: "array",
-            items: {
-              type: "object",
-              properties: {
-                field: { type: "string", example: "username" },
-                message: {
-                  type: "string",
-                  example: "Username wajib diisi.",
-                },
-              },
-            },
-          },
-        },
-      },
-      ErrorMessageResponse: {
-        type: "object",
-        properties: {
-          success: { type: "boolean", example: false },
-          message: { type: "string", example: "Terjadi kesalahan" },
-        },
-      },
-      ErrorMessageWithTitleResponse: {
-        type: "object",
-        properties: {
-          success: { type: "boolean", example: false },
-          message_tittle: {
-            type: "string",
-            example: "Gagal Mengirim Permintaan",
-          },
-          message: {
-            type: "string",
-            example:
-              "Nama Lengkap, Jenjang Pendidikan, Nama Institusi, Contact, dan Catatan wajib di isi.",
-          },
-        },
-      },
-      ServerErrorDetailResponse: {
-        type: "object",
-        properties: {
-          success: { type: "boolean", example: false },
-          message: { type: "string", example: "Terjadi kesalahan server" },
-          error: {
-            type: "object",
-            properties: {
-              name: { type: "string", example: "Error" },
-              message: { type: "string", example: "Database error" },
-            },
-          },
-        },
-      },
-      SimpleServerErrorResponse: {
-        type: "object",
-        properties: {
-          message: { type: "string", example: "Terjadi kesalahan server" },
-          error: { type: "object" },
-        },
-      },
-      ModuleItem: {
-        type: "object",
-        required: ["id", "name", "description", "price", "type", "required"],
-        properties: {
-          id: {
-            type: "string",
-            example: "core",
-          },
-          name: {
-            type: "string",
-            example: "Data Induk & Dasbor Inti",
-          },
-          description: {
-            type: "string",
-            example: "Siswa, guru, kelas & tahun ajaran.",
-          },
-          price: {
-            type: "integer",
-            description: "Harga modul dalam rupiah",
-            example: 350000,
-          },
-          type: {
-            type: "string",
-            enum: ["monthly", "one_time"],
-            example: "monthly",
-          },
-          required: {
-            type: "boolean",
-            example: true,
-          },
-        },
-      },
-      PaginationMeta: {
-        type: "object",
-        properties: {
-          page: { type: "integer", example: 1 },
-          limit: { type: "integer", example: 20 },
-          total: { type: "integer", example: 142 },
-        },
-      },
-      CodeErrorResponse: {
-        type: "object",
-        properties: {
-          success: { type: "boolean", example: false },
-          message: { type: "string", example: "NPSN sudah terdaftar" },
-          error: {
-            type: "object",
-            properties: {
-              code: { type: "string", example: "NPSN_EXISTS" },
-              message: { type: "string", example: "NPSN sudah terdaftar" },
-              field: { type: "string", example: "npsn" },
-            },
-          },
-        },
-      },
-      CreateSchoolRequest: {
-        type: "object",
-        required: ["name", "npsn", "level", "billingCycle", "pic", "moduleIds"],
-        description:
-          "Mendukung alias `schoolName` untuk `name`, `educationLevel` untuk `level`, serta `modules` untuk `moduleIds`. " +
-          "Field `pic` wajib berupa object nested `{ name, email, whatsapp }`.",
-        properties: {
-          name: {
-            type: "string",
-            minLength: 3,
-            maxLength: 150,
-            example: "SMA Bina Bangsa",
-          },
-          npsn: {
-            type: "string",
-            pattern: "^\\d{8}$",
-            description: "Wajib tepat 8 digit angka dan unik",
-            example: "20108876",
-          },
-          level: {
-            type: "string",
-            enum: ["SD", "SMP", "SMA", "SMK", "MA", "YAYASAN"],
-            example: "SMA",
-          },
-          address: {
-            type: "string",
-            nullable: true,
-            maxLength: 100,
-            example: "Jl. Merdeka No. 1, Jakarta",
-          },
-          studentCount: {
-            type: "integer",
-            nullable: true,
-            minimum: 0,
-            description: "Menerima angka bulat non-negatif, string numerik, atau kosong/`null`",
-            example: 640,
-          },
-          billingCycle: {
-            type: "string",
-            enum: ["yearly", "monthly"],
-            example: "yearly",
-          },
-          pic: {
-            type: "object",
-            required: ["name", "email", "whatsapp"],
-            properties: {
-              name: {
-                type: "string",
-                minLength: 1,
-                maxLength: 100,
-                example: "Dra. Ratna Sari",
-              },
-              email: {
-                type: "string",
-                format: "email",
-                maxLength: 100,
-                example: "tu@smabinabangsa.sch.id",
-              },
-              whatsapp: {
-                type: "string",
-                minLength: 8,
-                maxLength: 20,
-                pattern: "^[0-9+\\s()-]+$",
-                example: "081200000000",
-              },
-            },
-          },
-          moduleIds: {
-            type: "array",
-            minItems: 1,
-            description: "Minimal berisi `core`, ID modul valid & aktif, tanpa duplikat",
-            items: { type: "string" },
-            example: ["core", "schedule", "attendance", "grading", "dapodik"],
-          },
-        },
-      },
-      CreateSchoolResponse: {
-        type: "object",
-        properties: {
-          success: { type: "boolean", example: true },
-          message: {
-            type: "string",
-            example: "Mitra sekolah berhasil ditambahkan dan invois diterbitkan.",
-          },
-          data: {
-            type: "object",
-            properties: {
-              schoolId: { type: "string", example: "67f1a2b3c4d5e6f7a8b9c0d1" },
-              invoiceId: { type: "string", example: "67f1a2b3c4d5e6f7a8b9c0d2" },
-              invoiceNumber: { type: "string", example: "INV/SIMS/2026/12/0143" },
-              total: { type: "integer", example: 10178700 },
-            },
-          },
-        },
-      },
-      SchoolListItem: {
-        type: "object",
-        properties: {
-          id: { type: "string", example: "67f1a2b3c4d5e6f7a8b9c0d1" },
-          name: { type: "string", example: "SMA Kartika Wijaya" },
-          npsn: { type: "string", example: "20531120" },
-          level: { type: "string", example: "SMA" },
-          address: { type: "string", nullable: true, example: "Jl. Merdeka No. 1, Surabaya" },
-          studentCount: { type: "integer", nullable: true, example: 640 },
-          modules: {
-            type: "array",
-            items: { type: "string" },
-            example: ["core", "attendance", "dapodik"],
-          },
-          status: { type: "string", enum: ["unpaid", "paid", "cancelled"], example: "unpaid" },
-          billingCycle: { type: "string", enum: ["yearly", "monthly"], example: "yearly" },
-        },
-      },
-      SchoolDetail: {
-        allOf: [
-          { $ref: "#/components/schemas/SchoolListItem" },
-          {
-            type: "object",
-            properties: {
-              pic: {
-                type: "object",
-                properties: {
-                  name: { type: "string", example: "Dra. Ratna Sari" },
-                  email: { type: "string", example: "tu@smabinabangsa.sch.id" },
-                  whatsapp: { type: "string", example: "081200000000" },
-                },
-              },
-            },
-          },
-        ],
-      },
-      PreviewInvoiceRequest: {
-        type: "object",
-        required: ["billingCycle", "moduleIds"],
-        properties: {
-          billingCycle: {
-            type: "string",
-            enum: ["yearly", "monthly"],
-            example: "yearly",
-          },
-          moduleIds: {
-            type: "array",
-            items: { type: "string" },
-            example: ["core", "schedule", "attendance", "grading", "dapodik"],
-          },
-        },
-      },
-      PreviewInvoiceResponse: {
-        type: "object",
-        properties: {
-          success: { type: "boolean", example: true },
-          data: {
-            type: "object",
-            properties: {
-              items: {
-                type: "array",
-                items: {
-                  type: "object",
-                  properties: {
-                    moduleId: { type: "string", example: "core" },
-                    name: { type: "string", example: "Data Induk Siswa & Guru (Inti)" },
-                    amount: { type: "integer", example: 3570000 },
-                  },
-                },
-              },
-              discountPercent: { type: "integer", example: 15 },
-              subtotal: { type: "integer", example: 9170000 },
-              taxPercent: { type: "integer", example: 11 },
-              tax: { type: "integer", example: 1008700 },
-              total: { type: "integer", example: 10178700 },
-              dueDate: { type: "string", example: "2027-01-07" },
-            },
-          },
-        },
-      },
-      InvoiceListItem: {
-        type: "object",
-        properties: {
-          id: { type: "string", example: "67f1a2b3c4d5e6f7a8b9c0d2" },
-          number: { type: "string", example: "INV/SIMS/2026/12/0143" },
-          school: {
-            type: "object",
-            properties: {
-              id: { type: "string", example: "67f1a2b3c4d5e6f7a8b9c0d1" },
-              name: { type: "string", example: "SMA Bina Bangsa" },
-            },
-          },
-          moduleCount: { type: "integer", example: 5 },
-          billingCycle: { type: "string", enum: ["yearly", "monthly"], example: "yearly" },
-          total: { type: "integer", example: 10178700 },
-          dueDate: { type: "string", example: "2027-01-07" },
-          status: { type: "string", enum: ["unpaid", "paid", "cancelled"], example: "unpaid" },
-          isOverdue: { type: "boolean", example: false },
-        },
-      },
-      CreateInvoiceRequest: {
-        type: "object",
-        required: ["schoolId", "billingCycle", "moduleIds"],
-        properties: {
-          schoolId: { type: "string", example: "67f1a2b3c4d5e6f7a8b9c0d1" },
-          billingCycle: {
-            type: "string",
-            enum: ["yearly", "monthly"],
-            example: "yearly",
-          },
-          moduleIds: {
-            type: "array",
-            items: { type: "string" },
-            example: ["core", "attendance"],
-          },
-        },
-      },
-      PayInvoiceRequest: {
-        type: "object",
-        required: ["amount", "paidAt", "method"],
-        properties: {
-          amount: { type: "integer", example: 10178700 },
-          paidAt: { type: "string", example: "2026-12-24" },
-          method: { type: "string", example: "bank_transfer" },
-          note: { type: "string", example: "Transfer sudah dicek" },
-        },
-      },
-    },
-  },
-} as const;
+};
