@@ -1,15 +1,7 @@
 
 import express, { Request, Response } from "express"; 
 import cors from "cors";
-// import authRoutes from "./routes/authRoutes";
-// import messageRoutes from "./routes/messageRoutes";
-// import adminRoutes from "./routes/adminRoutes";
-// import moduleRoutes from "./routes/moduleRoutes";
-// import schoolRoutes from "./routes/schoolRoutes";
-// import invoiceRoutes from "./routes/invoiceRoutes";
-// import sidebarRoutes from "./routes/sidebarRoutes";
 import swaggerRoutes from "./docs/swagger";
-// import { originCheck } from "./middleware/originMiddleware";
 import { allowedOrigins } from "./utils/origin";
 import { tenantMiddleware } from "./middlewares/tenant";
 import { errorMiddleware } from "./middlewares/error";
