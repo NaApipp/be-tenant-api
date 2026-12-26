@@ -8,9 +8,12 @@ import cors from "cors";
 // import schoolRoutes from "./routes/schoolRoutes";
 // import invoiceRoutes from "./routes/invoiceRoutes";
 // import sidebarRoutes from "./routes/sidebarRoutes";
-// import swaggerRoutes from "./docs/swagger";
+import swaggerRoutes from "./docs/swagger";
 // import { originCheck } from "./middleware/originMiddleware";
 import { allowedOrigins } from "./utils/origin";
+import { tenantMiddleware } from "./middlewares/tenant";
+import { errorMiddleware } from "./middlewares/error";
+import apiV1Router from "./routes";
 
 
 const app = express();
@@ -44,6 +47,10 @@ app.get("/", (req: Request, res: Response) => {
 // app.use("/api", invoiceRoutes);
 // app.use("/api", sidebarRoutes);
 
-// app.use(swaggerRoutes);
+app.use("/api/v1/:schoolSlug", tenantMiddleware, apiV1Router);
+
+app.use(swaggerRoutes);
+
+app.use(errorMiddleware);
 
 export default app;

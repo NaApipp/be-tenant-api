@@ -1,0 +1,225 @@
+import { Collection, Db, ObjectId } from "mongodb";
+
+export type UserRole = "admin" | "principal" | "teacher" | "student";
+export type UserStatus = "active" | "inactive";
+export type AuthTokenType = "refresh";
+export type Gender = "L" | "P";
+export type Semester = "ganjil" | "genap";
+export type DayOfWeek = "senin" | "selasa" | "rabu" | "kamis" | "jumat" | "sabtu";
+export type AttendanceStatus = "hadir" | "izin" | "sakit" | "alpa";
+export type GradeType = "tugas" | "uts" | "uas";
+
+/** Admin DB (read-only) */
+export interface SchoolDoc {
+  _id: ObjectId;
+  name: string;
+  dbName?: string;
+  status: string;
+  [key: string]: unknown;
+}
+
+export interface InvoiceDoc {
+  _id: ObjectId;
+  schoolId: ObjectId;
+  status?: string;
+  [key: string]: unknown;
+}
+
+/** Tenant DB: <school.dbName> atau fallback sims_<schoolId> */
+export interface UserDoc {
+  _id?: ObjectId;
+  identifier: string;
+  email?: string;
+  passwordHash: string;
+  role: UserRole;
+  status: UserStatus;
+  mustSetPassword: boolean;
+  createdAt?: Date;
+  updatedAt?: Date;
+}
+
+export interface AuthTokenDoc {
+  _id?: ObjectId;
+  userId: ObjectId;
+  type: AuthTokenType;
+  tokenHash: string;
+  expiresAt: Date;
+  createdAt?: Date;
+}
+
+export interface StudentDoc {
+  _id?: ObjectId;
+  userId: ObjectId;
+  nisn: string;
+  name: string;
+  gender: Gender;
+  status: UserStatus;
+  tanggal_lahir: string;
+  createdAt?: Date;
+  updatedAt?: Date;
+}
+
+export interface TeacherDoc {
+  _id?: ObjectId;
+  userId: ObjectId;
+  nip?: string;
+  name: string;
+  subjectIds: ObjectId[];
+  tanggal_lahir: string;
+  createdAt?: Date;
+  updatedAt?: Date;
+}
+
+export interface AcademicYearDoc {
+  _id?: ObjectId;
+  year: string;
+  activeSemester: Semester;
+  isActive: boolean;
+  createdAt?: Date;
+  updatedAt?: Date;
+}
+
+export interface ClassDoc {
+  _id?: ObjectId;
+  name: string;
+  grade: string;
+  major?: string;
+  academicYearId: ObjectId;
+  homeroomTeacherId?: ObjectId | null;
+  createdAt?: Date;
+  updatedAt?: Date;
+}
+
+export interface EnrollmentDoc {
+  _id?: ObjectId;
+  studentId: ObjectId;
+  classId: ObjectId;
+  academicYearId: ObjectId;
+  createdAt?: Date;
+}
+
+export interface SubjectDoc {
+  _id?: ObjectId;
+  code: string;
+  name: string;
+  createdAt?: Date;
+  updatedAt?: Date;
+}
+
+export interface ScheduleDoc {
+  _id?: ObjectId;
+  academicYearId: ObjectId;
+  semester: Semester;
+  classId: ObjectId;
+  subjectId: ObjectId;
+  teacherId: ObjectId;
+  day: DayOfWeek;
+  startTime: string;
+  endTime: string;
+  createdAt?: Date;
+  updatedAt?: Date;
+}
+
+export interface AttendanceDoc {
+  _id?: ObjectId;
+  studentId: ObjectId;
+  classId: ObjectId;
+  date: string; // YYYY-MM-DD (Asia/Jakarta)
+  status: AttendanceStatus;
+  recordedBy: ObjectId; // userId
+  createdAt?: Date;
+  updatedAt?: Date;
+}
+
+export interface GradeDoc {
+  _id?: ObjectId;
+  studentId: ObjectId;
+  subjectId: ObjectId;
+  academicYearId: ObjectId;
+  semester: Semester;
+  type: GradeType;
+  score: number; // 0-100
+  createdAt?: Date;
+  updatedAt?: Date;
+}
+
+export interface JournalDoc {
+  _id?: ObjectId;
+  teacherId: ObjectId;
+  scheduleId: ObjectId;
+  date: string; // YYYY-MM-DD (Asia/Jakarta)
+  topic: string;
+  notes?: string;
+  createdAt?: Date;
+  updatedAt?: Date;
+}
+
+export interface AnnouncementDoc {
+  _id?: ObjectId;
+  title: string;
+  content: string;
+  targetRoles: UserRole[];
+  createdBy: ObjectId; // userId
+  publishedAt: Date;
+  createdAt?: Date;
+  updatedAt?: Date;
+}
+
+export interface AuditLogDoc {
+  _id?: ObjectId;
+  userId: ObjectId;
+  action: string;
+  target: string;
+  createdAt: Date;
+}
+
+export const ADMIN_COLLECTIONS = {
+  schools: "schools",
+  invoices: "invoices",
+} as const;
+
+export const TENANT_COLLECTIONS = {
+  users: "users",
+  authTokens: "auth_tokens",
+  students: "students",
+  teachers: "teachers",
+  academicYears: "academic_years",
+  classes: "classes",
+  enrollments: "enrollments",
+  subjects: "subjects",
+  schedules: "schedules",
+  attendances: "attendances",
+  grades: "grades",
+  journals: "journals",
+  announcements: "announcements",
+  auditLogs: "audit_logs",
+} as const;
+
+export function getAdminCollections(adminDb: Db): {
+  schools: Collection<SchoolDoc>;
+  invoices: Collection<InvoiceDoc>;
+} {
+  return {
+    schools: adminDb.collection<SchoolDoc>(ADMIN_COLLECTIONS.schools),
+    invoices: adminDb.collection<InvoiceDoc>(ADMIN_COLLECTIONS.invoices),
+  };
+}
+
+export function getTenantCollections(db: Db) {
+  return {
+    users: db.collection<UserDoc>(TENANT_COLLECTIONS.users),
+    authTokens: db.collection<AuthTokenDoc>(TENANT_COLLECTIONS.authTokens),
+    students: db.collection<StudentDoc>(TENANT_COLLECTIONS.students),
+    teachers: db.collection<TeacherDoc>(TENANT_COLLECTIONS.teachers),
+    academicYears: db.collection<AcademicYearDoc>(TENANT_COLLECTIONS.academicYears),
+    classes: db.collection<ClassDoc>(TENANT_COLLECTIONS.classes),
+    enrollments: db.collection<EnrollmentDoc>(TENANT_COLLECTIONS.enrollments),
+    subjects: db.collection<SubjectDoc>(TENANT_COLLECTIONS.subjects),
+    schedules: db.collection<ScheduleDoc>(TENANT_COLLECTIONS.schedules),
+    attendances: db.collection<AttendanceDoc>(TENANT_COLLECTIONS.attendances),
+    grades: db.collection<GradeDoc>(TENANT_COLLECTIONS.grades),
+    journals: db.collection<JournalDoc>(TENANT_COLLECTIONS.journals),
+    announcements: db.collection<AnnouncementDoc>(TENANT_COLLECTIONS.announcements),
+    auditLogs: db.collection<AuditLogDoc>(TENANT_COLLECTIONS.auditLogs),
+  };
+}
