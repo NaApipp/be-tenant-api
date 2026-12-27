@@ -107,6 +107,20 @@ export async function findClassById(
   return classes.findOne({ _id: id });
 }
 
+export async function findHomeroomClassConflict(
+  db: Db,
+  homeroomTeacherId: ObjectId,
+  academicYearId: ObjectId,
+  excludeClassId?: ObjectId
+): Promise<WithId<ClassDoc> | null> {
+  const { classes } = getTenantCollections(db);
+  const filter: Filter<ClassDoc> = { homeroomTeacherId, academicYearId };
+  if (excludeClassId) {
+    filter._id = { $ne: excludeClassId };
+  }
+  return classes.findOne(filter);
+}
+
 export async function findAcademicYearById(
   db: Db,
   id: ObjectId

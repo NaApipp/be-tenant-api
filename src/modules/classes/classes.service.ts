@@ -11,6 +11,7 @@ import {
   findActiveAcademicYear,
   findClassById,
   findExistingEnrollmentsForYear,
+  findHomeroomClassConflict,
   findTaughtClassIds,
   findTeacherById,
   findTeacherByUserId,
@@ -114,6 +115,30 @@ export async function getAllClasses(
   };
 }
 
+/**
+ * Memastikan 1 guru hanya menjadi wali kelas untuk maksimal 1 kelas dalam 1 tahun ajaran.
+ */
+async function ensureHomeroomTeacherAvailable(
+  db: Db,
+  homeroomTeacherId: ObjectId,
+  academicYearId: ObjectId,
+  excludeClassId?: ObjectId
+): Promise<void> {
+  const conflict = await findHomeroomClassConflict(
+    db,
+    homeroomTeacherId,
+    academicYearId,
+    excludeClassId
+  );
+  if (conflict) {
+    throw new AppError(
+      409,
+      "HOMEROOM_TEACHER_CONFLICT",
+      `Guru tersebut sudah menjadi wali kelas untuk kelas ${conflict.name} pada tahun ajaran ini.`
+    );
+  }
+}
+
 export async function addClass(
   db: Db,
   actorUserIdHex: string,
@@ -132,6 +157,7 @@ export async function addClass(
     if (!teacher) {
       throw new AppError(404, "TEACHER_NOT_FOUND", "Guru wali kelas tidak ditemukan.");
     }
+    await ensureHomeroomTeacherAvailable(db, homeroomTeacherId, academicYearId);
   }
 
   const now = new Date();
@@ -193,6 +219,9 @@ export async function editClass(
           "CLASS_IN_USE",
           "Tahun ajaran kelas tidak dapat diubah karena sudah memiliki siswa terdaftar."
         );
+      }
+      if (existing.homeroomTeacherId) {
+        await ensureHomeroomTeacherAvailable(db, existing.homeroomTeacherId, newYearId, id);
       }
       setFields.academicYearId = newYearId;
     }
@@ -263,6 +292,7 @@ export async function assignHomeroomTeacher(
     if (!teacher) {
       throw new AppError(404, "TEACHER_NOT_FOUND", "Guru wali kelas tidak ditemukan.");
     }
+    await ensureHomeroomTeacherAvailable(db, homeroomTeacherId, existing.academicYearId, id);
   }
 
   const updated = await updateClassById(db, id, { homeroomTeacherId });
