@@ -124,6 +124,12 @@ export const openApiSpec = {
           mustSetPassword: { type: "boolean" },
           schoolId: { type: "string" },
           schoolName: { type: "string", example: "SMA TESTING" },
+          profile: {
+            type: "object",
+            properties: {
+              name: { type: "string", example: "Admin Sekolah" },
+            },
+          },
         },
       },
       LoginRequest: {
@@ -261,6 +267,7 @@ export const openApiSpec = {
       UpdateAccountRequest: {
         type: "object",
         properties: {
+          name: { type: "string", minLength: 1, maxLength: 150 },
           status: { type: "string", enum: ["active", "inactive"] },
           role: { type: "string", enum: ["admin", "principal", "teacher", "student"] },
           email: { type: "string", format: "email", nullable: true },
@@ -484,6 +491,7 @@ export const openApiSpec = {
                       properties: {
                         accessToken: { type: "string" },
                         refreshToken: { type: "string" },
+                        schoolName: { type: "string", example: "SMA TESTING" },
                         user: { $ref: "#/components/schemas/UserSummary" },
                       },
                     },
