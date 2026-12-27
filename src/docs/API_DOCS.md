@@ -58,6 +58,16 @@
 | `POST` | `/auth/first-login-change` | Login (semua role) | Ganti password pertama kali (`mustSetPassword`) |
 | `GET` | `/auth/me` | Login (semua role) | Informasi user yang sedang login |
 
+### 1b. Super Service Auth (`/api/v1/super-service/auth` — Non-Tenant)
+> Endpoint ini berada di luar prefix `/:schoolSlug`, mengambil data user dari `DB_DASHBOARD_ADMIN` collection `vendor_admin`, dan **hanya mengizinkan user dengan `role: "super_service"`**.
+
+| Method | Endpoint | Auth / Role | Keterangan |
+|---|---|---|---|
+| `POST` | `/api/v1/super-service/auth/login` | Publik (khusus `super_service`) | Login dengan `username` atau `email` + `password`; mengembalikan `user` dan `token` (`403` jika role bukan `super_service`) |
+| `POST` | `/api/v1/super-service/auth/logout` | Publik | Logout dan menghapus cookie `token` |
+| `GET` | `/api/v1/super-service/auth/me` | Login (`super_service`) | Mengambil profil user `super_service` dari JWT |
+| `POST` | `/api/v1/super-service/auth/change-password` | Login (`super_service`) | Mengubah password akun `vendor_admin` (`oldPassword`, `newPassword` min 6 karakter) |
+
 ### 2. Academic Years (`/academic-years`)
 | Method | Endpoint | Auth / Role | Keterangan |
 |---|---|---|---|

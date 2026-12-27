@@ -405,6 +405,78 @@ Seluruh path di bawah relatif terhadap `/api/v1/:schoolSlug`.
 
 ---
 
+### 6.1b Super Service Auth (`/api/v1/super-service/auth` — Non-Tenant)
+Endpoint ini **tidak** menggunakan prefix `/:schoolSlug`. Data user diambil dari `DB_DASHBOARD_ADMIN` collection `vendor_admin`, dan hanya user dengan `role: "super_service"` yang diizinkan masuk.
+
+#### `POST /api/v1/super-service/auth/login` (Publik — Khusus `super_service`)
+- **Body** (isi minimal salah satu `username` atau `email`):
+  ```json
+  {
+    "username": "super_admin",
+    "password": "password123"
+  }
+  ```
+- **Response `200`:**
+  ```json
+  {
+    "success": true,
+    "message": "Login berhasil",
+    "user": {
+      "_id": "6b2e5bc6507a1a9b1bfe4fa9",
+      "username": "super_admin",
+      "email": "super@vendor.id",
+      "fullName": "Super Service Admin",
+      "role": "super_service"
+    },
+    "token": "<jwt_token>"
+  }
+  ```
+- **Error:**
+  - `400`: `username`/`email` atau `password` tidak diisi / format email tidak valid.
+  - `401`: `Username atau password salah.`
+  - `403`: `Akses ditolak. Hanya user dengan role super_service yang dapat login.`
+
+#### `POST /api/v1/super-service/auth/logout` (Publik)
+- **Response `200`:**
+  ```json
+  {
+    "success": true,
+    "message": "Logout berhasil."
+  }
+  ```
+
+#### `GET /api/v1/super-service/auth/me` (Header: `Authorization: Bearer <token>`)
+- **Response `200`:**
+  ```json
+  {
+    "success": true,
+    "user": {
+      "_id": "6b2e5bc6507a1a9b1bfe4fa9",
+      "username": "super_admin",
+      "fullName": "Super Service Admin",
+      "role": "super_service"
+    }
+  }
+  ```
+
+#### `POST /api/v1/super-service/auth/change-password` (Header: `Authorization: Bearer <token>`)
+- **Body:**
+  ```json
+  {
+    "oldPassword": "password123",
+    "newPassword": "passwordBaru123"
+  }
+  ```
+- **Response `200`:**
+  ```json
+  {
+    "success": true,
+    "message": "Password berhasil diubah, silakan login ulang."
+  }
+  ```
+
+---
+
 ### 6.2 Academic Years (`/academic-years`) — Role: `admin`
 
 #### `GET /academic-years`
