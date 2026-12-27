@@ -9,6 +9,12 @@ const dobPasswordSchema = z
   .string()
   .regex(/^\d{6}$/, "Password wajib berformat tanggal lahir ddmmyy (6 digit angka).");
 
+const securityPinSchema = z
+  .string()
+  .trim()
+  .min(4, "Security PIN minimal 4 karakter.")
+  .max(32, "Security PIN maksimal 32 karakter.");
+
 export const loginSchema = z.object({
   params: tenantParams,
   query: emptyStrictQuery,
@@ -56,7 +62,32 @@ export const meSchema = z.object({
   query: emptyStrictQuery,
 });
 
+export const setSecurityPinSchema = z.object({
+  params: tenantParams,
+  query: emptyStrictQuery,
+  body: z
+    .object({
+      currentPassword: dobPasswordSchema,
+      securityPin: securityPinSchema,
+    })
+    .strict(),
+});
+
+export const forgotPasswordSchema = z.object({
+  params: tenantParams,
+  query: emptyStrictQuery,
+  body: z
+    .object({
+      identifier: z.string().trim().min(1, "Identifier wajib diisi.").max(150),
+      securityPin: securityPinSchema,
+      newPassword: dobPasswordSchema,
+    })
+    .strict(),
+});
+
 export type LoginInput = z.infer<typeof loginSchema>["body"];
 export type RefreshInput = z.infer<typeof refreshSchema>["body"];
 export type LogoutInput = z.infer<typeof logoutSchema>["body"];
 export type FirstLoginChangeInput = z.infer<typeof firstLoginChangeSchema>["body"];
+export type SetSecurityPinInput = z.infer<typeof setSecurityPinSchema>["body"];
+export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>["body"];

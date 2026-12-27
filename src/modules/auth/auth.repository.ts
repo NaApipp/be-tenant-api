@@ -45,6 +45,23 @@ export async function updateUserPassword(
   );
 }
 
+export async function updateUserSecurityPin(
+  db: Db,
+  userId: ObjectId,
+  securityPinHash: string
+): Promise<void> {
+  const { users } = getTenantCollections(db);
+  await users.updateOne(
+    { _id: userId },
+    {
+      $set: {
+        securityPinHash,
+        updatedAt: new Date(),
+      },
+    }
+  );
+}
+
 export async function createRefreshToken(
   db: Db,
   userId: ObjectId,
