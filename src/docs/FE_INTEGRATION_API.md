@@ -118,10 +118,12 @@ Role yang tersedia: `admin`, `principal`, `teacher`, `student`, plus endpoint `P
 | **Auth** | `POST /auth/login`, `/refresh`, `/logout` | ✅ | ✅ | ✅ | ✅ | ✅ |
 | **Auth** | `POST /auth/first-login-change`, `GET /auth/me` | ✅ | ✅ | ✅ | ✅ | ❌ |
 | **Academic Years** | `GET`, `POST`, `PATCH`, `DELETE /academic-years` | ✅ | ❌ | ❌ | ❌ | ❌ |
-| **Subjects** | `GET`, `POST`, `PATCH`, `DELETE /subjects` | ✅ | ❌ | ❌ | ❌ | ❌ |
+| **Subjects** | `GET /subjects` | ✅ | ❌ | ✅ (yg diajar) | ❌ | ❌ |
+| **Subjects** | `POST`, `PATCH`, `DELETE /subjects` | ✅ | ❌ | ❌ | ❌ | ❌ |
 | **Teachers** | `GET`, `POST`, `GET /:id`, `PATCH`, `DELETE /teachers` | ✅ | ❌ | ❌ | ❌ | ❌ |
 | **Students** | `GET`, `POST`, `GET /:id`, `PATCH`, `DELETE /students` | ✅ | ❌ | ❌ | ❌ | ❌ |
-| **Classes** | `GET`, `POST`, `PATCH`, `DELETE`, `PUT /:id/homeroom`, `GET/POST /:id/students` | ✅ | ❌ | ❌ | ❌ | ❌ |
+| **Classes** | `GET /classes`, `GET /classes/:id/students` | ✅ | ❌ | ✅ (wali/yg diajar) | ❌ | ❌ |
+| **Classes** | `POST`, `PATCH`, `DELETE /classes`, `PUT /:id/homeroom`, `POST /:id/students` | ✅ | ❌ | ❌ | ❌ | ❌ |
 | **Accounts** | `GET /accounts`, `POST /accounts/bulk`, `PATCH /accounts/:id` | ✅ | ❌ | ❌ | ❌ | ❌ |
 | **Invoices** | `GET /invoices`, `GET /invoices/:id` | ✅ | ❌ | ❌ | ❌ | ❌ |
 | **Schedules** | `GET /schedules` | ✅ (all) | ✅ (all) | ✅ (miliknya) | ✅ (kelasnya) | ❌ |
@@ -329,11 +331,34 @@ Seluruh path di bawah relatif terhadap `/api/v1/:schoolSlug`.
       "role": "admin",
       "status": "active",
       "mustSetPassword": false,
-      "schoolId": "6b2d16687d43627f2158a4fe",
-      "schoolName": "SMA TESTING"
+      "schoolName": "SMA TESTING",
+      "profile": {
+        "name": "Admin Sekolah"
+      }
     }
   }
   ```
+- **Catatan khusus role `teacher`:** `data.profile` menyertakan status wali kelas pada tahun ajaran yang sedang aktif (`isActive: true`):
+  ```json
+  "profile": {
+    "id": "6b2e5bc5507a1a9b1bfe4fb1",
+    "nip": "198501012010011001",
+    "name": "Budi Santoso",
+    "subjectIds": ["6b2e5bc5507a1a9b1bfe4fc0"],
+    "tanggal_lahir": "1985-01-01",
+    "isHomeroomTeacher": true,
+    "homeroomClass": {
+      "id": "6b2e5bc5507a1a9b1bfe4fd2",
+      "name": "X IPA 1",
+      "grade": "10",
+      "major": "IPA",
+      "academicYearId": "6b2e5bc5507a1a9b1bfe4fa0",
+      "academicYear": "2025/2026",
+      "activeSemester": "ganjil"
+    }
+  }
+  ```
+  Jika guru tidak menjadi wali kelas pada tahun ajaran aktif (atau belum ada tahun ajaran aktif), maka `isHomeroomTeacher: false` dan `homeroomClass: null`.
 
 #### `POST /auth/refresh` (Publik)
 - **Body:** `{ "refreshToken": "<refresh-token>" }`
@@ -418,12 +443,13 @@ Seluruh path di bawah relatif terhadap `/api/v1/:schoolSlug`.
 
 ---
 
-### 6.3 Subjects (`/subjects`) — Role: `admin`
+### 6.3 Subjects (`/subjects`)
 
-#### `GET /subjects`
+#### `GET /subjects` — Role: `admin`, `teacher`
 - **Query:** `page`, `limit`, `search`
+- **Aturan Role:** `teacher` hanya melihat mata pelajaran yang diajarnya pada tahun ajaran aktif (berdasarkan `schedules`).
 
-#### `POST /subjects`
+#### `POST /subjects` — Role: `admin`
 - **Body:**
   ```json
   {
@@ -527,12 +553,13 @@ Seluruh path di bawah relatif terhadap `/api/v1/:schoolSlug`.
 
 ---
 
-### 6.6 Classes (`/classes`) — Role: `admin`
+### 6.6 Classes (`/classes`)
 
-#### `GET /classes`
+#### `GET /classes` — Role: `admin`, `teacher`
 - **Query:** `page`, `limit`, `search`, `academicYearId`
+- **Aturan Role:** `teacher` hanya melihat kelas yang ia walikan (`homeroomTeacherId`) atau kelas yang ia ajar sesuai jadwal (`schedules`).
 
-#### `POST /classes`
+#### `POST /classes` — Role: `admin`
 - **Body:**
   ```json
   {
@@ -553,9 +580,11 @@ Seluruh path di bawah relatif terhadap `/api/v1/:schoolSlug`.
 
 #### `PUT /classes/:id/homeroom`
 - **Body:** `{ "homeroomTeacherId": "<teacherId>" }` atau `{ "homeroomTeacherId": null }` untuk menghapus wali kelas.
+- **Catatan:** 1 guru hanya dapat menjadi wali kelas untuk maksimal 1 kelas dalam 1 tahun ajaran yang sama (jika sudah menjadi wali kelas lain pada tahun ajaran tersebut, mengembalikan `409 HOMEROOM_TEACHER_CONFLICT`).
 
-#### `GET /classes/:id/students`
+#### `GET /classes/:id/students` — Role: `admin`, `teacher`
 - **Query:** `page`, `limit`, `search`
+- **Aturan Role:** `teacher` hanya dapat mengakses kelas yang ia walikan atau ia ajar (`403 FORBIDDEN` jika bukan).
 - **Response `200`:** list siswa yang terdaftar di kelas tersebut beserta `meta`.
 
 #### `POST /classes/:id/students`
@@ -615,10 +644,31 @@ Seluruh path di bawah relatif terhadap `/api/v1/:schoolSlug`.
 ### 6.9 Schedules (`/schedules`)
 
 #### `GET /schedules` — Role: `admin`, `principal`, `teacher`, `student`
-- **Query:** `page`, `limit`, `academicYearId`, `semester` (`ganjil|genap`), `classId`, `subjectId`, `teacherId`, `day` (`senin|selasa|rabu|kamis|jumat|sabtu`)
+- **Query:** `page`, `limit`, `academicYearId`, `semester` (`ganjil|genap`), `classId`, `subjectId`, `teacherId`, `day` (`senin|selasa|rabu|kamis|jumat|sabtu`), `search`
+- **Pencarian (`search`):** Mencari berdasarkan nama/tingkat/jurusan kelas, nama/kode mapel, serta nama/NIP guru.
 - **Aturan Role:**
   - `teacher` otomatis hanya melihat jadwal miliknya sendiri.
   - `student` otomatis hanya melihat jadwal kelasnya (berdasarkan `enrollments`).
+- **Response `200`:** Setiap item menyertakan ID asli dan objek relasi (`academicYear`, `class`, `subject`, `teacher`):
+  ```json
+  {
+    "id": "6b2e5bce507a1a9b1bfe4fda",
+    "academicYearId": "6b2e5bc6507a1a9b1bfe4fa9",
+    "semester": "ganjil",
+    "classId": "6b2e5bc9507a1a9b1bfe4fc5",
+    "subjectId": "6b2e5bc7507a1a9b1bfe4faf",
+    "teacherId": "6b2e5bc7507a1a9b1bfe4fb6",
+    "day": "senin",
+    "startTime": "07:30",
+    "endTime": "09:30",
+    "academicYear": { "id": "...", "year": "2026/2027", "activeSemester": "ganjil" },
+    "class": { "id": "...", "name": "X Testing 1", "grade": "10", "major": "IPA" },
+    "subject": { "id": "...", "code": "TST01", "name": "Matematika" },
+    "teacher": { "id": "...", "nip": "19900101TESTING01", "name": "Guru Testing" },
+    "createdAt": "2026-12-25T12:04:30.186Z",
+    "updatedAt": "2026-12-25T12:04:30.780Z"
+  }
+  ```
 
 #### `POST /schedules` — Role: `admin`
 - **Body:**
@@ -636,9 +686,11 @@ Seluruh path di bawah relatif terhadap `/api/v1/:schoolSlug`.
   ```
   - `endTime` harus lebih besar dari `startTime`.
   - Mengembalikan `409 SCHEDULE_CONFLICT` jika bentrok kelas atau guru pada `academicYearId`, `semester`, dan `day` yang sama.
+  - **Response `201`:** objek jadwal lengkap dengan relasi (`academicYear`, `class`, `subject`, `teacher`).
 
 #### `PATCH /schedules/:id` — Role: `admin`
 - **Body:** minimal 1 field dari field di atas; tetap mengecek bentrok `409`.
+- **Response `200`:** objek jadwal lengkap dengan relasi (`academicYear`, `class`, `subject`, `teacher`).
 
 #### `DELETE /schedules/:id` — Role: `admin`
 
@@ -647,10 +699,27 @@ Seluruh path di bawah relatif terhadap `/api/v1/:schoolSlug`.
 ### 6.10 Attendances (`/attendances`)
 
 #### `GET /attendances` — Role: `admin`, `principal`, `teacher`, `student`
-- **Query:** `page`, `limit`, `classId`, `studentId`, `date` (`YYYY-MM-DD`), `startDate`, `endDate`, `status` (`hadir|izin|sakit|alpa`)
+- **Query:** `page`, `limit`, `classId`, `studentId`, `date` (`YYYY-MM-DD`), `startDate`, `endDate`, `status` (`hadir|izin|sakit|alpa`), `search`
+- **Pencarian (`search`):** Mencari berdasarkan nama/NISN siswa serta nama/tingkat/jurusan kelas.
 - **Aturan Role:**
   - `teacher`: hanya melihat absensi kelas yang ia walikan (`homeroomTeacherId`).
   - `student`: hanya melihat absensi miliknya sendiri.
+- **Response `200`:** Setiap item menyertakan ID asli dan objek relasi (`student`, `class`, `recordedByUser`):
+  ```json
+  {
+    "id": "6b2e5bcff50e4545b932a3ad",
+    "studentId": "6b2e5bc9507a1a9b1bfe4fbe",
+    "classId": "6b2e5bc9507a1a9b1bfe4fc5",
+    "date": "2026-12-25",
+    "status": "hadir",
+    "recordedBy": "6b2e5bc7507a1a9b1bfe4fb5",
+    "student": { "id": "...", "nisn": "9900112201", "name": "Siswa Testing" },
+    "class": { "id": "...", "name": "X Testing 1", "grade": "10", "major": "IPA" },
+    "recordedByUser": { "id": "...", "name": null, "identifier": "19900101TESTING01", "role": "teacher" },
+    "createdAt": "2026-12-25T12:04:31.594Z",
+    "updatedAt": "2026-12-25T12:04:32.337Z"
+  }
+  ```
 
 #### `POST /attendances` — Role: `teacher` (wali kelas), `admin`
 - Bersifat **bulk upsert** (unik per `studentId + date`).
@@ -681,17 +750,37 @@ Seluruh path di bawah relatif terhadap `/api/v1/:schoolSlug`.
 
 #### `PATCH /attendances/:id` — Role: `teacher` (wali kelas), `admin`
 - **Body:** `{ "status": "izin" }` (`hadir | izin | sakit | alpa`)
-- **Response `200`:** objek attendance dengan field `id` yang diperbarui.
+- **Response `200`:** objek attendance yang diperbarui lengkap dengan relasi (`student`, `class`, `recordedByUser`).
 
 ---
 
 ### 6.11 Grades (`/grades`)
 
 #### `GET /grades` — Role: `admin`, `principal`, `teacher`, `student`
-- **Query:** `page`, `limit`, `studentId`, `subjectId`, `academicYearId`, `semester`, `type` (`tugas|uts|uas`)
+- **Query:** `page`, `limit`, `studentId`, `subjectId`, `academicYearId`, `semester`, `type` (`tugas|uts|uas`), `search`
+- **Pencarian (`search`):** Mencari berdasarkan nama/NISN siswa, nama/kode mapel, serta nama/tingkat/jurusan kelas (via `enrollments`).
 - **Aturan Role:**
   - `teacher`: hanya nilai mapel & kelas yang ia ajar di jadwal.
   - `student`: hanya nilainya sendiri.
+- **Response `200`:** Setiap item menyertakan ID asli dan objek relasi (`student`, `subject`, `academicYear`, `class` dari `enrollments`, `teacher` dari `schedules`):
+  ```json
+  {
+    "id": "6b2e5bcf507a1a9b1bfe4fe1",
+    "studentId": "6b2e5bc9507a1a9b1bfe4fbe",
+    "subjectId": "6b2e5bc7507a1a9b1bfe4faf",
+    "academicYearId": "6b2e5bc6507a1a9b1bfe4fa9",
+    "semester": "ganjil",
+    "type": "tugas",
+    "score": 92,
+    "student": { "id": "...", "nisn": "9900112201", "name": "Siswa Testing" },
+    "subject": { "id": "...", "code": "TST01", "name": "Matematika" },
+    "academicYear": { "id": "...", "year": "2026/2027", "activeSemester": "ganjil" },
+    "class": { "id": "...", "name": "X Testing 1", "grade": "10", "major": "IPA" },
+    "teacher": { "id": "...", "nip": "19900101TESTING01", "name": "Guru Testing" },
+    "createdAt": "2026-12-25T12:04:32.785Z",
+    "updatedAt": "2026-12-25T12:04:33.307Z"
+  }
+  ```
 
 #### `POST /grades` — Role: `teacher`
 - **Body:**
@@ -707,9 +796,11 @@ Seluruh path di bawah relatif terhadap `/api/v1/:schoolSlug`.
   ```
   - `score`: angka `0` – `100`.
   - Guru hanya boleh menginput nilai untuk mapel & kelas yang sesuai jadwal mengajarnya (`403 FORBIDDEN` jika tidak).
+  - **Response `201`:** objek nilai lengkap dengan relasi (`student`, `subject`, `academicYear`, `class`, `teacher`).
 
 #### `PATCH /grades/:id` — Role: `teacher`
 - **Body:** minimal 1 field dari `type`, `score`.
+- **Response `200`:** objek nilai lengkap dengan relasi (`student`, `subject`, `academicYear`, `class`, `teacher`).
 
 #### `DELETE /grades/:id` — Role: `teacher`
 
@@ -718,8 +809,26 @@ Seluruh path di bawah relatif terhadap `/api/v1/:schoolSlug`.
 ### 6.12 Journals (`/journals`)
 
 #### `GET /journals` — Role: `admin`, `principal`, `teacher`
-- **Query:** `page`, `limit`, `teacherId`, `scheduleId`, `date`, `startDate`, `endDate`
+- **Query:** `page`, `limit`, `teacherId`, `scheduleId`, `date`, `startDate`, `endDate`, `search`
+- **Pencarian (`search`):** Mencari berdasarkan `topic`, `notes`, nama/NIP guru, serta nama kelas dan nama/kode mapel (via `schedules`).
 - **Aturan Role:** `teacher` hanya melihat jurnal miliknya sendiri.
+- **Response `200`:** Setiap item menyertakan ID asli dan objek relasi (`teacher`, `schedule`, `class`, `subject`):
+  ```json
+  {
+    "id": "6b2e5bd0507a1a9b1bfe4fe7",
+    "teacherId": "6b2e5bc7507a1a9b1bfe4fb6",
+    "scheduleId": "6b2e5bce507a1a9b1bfe4fda",
+    "date": "2026-12-25",
+    "topic": "Aljabar Linear",
+    "notes": "Latihan soal halaman 10-12.",
+    "teacher": { "id": "...", "nip": "19900101TESTING01", "name": "Guru Testing" },
+    "schedule": { "id": "...", "day": "senin", "startTime": "07:30", "endTime": "09:30", "semester": "ganjil" },
+    "class": { "id": "...", "name": "X Testing 1", "grade": "10", "major": "IPA" },
+    "subject": { "id": "...", "code": "TST01", "name": "Matematika" },
+    "createdAt": "2026-12-25T12:04:33.760Z",
+    "updatedAt": "2026-12-25T12:04:34.236Z"
+  }
+  ```
 
 #### `POST /journals` — Role: `teacher`
 - **Body:**
@@ -733,9 +842,11 @@ Seluruh path di bawah relatif terhadap `/api/v1/:schoolSlug`.
   ```
   - `scheduleId` wajib milik guru yang login (`403 FORBIDDEN` jika bukan).
   - Unik per `scheduleId + date` (`409 DUPLICATE_JOURNAL` jika sudah ada).
+  - **Response `201`:** objek jurnal lengkap dengan relasi (`teacher`, `schedule`, `class`, `subject`).
 
 #### `PATCH /journals/:id` — Role: `teacher`
 - **Body:** minimal 1 field dari `topic`, `notes` (nullable).
+- **Response `200`:** objek jurnal lengkap dengan relasi (`teacher`, `schedule`, `class`, `subject`).
 
 #### `DELETE /journals/:id` — Role: `teacher`
 
