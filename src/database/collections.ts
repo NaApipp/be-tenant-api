@@ -32,6 +32,7 @@ export interface UserDoc {
   name?: string;
   email?: string;
   passwordHash: string;
+  securityPinHash?: string;
   role: UserRole;
   status: UserStatus;
   mustSetPassword: boolean;

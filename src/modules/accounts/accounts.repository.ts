@@ -30,7 +30,7 @@ export async function listAccounts(
   const skip = (params.page - 1) * params.limit;
   const [items, total] = await Promise.all([
     users
-      .find(filter, { projection: { passwordHash: 0 } })
+      .find(filter, { projection: { passwordHash: 0, securityPinHash: 0 } })
       .sort({ createdAt: -1 })
       .skip(skip)
       .limit(params.limit)
@@ -76,7 +76,7 @@ export async function updateAccountById(
 
   return users.findOneAndUpdate({ _id: id }, update, {
     returnDocument: "after",
-    projection: { passwordHash: 0 },
+    projection: { passwordHash: 0, securityPinHash: 0 },
   });
 }
 
