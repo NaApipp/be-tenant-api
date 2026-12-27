@@ -40,6 +40,7 @@ export const listAttendancesSchema = z.object({
       startDate: dateStringSchema.optional(),
       endDate: dateStringSchema.optional(),
       status: attendanceStatusSchema.optional(),
+      search: z.string().trim().max(100).optional(),
     })
     .strict(),
 });

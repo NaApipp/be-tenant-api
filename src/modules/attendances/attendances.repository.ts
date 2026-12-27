@@ -7,6 +7,7 @@ import {
   TeacherDoc,
   getTenantCollections,
 } from "../../database/collections";
+import { escapeRegex } from "../../utils/escapeRegex";
 
 export interface AttendanceListFilter {
   classId?: ObjectId;
@@ -16,6 +17,7 @@ export interface AttendanceListFilter {
   startDate?: string;
   endDate?: string;
   status?: AttendanceStatus;
+  search?: string;
 }
 
 export async function listAttendances(
@@ -44,6 +46,29 @@ export async function listAttendances(
     if (filterParams.startDate) range.$gte = filterParams.startDate;
     if (filterParams.endDate) range.$lte = filterParams.endDate;
     filter.date = range;
+  }
+
+  if (filterParams.search) {
+    const safe = escapeRegex(filterParams.search);
+    const regex = { $regex: safe, $options: "i" };
+    const { students, classes } = getTenantCollections(db);
+    const [matchedStudents, matchedClasses] = await Promise.all([
+      students.find({ $or: [{ name: regex }, { nisn: regex }] }, { projection: { _id: 1 } }).toArray(),
+      classes.find({ $or: [{ name: regex }, { grade: regex }, { major: regex }] }, { projection: { _id: 1 } }).toArray(),
+    ]);
+
+    const searchOr: Filter<AttendanceDoc>[] = [];
+    if (matchedStudents.length > 0) {
+      searchOr.push({ studentId: { $in: matchedStudents.map((s) => s._id) } });
+    }
+    if (matchedClasses.length > 0) {
+      searchOr.push({ classId: { $in: matchedClasses.map((c) => c._id) } });
+    }
+
+    if (searchOr.length === 0) {
+      return { items: [], total: 0 };
+    }
+    filter.$or = searchOr;
   }
 
   const skip = (pagination.page - 1) * pagination.limit;
@@ -173,6 +198,30 @@ export async function updateAttendanceStatusById(
     },
     { returnDocument: "after" }
   );
+}
+
+export async function findAttendanceRelationsByIds(
+  db: Db,
+  ids: {
+    studentIds: ObjectId[];
+    classIds: ObjectId[];
+    recordedByUserIds: ObjectId[];
+  }
+) {
+  const { students, classes, users } = getTenantCollections(db);
+  const [studentDocs, classDocs, userDocs] = await Promise.all([
+    ids.studentIds.length > 0
+      ? students.find({ _id: { $in: ids.studentIds } }).toArray()
+      : Promise.resolve([]),
+    ids.classIds.length > 0
+      ? classes.find({ _id: { $in: ids.classIds } }).toArray()
+      : Promise.resolve([]),
+    ids.recordedByUserIds.length > 0
+      ? users.find({ _id: { $in: ids.recordedByUserIds } }, { projection: { passwordHash: 0 } }).toArray()
+      : Promise.resolve([]),
+  ]);
+
+  return { studentDocs, classDocs, userDocs };
 }
 
 export async function createAuditLog(

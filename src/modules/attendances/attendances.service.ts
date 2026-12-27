@@ -8,6 +8,7 @@ import {
   countEnrolledStudentsInClass,
   createAuditLog,
   findAttendanceById,
+  findAttendanceRelationsByIds,
   findClassById,
   findHomeroomClassesByTeacherId,
   findStudentByUserId,
@@ -21,17 +22,68 @@ import {
   UpdateAttendanceInput,
 } from "./attendances.schema";
 
-function formatAttendance(doc: WithId<AttendanceDoc>) {
-  return {
-    id: doc._id.toHexString(),
-    studentId: doc.studentId.toHexString(),
-    classId: doc.classId.toHexString(),
-    date: doc.date,
-    status: doc.status,
-    recordedBy: doc.recordedBy.toHexString(),
-    createdAt: doc.createdAt ?? null,
-    updatedAt: doc.updatedAt ?? null,
-  };
+async function enrichAttendances(db: Db, docs: WithId<AttendanceDoc>[]) {
+  if (docs.length === 0) return [];
+
+  const studentIdMap = new Map<string, ObjectId>();
+  const classIdMap = new Map<string, ObjectId>();
+  const recordedByIdMap = new Map<string, ObjectId>();
+
+  for (const doc of docs) {
+    studentIdMap.set(doc.studentId.toHexString(), doc.studentId);
+    classIdMap.set(doc.classId.toHexString(), doc.classId);
+    recordedByIdMap.set(doc.recordedBy.toHexString(), doc.recordedBy);
+  }
+
+  const { studentDocs, classDocs, userDocs } = await findAttendanceRelationsByIds(db, {
+    studentIds: Array.from(studentIdMap.values()),
+    classIds: Array.from(classIdMap.values()),
+    recordedByUserIds: Array.from(recordedByIdMap.values()),
+  });
+
+  const studentMap = new Map(studentDocs.map((s) => [s._id.toHexString(), s]));
+  const classMap = new Map(classDocs.map((c) => [c._id.toHexString(), c]));
+  const userMap = new Map(userDocs.map((u) => [u._id.toHexString(), u]));
+
+  return docs.map((doc) => {
+    const student = studentMap.get(doc.studentId.toHexString());
+    const classDoc = classMap.get(doc.classId.toHexString());
+    const recordedByUser = userMap.get(doc.recordedBy.toHexString());
+
+    return {
+      id: doc._id.toHexString(),
+      studentId: doc.studentId.toHexString(),
+      classId: doc.classId.toHexString(),
+      date: doc.date,
+      status: doc.status,
+      recordedBy: doc.recordedBy.toHexString(),
+      student: student
+        ? {
+            id: student._id.toHexString(),
+            nisn: student.nisn,
+            name: student.name,
+          }
+        : null,
+      class: classDoc
+        ? {
+            id: classDoc._id.toHexString(),
+            name: classDoc.name,
+            grade: classDoc.grade,
+            major: classDoc.major ?? null,
+          }
+        : null,
+      recordedByUser: recordedByUser
+        ? {
+            id: recordedByUser._id.toHexString(),
+            name: recordedByUser.name ?? null,
+            identifier: recordedByUser.identifier,
+            role: recordedByUser.role,
+          }
+        : null,
+      createdAt: doc.createdAt ?? null,
+      updatedAt: doc.updatedAt ?? null,
+    };
+  });
 }
 
 export async function getAllAttendances(
@@ -44,6 +96,7 @@ export async function getAllAttendances(
   if (query.startDate) filter.startDate = query.startDate;
   if (query.endDate) filter.endDate = query.endDate;
   if (query.status) filter.status = query.status;
+  if (query.search) filter.search = query.search;
 
   const actorUserId = new ObjectId(actor.userIdHex);
 
@@ -109,7 +162,7 @@ export async function getAllAttendances(
   });
 
   return {
-    items: items.map(formatAttendance),
+    items: await enrichAttendances(db, items),
     meta: {
       page: query.page,
       limit: query.limit,
@@ -240,5 +293,6 @@ export async function editAttendance(
     `attendance:${id.toHexString()}`
   );
 
-  return formatAttendance(updated);
+  const [enriched] = await enrichAttendances(db, [updated]);
+  return enriched;
 }
