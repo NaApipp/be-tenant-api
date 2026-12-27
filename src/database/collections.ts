@@ -29,6 +29,7 @@ export interface InvoiceDoc {
 export interface UserDoc {
   _id?: ObjectId;
   identifier: string;
+  name?: string;
   email?: string;
   passwordHash: string;
   role: UserRole;
