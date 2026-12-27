@@ -37,6 +37,7 @@ export const listJournalsSchema = z.object({
       date: dateStringSchema.optional(),
       startDate: dateStringSchema.optional(),
       endDate: dateStringSchema.optional(),
+      search: z.string().trim().max(100).optional(),
     })
     .strict(),
 });

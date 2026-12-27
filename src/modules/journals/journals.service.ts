@@ -9,6 +9,7 @@ import {
   deleteJournalById,
   findJournalById,
   findJournalByScheduleAndDate,
+  findJournalRelations,
   findScheduleById,
   findTeacherByUserId,
   listJournals,
@@ -20,17 +21,65 @@ import {
   UpdateJournalInput,
 } from "./journals.schema";
 
-function formatJournal(doc: WithId<JournalDoc>) {
-  return {
-    id: doc._id.toHexString(),
-    teacherId: doc.teacherId.toHexString(),
-    scheduleId: doc.scheduleId.toHexString(),
-    date: doc.date,
-    topic: doc.topic,
-    notes: doc.notes ?? null,
-    createdAt: doc.createdAt ?? null,
-    updatedAt: doc.updatedAt ?? null,
-  };
+async function enrichJournals(db: Db, docs: WithId<JournalDoc>[]) {
+  if (docs.length === 0) return [];
+
+  const { teacherDocs, scheduleDocs, classDocs, subjectDocs } =
+    await findJournalRelations(db, docs);
+
+  const teacherMap = new Map(teacherDocs.map((t) => [t._id.toHexString(), t]));
+  const scheduleMap = new Map(scheduleDocs.map((s) => [s._id.toHexString(), s]));
+  const classMap = new Map(classDocs.map((c) => [c._id.toHexString(), c]));
+  const subjectMap = new Map(subjectDocs.map((s) => [s._id.toHexString(), s]));
+
+  return docs.map((doc) => {
+    const teacher = teacherMap.get(doc.teacherId.toHexString());
+    const schedule = scheduleMap.get(doc.scheduleId.toHexString());
+    const classDoc = schedule ? classMap.get(schedule.classId.toHexString()) : undefined;
+    const subject = schedule ? subjectMap.get(schedule.subjectId.toHexString()) : undefined;
+
+    return {
+      id: doc._id.toHexString(),
+      teacherId: doc.teacherId.toHexString(),
+      scheduleId: doc.scheduleId.toHexString(),
+      date: doc.date,
+      topic: doc.topic,
+      notes: doc.notes ?? null,
+      teacher: teacher
+        ? {
+            id: teacher._id.toHexString(),
+            nip: teacher.nip ?? null,
+            name: teacher.name,
+          }
+        : null,
+      schedule: schedule
+        ? {
+            id: schedule._id.toHexString(),
+            day: schedule.day,
+            startTime: schedule.startTime,
+            endTime: schedule.endTime,
+            semester: schedule.semester,
+          }
+        : null,
+      class: classDoc
+        ? {
+            id: classDoc._id.toHexString(),
+            name: classDoc.name,
+            grade: classDoc.grade,
+            major: classDoc.major ?? null,
+          }
+        : null,
+      subject: subject
+        ? {
+            id: subject._id.toHexString(),
+            code: subject.code,
+            name: subject.name,
+          }
+        : null,
+      createdAt: doc.createdAt ?? null,
+      updatedAt: doc.updatedAt ?? null,
+    };
+  });
 }
 
 export async function getAllJournals(
@@ -43,6 +92,7 @@ export async function getAllJournals(
   if (query.date) filter.date = query.date;
   if (query.startDate) filter.startDate = query.startDate;
   if (query.endDate) filter.endDate = query.endDate;
+  if (query.search) filter.search = query.search;
 
   if (actor.role === "teacher") {
     // Jangan percaya teacherId dari client untuk identitas diri
@@ -69,7 +119,7 @@ export async function getAllJournals(
   });
 
   return {
-    items: items.map(formatJournal),
+    items: await enrichJournals(db, items),
     meta: {
       page: query.page,
       limit: query.limit,
@@ -130,7 +180,8 @@ export async function addJournal(
     `journal:${created._id.toHexString()}`
   );
 
-  return formatJournal(created);
+  const [enriched] = await enrichJournals(db, [created]);
+  return enriched;
 }
 
 export async function editJournal(
@@ -179,7 +230,8 @@ export async function editJournal(
 
   await createAuditLog(db, actorUserId, "journal.update", `journal:${id.toHexString()}`);
 
-  return formatJournal(updated);
+  const [enriched] = await enrichJournals(db, [updated]);
+  return enriched;
 }
 
 export async function removeJournal(

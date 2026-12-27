@@ -5,6 +5,7 @@ import {
   TeacherDoc,
   getTenantCollections,
 } from "../../database/collections";
+import { escapeRegex } from "../../utils/escapeRegex";
 
 export interface JournalListFilter {
   teacherId?: ObjectId;
@@ -12,6 +13,7 @@ export interface JournalListFilter {
   date?: string;
   startDate?: string;
   endDate?: string;
+  search?: string;
 }
 
 export async function listJournals(
@@ -31,6 +33,43 @@ export async function listJournals(
     if (filterParams.startDate) range.$gte = filterParams.startDate;
     if (filterParams.endDate) range.$lte = filterParams.endDate;
     filter.date = range;
+  }
+
+  if (filterParams.search) {
+    const safe = escapeRegex(filterParams.search);
+    const regex = { $regex: safe, $options: "i" };
+    const { teachers, classes, subjects, schedules } = getTenantCollections(db);
+    const [matchedTeachers, matchedClasses, matchedSubjects] = await Promise.all([
+      teachers.find({ $or: [{ name: regex }, { nip: regex }] }, { projection: { _id: 1 } }).toArray(),
+      classes.find({ $or: [{ name: regex }, { grade: regex }, { major: regex }] }, { projection: { _id: 1 } }).toArray(),
+      subjects.find({ $or: [{ name: regex }, { code: regex }] }, { projection: { _id: 1 } }).toArray(),
+    ]);
+
+    const scheduleOr: Filter<ScheduleDoc>[] = [];
+    if (matchedClasses.length > 0) {
+      scheduleOr.push({ classId: { $in: matchedClasses.map((c) => c._id) } });
+    }
+    if (matchedSubjects.length > 0) {
+      scheduleOr.push({ subjectId: { $in: matchedSubjects.map((s) => s._id) } });
+    }
+
+    const matchedSchedules =
+      scheduleOr.length > 0
+        ? await schedules.find({ $or: scheduleOr }, { projection: { _id: 1 } }).toArray()
+        : [];
+
+    const searchOr: Filter<JournalDoc>[] = [
+      { topic: regex },
+      { notes: regex },
+    ];
+    if (matchedTeachers.length > 0) {
+      searchOr.push({ teacherId: { $in: matchedTeachers.map((t) => t._id) } });
+    }
+    if (matchedSchedules.length > 0) {
+      searchOr.push({ scheduleId: { $in: matchedSchedules.map((s) => s._id) } });
+    }
+
+    filter.$or = searchOr;
   }
 
   const skip = (pagination.page - 1) * pagination.limit;
@@ -112,6 +151,48 @@ export async function findScheduleById(
 ): Promise<WithId<ScheduleDoc> | null> {
   const { schedules } = getTenantCollections(db);
   return schedules.findOne({ _id: id });
+}
+
+export async function findJournalRelations(
+  db: Db,
+  docs: WithId<JournalDoc>[]
+) {
+  const { teachers, schedules, classes, subjects } = getTenantCollections(db);
+
+  const teacherIdMap = new Map<string, ObjectId>();
+  const scheduleIdMap = new Map<string, ObjectId>();
+
+  for (const doc of docs) {
+    teacherIdMap.set(doc.teacherId.toHexString(), doc.teacherId);
+    scheduleIdMap.set(doc.scheduleId.toHexString(), doc.scheduleId);
+  }
+
+  const [teacherDocs, scheduleDocs] = await Promise.all([
+    teacherIdMap.size > 0
+      ? teachers.find({ _id: { $in: Array.from(teacherIdMap.values()) } }).toArray()
+      : Promise.resolve([]),
+    scheduleIdMap.size > 0
+      ? schedules.find({ _id: { $in: Array.from(scheduleIdMap.values()) } }).toArray()
+      : Promise.resolve([]),
+  ]);
+
+  const classIdMap = new Map<string, ObjectId>();
+  const subjectIdMap = new Map<string, ObjectId>();
+  for (const s of scheduleDocs) {
+    classIdMap.set(s.classId.toHexString(), s.classId);
+    subjectIdMap.set(s.subjectId.toHexString(), s.subjectId);
+  }
+
+  const [classDocs, subjectDocs] = await Promise.all([
+    classIdMap.size > 0
+      ? classes.find({ _id: { $in: Array.from(classIdMap.values()) } }).toArray()
+      : Promise.resolve([]),
+    subjectIdMap.size > 0
+      ? subjects.find({ _id: { $in: Array.from(subjectIdMap.values()) } }).toArray()
+      : Promise.resolve([]),
+  ]);
+
+  return { teacherDocs, scheduleDocs, classDocs, subjectDocs };
 }
 
 export async function createAuditLog(
