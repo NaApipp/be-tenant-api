@@ -122,6 +122,7 @@ export const openApiSpec = {
           role: { type: "string", enum: ["admin", "principal", "teacher", "student"] },
           status: { type: "string", enum: ["active", "inactive"] },
           mustSetPassword: { type: "boolean" },
+          hasSecurityPin: { type: "boolean" },
           schoolId: { type: "string" },
           schoolName: { type: "string", example: "SMA TESTING" },
           profile: {
@@ -167,6 +168,23 @@ export const openApiSpec = {
         required: ["currentPassword", "newPassword"],
         properties: {
           currentPassword: { type: "string", pattern: "^\\d{6}$", example: "150590" },
+          newPassword: { type: "string", pattern: "^\\d{6}$", example: "150591" },
+        },
+      },
+      SetSecurityPinRequest: {
+        type: "object",
+        required: ["currentPassword", "securityPin"],
+        properties: {
+          currentPassword: { type: "string", pattern: "^\\d{6}$", example: "150590" },
+          securityPin: { type: "string", minLength: 4, maxLength: 32, example: "482910" },
+        },
+      },
+      ForgotPasswordRequest: {
+        type: "object",
+        required: ["identifier", "securityPin", "newPassword"],
+        properties: {
+          identifier: { type: "string", example: "admin_testing" },
+          securityPin: { type: "string", minLength: 4, maxLength: 32, example: "482910" },
           newPassword: { type: "string", pattern: "^\\d{6}$", example: "150591" },
         },
       },
@@ -560,6 +578,39 @@ export const openApiSpec = {
         },
         responses: {
           "200": { description: "Password berhasil diubah" },
+          "400": { $ref: "#/components/responses/ValidationError" },
+          "401": { $ref: "#/components/responses/UnauthorizedError" },
+        },
+      },
+    },
+    "/api/v1/{schoolSlug}/auth/security-pin": {
+      post: {
+        tags: ["Auth"],
+        summary: "Atur atau ubah Security PIN rahasia untuk lupa password",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ $ref: "#/components/parameters/SchoolSlug" }],
+        requestBody: {
+          required: true,
+          content: { "application/json": { schema: { $ref: "#/components/schemas/SetSecurityPinRequest" } } },
+        },
+        responses: {
+          "200": { description: "Security PIN berhasil disimpan" },
+          "400": { $ref: "#/components/responses/ValidationError" },
+          "401": { $ref: "#/components/responses/UnauthorizedError" },
+        },
+      },
+    },
+    "/api/v1/{schoolSlug}/auth/forgot-password": {
+      post: {
+        tags: ["Auth"],
+        summary: "Reset password langsung dengan Security PIN rahasia (publik, semua role)",
+        parameters: [{ $ref: "#/components/parameters/SchoolSlug" }],
+        requestBody: {
+          required: true,
+          content: { "application/json": { schema: { $ref: "#/components/schemas/ForgotPasswordRequest" } } },
+        },
+        responses: {
+          "200": { description: "Password berhasil direset" },
           "400": { $ref: "#/components/responses/ValidationError" },
           "401": { $ref: "#/components/responses/UnauthorizedError" },
         },
