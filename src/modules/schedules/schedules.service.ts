@@ -12,6 +12,7 @@ import {
   findEnrollmentsByStudentId,
   findOverlappingSchedule,
   findScheduleById,
+  findScheduleRelationsByIds,
   findStudentByUserId,
   findSubjectById,
   findTeacherById,
@@ -25,20 +26,83 @@ import {
   UpdateScheduleInput,
 } from "./schedules.schema";
 
-function formatSchedule(doc: WithId<ScheduleDoc>) {
-  return {
-    id: doc._id.toHexString(),
-    academicYearId: doc.academicYearId.toHexString(),
-    semester: doc.semester,
-    classId: doc.classId.toHexString(),
-    subjectId: doc.subjectId.toHexString(),
-    teacherId: doc.teacherId.toHexString(),
-    day: doc.day,
-    startTime: doc.startTime,
-    endTime: doc.endTime,
-    createdAt: doc.createdAt ?? null,
-    updatedAt: doc.updatedAt ?? null,
-  };
+async function enrichSchedules(db: Db, docs: WithId<ScheduleDoc>[]) {
+  if (docs.length === 0) return [];
+
+  const academicYearIdMap = new Map<string, ObjectId>();
+  const classIdMap = new Map<string, ObjectId>();
+  const subjectIdMap = new Map<string, ObjectId>();
+  const teacherIdMap = new Map<string, ObjectId>();
+
+  for (const doc of docs) {
+    academicYearIdMap.set(doc.academicYearId.toHexString(), doc.academicYearId);
+    classIdMap.set(doc.classId.toHexString(), doc.classId);
+    subjectIdMap.set(doc.subjectId.toHexString(), doc.subjectId);
+    teacherIdMap.set(doc.teacherId.toHexString(), doc.teacherId);
+  }
+
+  const { academicYearDocs, classDocs, subjectDocs, teacherDocs } =
+    await findScheduleRelationsByIds(db, {
+      academicYearIds: Array.from(academicYearIdMap.values()),
+      classIds: Array.from(classIdMap.values()),
+      subjectIds: Array.from(subjectIdMap.values()),
+      teacherIds: Array.from(teacherIdMap.values()),
+    });
+
+  const academicYearMap = new Map(academicYearDocs.map((y) => [y._id.toHexString(), y]));
+  const classMap = new Map(classDocs.map((c) => [c._id.toHexString(), c]));
+  const subjectMap = new Map(subjectDocs.map((s) => [s._id.toHexString(), s]));
+  const teacherMap = new Map(teacherDocs.map((t) => [t._id.toHexString(), t]));
+
+  return docs.map((doc) => {
+    const academicYear = academicYearMap.get(doc.academicYearId.toHexString());
+    const classDoc = classMap.get(doc.classId.toHexString());
+    const subject = subjectMap.get(doc.subjectId.toHexString());
+    const teacher = teacherMap.get(doc.teacherId.toHexString());
+
+    return {
+      id: doc._id.toHexString(),
+      academicYearId: doc.academicYearId.toHexString(),
+      semester: doc.semester,
+      classId: doc.classId.toHexString(),
+      subjectId: doc.subjectId.toHexString(),
+      teacherId: doc.teacherId.toHexString(),
+      day: doc.day,
+      startTime: doc.startTime,
+      endTime: doc.endTime,
+      academicYear: academicYear
+        ? {
+            id: academicYear._id.toHexString(),
+            year: academicYear.year,
+            activeSemester: academicYear.activeSemester,
+          }
+        : null,
+      class: classDoc
+        ? {
+            id: classDoc._id.toHexString(),
+            name: classDoc.name,
+            grade: classDoc.grade,
+            major: classDoc.major ?? null,
+          }
+        : null,
+      subject: subject
+        ? {
+            id: subject._id.toHexString(),
+            code: subject.code,
+            name: subject.name,
+          }
+        : null,
+      teacher: teacher
+        ? {
+            id: teacher._id.toHexString(),
+            nip: teacher.nip ?? null,
+            name: teacher.name,
+          }
+        : null,
+      createdAt: doc.createdAt ?? null,
+      updatedAt: doc.updatedAt ?? null,
+    };
+  });
 }
 
 async function ensureReferencesExist(
@@ -115,6 +179,9 @@ export async function getAllSchedules(
   if (query.day) {
     filter.day = query.day;
   }
+  if (query.search) {
+    filter.search = query.search;
+  }
 
   const actorUserId = new ObjectId(actor.userIdHex);
 
@@ -181,7 +248,7 @@ export async function getAllSchedules(
   });
 
   return {
-    items: items.map(formatSchedule),
+    items: await enrichSchedules(db, items),
     meta: {
       page: query.page,
       limit: query.limit,
@@ -247,7 +314,8 @@ export async function addSchedule(
     `schedule:${created._id.toHexString()}`
   );
 
-  return formatSchedule(created);
+  const [enriched] = await enrichSchedules(db, [created]);
+  return enriched;
 }
 
 export async function editSchedule(
@@ -326,7 +394,8 @@ export async function editSchedule(
     `schedule:${id.toHexString()}`
   );
 
-  return formatSchedule(updated);
+  const [enriched] = await enrichSchedules(db, [updated]);
+  return enriched;
 }
 
 export async function removeSchedule(

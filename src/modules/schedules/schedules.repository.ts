@@ -11,6 +11,7 @@ import {
   TeacherDoc,
   getTenantCollections,
 } from "../../database/collections";
+import { escapeRegex } from "../../utils/escapeRegex";
 
 export interface ScheduleListFilter {
   academicYearId?: ObjectId;
@@ -20,6 +21,7 @@ export interface ScheduleListFilter {
   subjectId?: ObjectId;
   teacherId?: ObjectId;
   day?: DayOfWeek;
+  search?: string;
 }
 
 export async function listSchedules(
@@ -49,6 +51,33 @@ export async function listSchedules(
   }
   if (filterParams.day) {
     filter.day = filterParams.day;
+  }
+
+  if (filterParams.search) {
+    const safe = escapeRegex(filterParams.search);
+    const regex = { $regex: safe, $options: "i" };
+    const { classes, subjects, teachers } = getTenantCollections(db);
+    const [matchedClasses, matchedSubjects, matchedTeachers] = await Promise.all([
+      classes.find({ $or: [{ name: regex }, { grade: regex }, { major: regex }] }, { projection: { _id: 1 } }).toArray(),
+      subjects.find({ $or: [{ name: regex }, { code: regex }] }, { projection: { _id: 1 } }).toArray(),
+      teachers.find({ $or: [{ name: regex }, { nip: regex }] }, { projection: { _id: 1 } }).toArray(),
+    ]);
+
+    const searchOr: Filter<ScheduleDoc>[] = [];
+    if (matchedClasses.length > 0) {
+      searchOr.push({ classId: { $in: matchedClasses.map((c) => c._id) } });
+    }
+    if (matchedSubjects.length > 0) {
+      searchOr.push({ subjectId: { $in: matchedSubjects.map((s) => s._id) } });
+    }
+    if (matchedTeachers.length > 0) {
+      searchOr.push({ teacherId: { $in: matchedTeachers.map((t) => t._id) } });
+    }
+
+    if (searchOr.length === 0) {
+      return { items: [], total: 0 };
+    }
+    filter.$or = searchOr;
   }
 
   const skip = (pagination.page - 1) * pagination.limit;
@@ -203,6 +232,34 @@ export async function findEnrollmentsByStudentId(
     filter.academicYearId = academicYearId;
   }
   return enrollments.find(filter).toArray();
+}
+
+export async function findScheduleRelationsByIds(
+  db: Db,
+  ids: {
+    academicYearIds: ObjectId[];
+    classIds: ObjectId[];
+    subjectIds: ObjectId[];
+    teacherIds: ObjectId[];
+  }
+) {
+  const { academicYears, classes, subjects, teachers } = getTenantCollections(db);
+  const [academicYearDocs, classDocs, subjectDocs, teacherDocs] = await Promise.all([
+    ids.academicYearIds.length > 0
+      ? academicYears.find({ _id: { $in: ids.academicYearIds } }).toArray()
+      : Promise.resolve([]),
+    ids.classIds.length > 0
+      ? classes.find({ _id: { $in: ids.classIds } }).toArray()
+      : Promise.resolve([]),
+    ids.subjectIds.length > 0
+      ? subjects.find({ _id: { $in: ids.subjectIds } }).toArray()
+      : Promise.resolve([]),
+    ids.teacherIds.length > 0
+      ? teachers.find({ _id: { $in: ids.teacherIds } }).toArray()
+      : Promise.resolve([]),
+  ]);
+
+  return { academicYearDocs, classDocs, subjectDocs, teacherDocs };
 }
 
 export async function createAuditLog(

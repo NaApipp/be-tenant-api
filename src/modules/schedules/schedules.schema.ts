@@ -39,6 +39,7 @@ export const listSchedulesSchema = z.object({
       subjectId: objectIdStringSchema.optional(),
       teacherId: objectIdStringSchema.optional(),
       day: dayOfWeekSchema.optional(),
+      search: z.string().trim().max(100).optional(),
     })
     .strict(),
 });
