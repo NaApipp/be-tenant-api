@@ -22,6 +22,7 @@ export async function listAccounts(
     const safe = escapeRegex(params.search);
     filter.$or = [
       { identifier: { $regex: safe, $options: "i" } },
+      { name: { $regex: safe, $options: "i" } },
       { email: { $regex: safe, $options: "i" } },
     ];
   }
@@ -59,7 +60,7 @@ export async function findAccountByEmail(
 export async function updateAccountById(
   db: Db,
   id: ObjectId,
-  setFields: Partial<Pick<UserDoc, "status" | "role" | "email" | "passwordHash" | "mustSetPassword">>,
+  setFields: Partial<Pick<UserDoc, "name" | "status" | "role" | "email" | "passwordHash" | "mustSetPassword">>,
   unsetEmail?: boolean
 ): Promise<WithId<UserDoc> | null> {
   const { users } = getTenantCollections(db);

@@ -36,6 +36,7 @@ export const updateAccountSchema = z.object({
   query: z.object({}).strict(),
   body: z
     .object({
+      name: z.string().trim().min(1, "Nama tidak boleh kosong.").max(150).optional(),
       status: statusSchema.optional(),
       role: roleSchema.optional(),
       email: z

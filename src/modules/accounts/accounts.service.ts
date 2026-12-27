@@ -23,6 +23,7 @@ function formatAccount(doc: WithId<UserDoc>) {
   return {
     id: doc._id.toHexString(),
     identifier: doc.identifier,
+    name: doc.name ?? null,
     email: doc.email ?? null,
     role: doc.role,
     status: doc.status,
@@ -72,10 +73,11 @@ export async function editAccount(
   }
 
   const setFields: Partial<
-    Pick<UserDoc, "status" | "role" | "email" | "passwordHash" | "mustSetPassword">
+    Pick<UserDoc, "name" | "status" | "role" | "email" | "passwordHash" | "mustSetPassword">
   > = {};
   let unsetEmail = false;
 
+  if (input.name !== undefined) setFields.name = input.name;
   if (input.status !== undefined) setFields.status = input.status;
   if (input.role !== undefined) setFields.role = input.role;
   if (input.mustSetPassword !== undefined) setFields.mustSetPassword = input.mustSetPassword;
