@@ -1,6 +1,7 @@
 export const allowedOrigins = [
   "https://api-sims-v2.vercel.app",
   "http://localhost:3000",
+  "http://localhost:5173",
   "https://lp-sims-one.vercel.app",
   "https://dashboard-admin-sistem-mauve.vercel.app",
   "https://dashboard-sistem-sekolah-lfzg.vercel.app",
