@@ -1,13 +1,16 @@
 import { Db, ObjectId, WithId } from "mongodb";
-import { SubjectDoc } from "../../database/collections";
+import { SubjectDoc, UserRole } from "../../database/collections";
 import { AppError } from "../../utils/errors";
 import { parseObjectId } from "../../utils/objectId";
 import {
   createAuditLog,
   createSubject,
   deleteSubjectById,
+  findActiveAcademicYear,
   findSubjectByCode,
   findSubjectById,
+  findTaughtSubjectIds,
+  findTeacherByUserId,
   isSubjectUsedByTeacher,
   listSubjects,
   updateSubjectById,
@@ -28,8 +31,37 @@ function formatSubject(doc: WithId<SubjectDoc>) {
   };
 }
 
-export async function getAllSubjects(db: Db, query: ListSubjectsQuery) {
-  const { items, total } = await listSubjects(db, query);
+export async function getAllSubjects(
+  db: Db,
+  actor: { userIdHex: string; role: UserRole },
+  query: ListSubjectsQuery
+) {
+  let subjectIds: ObjectId[] | undefined;
+
+  if (actor.role === "teacher") {
+    const teacher = await findTeacherByUserId(db, new ObjectId(actor.userIdHex));
+    if (!teacher) {
+      throw new AppError(404, "TEACHER_NOT_FOUND", "Profil guru untuk akun ini tidak ditemukan.");
+    }
+
+    const activeYear = await findActiveAcademicYear(db);
+    if (!activeYear) {
+      return {
+        items: [],
+        meta: { page: query.page, limit: query.limit, total: 0 },
+      };
+    }
+
+    subjectIds = await findTaughtSubjectIds(db, teacher._id, activeYear._id);
+    if (subjectIds.length === 0) {
+      return {
+        items: [],
+        meta: { page: query.page, limit: query.limit, total: 0 },
+      };
+    }
+  }
+
+  const { items, total } = await listSubjects(db, { ...query, subjectIds });
   return {
     items: items.map(formatSubject),
     meta: {

@@ -1,13 +1,22 @@
 import { Db, Filter, ObjectId, WithId } from "mongodb";
-import { SubjectDoc, getTenantCollections } from "../../database/collections";
+import {
+  AcademicYearDoc,
+  SubjectDoc,
+  TeacherDoc,
+  getTenantCollections,
+} from "../../database/collections";
 import { escapeRegex } from "../../utils/escapeRegex";
 
 export async function listSubjects(
   db: Db,
-  params: { page: number; limit: number; search?: string }
+  params: { page: number; limit: number; search?: string; subjectIds?: ObjectId[] }
 ): Promise<{ items: WithId<SubjectDoc>[]; total: number }> {
   const { subjects } = getTenantCollections(db);
   const filter: Filter<SubjectDoc> = {};
+
+  if (params.subjectIds) {
+    filter._id = { $in: params.subjectIds };
+  }
 
   if (params.search) {
     const safe = escapeRegex(params.search);
@@ -24,6 +33,30 @@ export async function listSubjects(
   ]);
 
   return { items, total };
+}
+
+export async function findTeacherByUserId(
+  db: Db,
+  userId: ObjectId
+): Promise<WithId<TeacherDoc> | null> {
+  const { teachers } = getTenantCollections(db);
+  return teachers.findOne({ userId });
+}
+
+export async function findActiveAcademicYear(
+  db: Db
+): Promise<WithId<AcademicYearDoc> | null> {
+  const { academicYears } = getTenantCollections(db);
+  return academicYears.findOne({ isActive: true });
+}
+
+export async function findTaughtSubjectIds(
+  db: Db,
+  teacherId: ObjectId,
+  academicYearId: ObjectId
+): Promise<ObjectId[]> {
+  const { schedules } = getTenantCollections(db);
+  return schedules.distinct("subjectId", { teacherId, academicYearId });
 }
 
 export async function findSubjectById(

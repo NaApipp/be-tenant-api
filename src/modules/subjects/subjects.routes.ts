@@ -17,11 +17,31 @@ import {
 
 const subjectsRouter = Router({ mergeParams: true });
 
-subjectsRouter.use(authMiddleware, requireRole("admin"));
+subjectsRouter.use(authMiddleware);
 
-subjectsRouter.get("/", validate(listSubjectsSchema), listController);
-subjectsRouter.post("/", validate(createSubjectSchema), createController);
-subjectsRouter.patch("/:id", validate(updateSubjectSchema), updateController);
-subjectsRouter.delete("/:id", validate(deleteSubjectSchema), deleteController);
+subjectsRouter.get(
+  "/",
+  requireRole("admin", "teacher"),
+  validate(listSubjectsSchema),
+  listController
+);
+subjectsRouter.post(
+  "/",
+  requireRole("admin"),
+  validate(createSubjectSchema),
+  createController
+);
+subjectsRouter.patch(
+  "/:id",
+  requireRole("admin"),
+  validate(updateSubjectSchema),
+  updateController
+);
+subjectsRouter.delete(
+  "/:id",
+  requireRole("admin"),
+  validate(deleteSubjectSchema),
+  deleteController
+);
 
 export default subjectsRouter;

@@ -17,7 +17,7 @@ function getContext(res: Response) {
   if (!user) {
     throw new AppError(401, "UNAUTHORIZED", "Silakan login terlebih dahulu.");
   }
-  return { db, userId: user.sub };
+  return { db, userId: user.sub, role: user.role };
 }
 
 export async function listController(
@@ -26,9 +26,13 @@ export async function listController(
   next: NextFunction
 ): Promise<void> {
   try {
-    const { db } = getContext(res);
+    const { db, userId, role } = getContext(res);
     const query = res.locals.validatedQuery as ListSubjectsQuery;
-    const { items, meta } = await subjectsService.getAllSubjects(db, query);
+    const { items, meta } = await subjectsService.getAllSubjects(
+      db,
+      { userIdHex: userId, role },
+      query
+    );
     sendSuccess(res, items, 200, meta);
   } catch (err) {
     next(err);
