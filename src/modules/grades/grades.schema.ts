@@ -28,6 +28,7 @@ export const listGradesSchema = z.object({
       academicYearId: objectIdStringSchema.optional(),
       semester: semesterSchema.optional(),
       type: gradeTypeSchema.optional(),
+      search: z.string().trim().max(100).optional(),
     })
     .strict(),
 });

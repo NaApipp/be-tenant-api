@@ -10,6 +10,7 @@ import {
   findEnrollmentByStudentAndYear,
   findEnrollmentsByClassesAndYears,
   findGradeById,
+  findGradeRelations,
   findSchedulesByTeacher,
   findStudentByUserId,
   findTeacherByUserId,
@@ -19,18 +20,100 @@ import {
 } from "./grades.repository";
 import { CreateGradeInput, ListGradesQuery, UpdateGradeInput } from "./grades.schema";
 
-function formatGrade(doc: WithId<GradeDoc>) {
-  return {
-    id: doc._id.toHexString(),
-    studentId: doc.studentId.toHexString(),
-    subjectId: doc.subjectId.toHexString(),
-    academicYearId: doc.academicYearId.toHexString(),
-    semester: doc.semester,
-    type: doc.type,
-    score: doc.score,
-    createdAt: doc.createdAt ?? null,
-    updatedAt: doc.updatedAt ?? null,
-  };
+async function enrichGrades(db: Db, docs: WithId<GradeDoc>[]) {
+  if (docs.length === 0) return [];
+
+  const {
+    studentDocs,
+    subjectDocs,
+    academicYearDocs,
+    enrollmentClassByStudentYear,
+    classDocs,
+    scheduleDocs,
+    teacherDocs,
+  } = await findGradeRelations(db, docs);
+
+  const studentMap = new Map(studentDocs.map((s) => [s._id.toHexString(), s]));
+  const subjectMap = new Map(subjectDocs.map((s) => [s._id.toHexString(), s]));
+  const academicYearMap = new Map(academicYearDocs.map((y) => [y._id.toHexString(), y]));
+  const classMap = new Map(classDocs.map((c) => [c._id.toHexString(), c]));
+  const teacherMap = new Map(teacherDocs.map((t) => [t._id.toHexString(), t]));
+
+  const teacherIdByTuple = new Map<string, string>();
+  for (const s of scheduleDocs) {
+    const key = `${s.classId.toHexString()}:${s.subjectId.toHexString()}:${s.academicYearId.toHexString()}:${s.semester}`;
+    if (!teacherIdByTuple.has(key)) {
+      teacherIdByTuple.set(key, s.teacherId.toHexString());
+    }
+  }
+
+  return docs.map((doc) => {
+    const studentIdHex = doc.studentId.toHexString();
+    const subjectIdHex = doc.subjectId.toHexString();
+    const academicYearIdHex = doc.academicYearId.toHexString();
+
+    const student = studentMap.get(studentIdHex);
+    const subject = subjectMap.get(subjectIdHex);
+    const academicYear = academicYearMap.get(academicYearIdHex);
+
+    const classId = enrollmentClassByStudentYear.get(`${studentIdHex}:${academicYearIdHex}`);
+    const classDoc = classId ? classMap.get(classId.toHexString()) : undefined;
+
+    const teacherIdHex = classId
+      ? teacherIdByTuple.get(
+          `${classId.toHexString()}:${subjectIdHex}:${academicYearIdHex}:${doc.semester}`
+        )
+      : undefined;
+    const teacher = teacherIdHex ? teacherMap.get(teacherIdHex) : undefined;
+
+    return {
+      id: doc._id.toHexString(),
+      studentId: studentIdHex,
+      subjectId: subjectIdHex,
+      academicYearId: academicYearIdHex,
+      semester: doc.semester,
+      type: doc.type,
+      score: doc.score,
+      student: student
+        ? {
+            id: student._id.toHexString(),
+            nisn: student.nisn,
+            name: student.name,
+          }
+        : null,
+      subject: subject
+        ? {
+            id: subject._id.toHexString(),
+            code: subject.code,
+            name: subject.name,
+          }
+        : null,
+      academicYear: academicYear
+        ? {
+            id: academicYear._id.toHexString(),
+            year: academicYear.year,
+            activeSemester: academicYear.activeSemester,
+          }
+        : null,
+      class: classDoc
+        ? {
+            id: classDoc._id.toHexString(),
+            name: classDoc.name,
+            grade: classDoc.grade,
+            major: classDoc.major ?? null,
+          }
+        : null,
+      teacher: teacher
+        ? {
+            id: teacher._id.toHexString(),
+            nip: teacher.nip ?? null,
+            name: teacher.name,
+          }
+        : null,
+      createdAt: doc.createdAt ?? null,
+      updatedAt: doc.updatedAt ?? null,
+    };
+  });
 }
 
 async function assertTeacherCanGrade(
@@ -88,6 +171,7 @@ export async function getAllGrades(
   if (query.academicYearId) filter.academicYearId = new ObjectId(query.academicYearId);
   if (query.semester) filter.semester = query.semester;
   if (query.type) filter.type = query.type;
+  if (query.search) filter.search = query.search;
 
   const actorUserId = new ObjectId(actor.userIdHex);
 
@@ -175,7 +259,7 @@ export async function getAllGrades(
   });
 
   return {
-    items: items.map(formatGrade),
+    items: await enrichGrades(db, items),
     meta: {
       page: query.page,
       limit: query.limit,
@@ -220,7 +304,8 @@ export async function addGrade(
     `grade:${created._id.toHexString()}`
   );
 
-  return formatGrade(created);
+  const [enriched] = await enrichGrades(db, [created]);
+  return enriched;
 }
 
 export async function editGrade(
@@ -255,7 +340,8 @@ export async function editGrade(
 
   await createAuditLog(db, actorUserId, "grade.update", `grade:${id.toHexString()}`);
 
-  return formatGrade(updated);
+  const [enriched] = await enrichGrades(db, [updated]);
+  return enriched;
 }
 
 export async function removeGrade(
