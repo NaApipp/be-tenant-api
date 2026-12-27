@@ -128,6 +128,21 @@ export const openApiSpec = {
             type: "object",
             properties: {
               name: { type: "string", example: "Admin Sekolah" },
+              isHomeroomTeacher: { type: "boolean", description: "Khusus role teacher pada GET /auth/me" },
+              homeroomClass: {
+                type: "object",
+                nullable: true,
+                description: "Khusus role teacher pada GET /auth/me (kelas wali pada tahun ajaran aktif)",
+                properties: {
+                  id: { type: "string" },
+                  name: { type: "string", example: "X IPA 1" },
+                  grade: { type: "string", example: "10" },
+                  major: { type: "string", nullable: true, example: "IPA" },
+                  academicYearId: { type: "string" },
+                  academicYear: { type: "string", example: "2025/2026" },
+                  activeSemester: { type: "string", enum: ["ganjil", "genap"] },
+                },
+              },
             },
           },
         },
@@ -630,7 +645,7 @@ export const openApiSpec = {
     "/api/v1/{schoolSlug}/subjects": {
       get: {
         tags: ["Subjects"],
-        summary: "List mata pelajaran (admin)",
+        summary: "List mata pelajaran (admin, atau teacher untuk mapel yang diajar pada tahun ajaran aktif)",
         security: [{ bearerAuth: [] }],
         parameters: [
           { $ref: "#/components/parameters/SchoolSlug" },
@@ -786,7 +801,7 @@ export const openApiSpec = {
     "/api/v1/{schoolSlug}/classes": {
       get: {
         tags: ["Classes"],
-        summary: "List kelas (admin)",
+        summary: "List kelas (admin, atau teacher untuk kelas wali/yang diajar)",
         security: [{ bearerAuth: [] }],
         parameters: [
           { $ref: "#/components/parameters/SchoolSlug" },
@@ -839,13 +854,16 @@ export const openApiSpec = {
           required: true,
           content: { "application/json": { schema: { $ref: "#/components/schemas/SetHomeroomRequest" } } },
         },
-        responses: { "200": { description: "Wali kelas diperbarui" } },
+        responses: {
+          "200": { description: "Wali kelas diperbarui" },
+          "409": { description: "Guru sudah menjadi wali kelas lain pada tahun ajaran yang sama" },
+        },
       },
     },
     "/api/v1/{schoolSlug}/classes/{id}/students": {
       get: {
         tags: ["Classes"],
-        summary: "List siswa dalam kelas (admin)",
+        summary: "List siswa dalam kelas (admin, atau teacher wali/yang mengajar kelas tersebut)",
         security: [{ bearerAuth: [] }],
         parameters: [
           { $ref: "#/components/parameters/SchoolSlug" },
@@ -955,8 +973,9 @@ export const openApiSpec = {
           { name: "subjectId", in: "query", schema: { type: "string" } },
           { name: "teacherId", in: "query", schema: { type: "string" } },
           { name: "day", in: "query", schema: { type: "string", enum: ["senin", "selasa", "rabu", "kamis", "jumat", "sabtu"] } },
+          { name: "search", in: "query", description: "Cari berdasarkan nama/tingkat/jurusan kelas, nama/kode mapel, atau nama/NIP guru", schema: { type: "string" } },
         ],
-        responses: { "200": { description: "Daftar jadwal" } },
+        responses: { "200": { description: "Daftar jadwal beserta objek relasi academicYear, class, subject, dan teacher" } },
       },
       post: {
         tags: ["Schedules"],
@@ -967,7 +986,7 @@ export const openApiSpec = {
           required: true,
           content: { "application/json": { schema: { $ref: "#/components/schemas/CreateScheduleRequest" } } },
         },
-        responses: { "201": { description: "Jadwal dibuat" }, "409": { $ref: "#/components/responses/ConflictError" } },
+        responses: { "201": { description: "Jadwal dibuat (beserta objek relasi)" }, "409": { $ref: "#/components/responses/ConflictError" } },
       },
     },
     "/api/v1/{schoolSlug}/schedules/{id}": {
@@ -980,7 +999,7 @@ export const openApiSpec = {
           required: true,
           content: { "application/json": { schema: { $ref: "#/components/schemas/UpdateScheduleRequest" } } },
         },
-        responses: { "200": { description: "Jadwal diperbarui" }, "409": { $ref: "#/components/responses/ConflictError" } },
+        responses: { "200": { description: "Jadwal diperbarui (beserta objek relasi)" }, "409": { $ref: "#/components/responses/ConflictError" } },
       },
       delete: {
         tags: ["Schedules"],
@@ -1007,8 +1026,9 @@ export const openApiSpec = {
           { name: "startDate", in: "query", schema: { type: "string", example: "2026-12-01" } },
           { name: "endDate", in: "query", schema: { type: "string", example: "2026-12-31" } },
           { name: "status", in: "query", schema: { type: "string", enum: ["hadir", "izin", "sakit", "alpa"] } },
+          { name: "search", in: "query", description: "Cari berdasarkan nama/NISN siswa atau nama/tingkat/jurusan kelas", schema: { type: "string" } },
         ],
-        responses: { "200": { description: "Daftar absensi" } },
+        responses: { "200": { description: "Daftar absensi beserta objek relasi student, class, dan recordedByUser" } },
       },
       post: {
         tags: ["Attendances"],
@@ -1032,7 +1052,7 @@ export const openApiSpec = {
           required: true,
           content: { "application/json": { schema: { $ref: "#/components/schemas/UpdateAttendanceRequest" } } },
         },
-        responses: { "200": { description: "Status absensi diperbarui" }, "403": { $ref: "#/components/responses/ForbiddenError" } },
+        responses: { "200": { description: "Status absensi diperbarui (beserta objek relasi student, class, recordedByUser)" }, "403": { $ref: "#/components/responses/ForbiddenError" } },
       },
     },
 
@@ -1051,8 +1071,9 @@ export const openApiSpec = {
           { name: "academicYearId", in: "query", schema: { type: "string" } },
           { name: "semester", in: "query", schema: { type: "string", enum: ["ganjil", "genap"] } },
           { name: "type", in: "query", schema: { type: "string", enum: ["tugas", "uts", "uas"] } },
+          { name: "search", in: "query", description: "Cari berdasarkan nama/NISN siswa, nama/kode mapel, atau nama/tingkat/jurusan kelas", schema: { type: "string" } },
         ],
-        responses: { "200": { description: "Daftar nilai" } },
+        responses: { "200": { description: "Daftar nilai beserta objek relasi student, subject, academicYear, class, dan teacher" } },
       },
       post: {
         tags: ["Grades"],
@@ -1063,7 +1084,7 @@ export const openApiSpec = {
           required: true,
           content: { "application/json": { schema: { $ref: "#/components/schemas/CreateGradeRequest" } } },
         },
-        responses: { "201": { description: "Nilai ditambahkan" }, "403": { $ref: "#/components/responses/ForbiddenError" } },
+        responses: { "201": { description: "Nilai ditambahkan (beserta objek relasi)" }, "403": { $ref: "#/components/responses/ForbiddenError" } },
       },
     },
     "/api/v1/{schoolSlug}/grades/{id}": {
@@ -1076,7 +1097,7 @@ export const openApiSpec = {
           required: true,
           content: { "application/json": { schema: { $ref: "#/components/schemas/UpdateGradeRequest" } } },
         },
-        responses: { "200": { description: "Nilai diperbarui" } },
+        responses: { "200": { description: "Nilai diperbarui (beserta objek relasi)" } },
       },
       delete: {
         tags: ["Grades"],
@@ -1102,8 +1123,9 @@ export const openApiSpec = {
           { name: "date", in: "query", schema: { type: "string" } },
           { name: "startDate", in: "query", schema: { type: "string" } },
           { name: "endDate", in: "query", schema: { type: "string" } },
+          { name: "search", in: "query", description: "Cari berdasarkan topic, notes, nama/NIP guru, nama kelas, atau nama/kode mapel", schema: { type: "string" } },
         ],
-        responses: { "200": { description: "Daftar jurnal" } },
+        responses: { "200": { description: "Daftar jurnal beserta objek relasi teacher, schedule, class, dan subject" } },
       },
       post: {
         tags: ["Journals"],
@@ -1114,7 +1136,7 @@ export const openApiSpec = {
           required: true,
           content: { "application/json": { schema: { $ref: "#/components/schemas/CreateJournalRequest" } } },
         },
-        responses: { "201": { description: "Jurnal dibuat" }, "409": { $ref: "#/components/responses/ConflictError" } },
+        responses: { "201": { description: "Jurnal dibuat (beserta objek relasi)" }, "409": { $ref: "#/components/responses/ConflictError" } },
       },
     },
     "/api/v1/{schoolSlug}/journals/{id}": {
@@ -1127,7 +1149,7 @@ export const openApiSpec = {
           required: true,
           content: { "application/json": { schema: { $ref: "#/components/schemas/UpdateJournalRequest" } } },
         },
-        responses: { "200": { description: "Jurnal diperbarui" } },
+        responses: { "200": { description: "Jurnal diperbarui (beserta objek relasi)" } },
       },
       delete: {
         tags: ["Journals"],
