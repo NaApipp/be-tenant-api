@@ -3,9 +3,11 @@ import { AppError } from "../../utils/errors";
 import { sendSuccess } from "../../utils/response";
 import {
   FirstLoginChangeInput,
+  ForgotPasswordInput,
   LoginInput,
   LogoutInput,
   RefreshInput,
+  SetSecurityPinInput,
 } from "./auth.schema";
 import * as authService from "./auth.service";
 
@@ -94,6 +96,42 @@ export async function meController(
       throw new AppError(401, "UNAUTHORIZED", "Silakan login terlebih dahulu.");
     }
     const result = await authService.getMe(db, user.sub, schoolName);
+    sendSuccess(res, result);
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function setSecurityPinController(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const { db } = getTenantContext(res);
+    const user = res.locals.user;
+    if (!user) {
+      throw new AppError(401, "UNAUTHORIZED", "Silakan login terlebih dahulu.");
+    }
+    const result = await authService.setSecurityPin(
+      db,
+      user.sub,
+      req.body as SetSecurityPinInput
+    );
+    sendSuccess(res, result);
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function forgotPasswordController(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const { db } = getTenantContext(res);
+    const result = await authService.forgotPassword(db, req.body as ForgotPasswordInput);
     sendSuccess(res, result);
   } catch (err) {
     next(err);

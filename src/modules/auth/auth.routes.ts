@@ -3,17 +3,21 @@ import { authMiddleware } from "../../middlewares/auth";
 import { validate } from "../../middlewares/validate";
 import {
   firstLoginChangeController,
+  forgotPasswordController,
   loginController,
   logoutController,
   meController,
   refreshController,
+  setSecurityPinController,
 } from "./auth.controller";
 import {
   firstLoginChangeSchema,
+  forgotPasswordSchema,
   loginSchema,
   logoutSchema,
   meSchema,
   refreshSchema,
+  setSecurityPinSchema,
 } from "./auth.schema";
 
 const authRouter = Router({ mergeParams: true });
@@ -22,6 +26,7 @@ const authRouter = Router({ mergeParams: true });
 authRouter.post("/login", validate(loginSchema), loginController);
 authRouter.post("/refresh", validate(refreshSchema), refreshController);
 authRouter.post("/logout", validate(logoutSchema), logoutController);
+authRouter.post("/forgot-password", validate(forgotPasswordSchema), forgotPasswordController);
 
 // Wajib login
 authRouter.post(
@@ -29,6 +34,12 @@ authRouter.post(
   authMiddleware,
   validate(firstLoginChangeSchema),
   firstLoginChangeController
+);
+authRouter.post(
+  "/security-pin",
+  authMiddleware,
+  validate(setSecurityPinSchema),
+  setSecurityPinController
 );
 authRouter.get("/me", authMiddleware, validate(meSchema), meController);
 

@@ -22,12 +22,15 @@ import {
   findUserByIdentifierOrEmail,
   findValidRefreshToken,
   updateUserPassword,
+  updateUserSecurityPin,
 } from "./auth.repository";
 import {
   FirstLoginChangeInput,
+  ForgotPasswordInput,
   LoginInput,
   LogoutInput,
   RefreshInput,
+  SetSecurityPinInput,
 } from "./auth.schema";
 
 function getRefreshTokenExpiry(): Date {
@@ -44,6 +47,7 @@ function sanitizeUser(user: UserDoc & { _id: ObjectId }) {
     role: user.role,
     status: user.status,
     mustSetPassword: user.mustSetPassword,
+    hasSecurityPin: Boolean(user.securityPinHash),
   };
 }
 
@@ -236,4 +240,64 @@ export async function getMe(db: Db, userIdHex: string, schoolName: string) {
     schoolName,
     profile,
   };
+}
+
+export async function setSecurityPin(
+  db: Db,
+  userIdHex: string,
+  input: SetSecurityPinInput
+) {
+  const userId = new ObjectId(userIdHex);
+  const user = await findUserById(db, userId);
+
+  if (!user) {
+    throw new AppError(404, "USER_NOT_FOUND", "Akun tidak ditemukan.");
+  }
+
+  if (user.status !== "active") {
+    throw new AppError(403, "ACCOUNT_INACTIVE", "Akun tidak aktif. Hubungi admin sekolah.");
+  }
+
+  const isPasswordValid = await verifyPassword(input.currentPassword, user.passwordHash);
+  if (!isPasswordValid) {
+    throw new AppError(401, "INVALID_CREDENTIALS", "Password saat ini salah.");
+  }
+
+  const pinHash = await hashPassword(input.securityPin);
+  await updateUserSecurityPin(db, userId, pinHash);
+  await createAuditLog(db, userId, "auth.set_security_pin", `user:${userIdHex}`);
+
+  return { configured: true };
+}
+
+export async function forgotPassword(db: Db, input: ForgotPasswordInput) {
+  const user = await findUserByIdentifierOrEmail(db, input.identifier);
+
+  if (!user) {
+    throw new AppError(401, "INVALID_CREDENTIALS", "Identifier atau security PIN salah.");
+  }
+
+  if (user.status !== "active") {
+    throw new AppError(403, "ACCOUNT_INACTIVE", "Akun tidak aktif. Hubungi admin sekolah.");
+  }
+
+  if (!user.securityPinHash) {
+    throw new AppError(
+      400,
+      "SECURITY_PIN_NOT_SET",
+      "Security PIN belum diatur untuk akun ini. Hubungi admin sekolah."
+    );
+  }
+
+  const isPinValid = await verifyPassword(input.securityPin, user.securityPinHash);
+  if (!isPinValid) {
+    throw new AppError(401, "INVALID_CREDENTIALS", "Identifier atau security PIN salah.");
+  }
+
+  const newHash = await hashPassword(input.newPassword);
+  await updateUserPassword(db, user._id, newHash);
+  await deleteAllRefreshTokensByUser(db, user._id);
+  await createAuditLog(db, user._id, "auth.forgot_password", `user:${user._id.toHexString()}`);
+
+  return { reset: true };
 }
