@@ -95,12 +95,12 @@
 ### 6. Classes (`/classes`)
 | Method | Endpoint | Auth / Role | Keterangan |
 |---|---|---|---|
-| `GET` | `/classes` | `admin` | List kelas |
+| `GET` | `/classes` | `admin`, `teacher` | List kelas (`teacher` hanya melihat kelas yang diwalikan atau diajar) |
 | `POST` | `/classes` | `admin` | Tambah kelas |
 | `PATCH` | `/classes/:id` | `admin` | Ubah data kelas |
 | `DELETE` | `/classes/:id` | `admin` | Hapus kelas (ditolak jika masih ada siswa terdaftar) |
 | `PUT` | `/classes/:id/homeroom` | `admin` | Set / hapus wali kelas (`homeroomTeacherId`) |
-| `GET` | `/classes/:id/students` | `admin` | List siswa dalam kelas |
+| `GET` | `/classes/:id/students` | `admin`, `teacher` | List siswa dalam kelas (`teacher` hanya kelas yang diwalikan atau diajar) |
 | `POST` | `/classes/:id/students` | `admin` | Daftarkan siswa massal ke kelas (`enrollments`) |
 
 ### 7. Accounts (`/accounts`)
