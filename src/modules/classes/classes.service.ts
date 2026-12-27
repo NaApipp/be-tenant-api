@@ -1,5 +1,5 @@
 import { Db, ObjectId, WithId } from "mongodb";
-import { ClassDoc, StudentDoc } from "../../database/collections";
+import { ClassDoc, StudentDoc, UserRole } from "../../database/collections";
 import { AppError } from "../../utils/errors";
 import { parseObjectId } from "../../utils/objectId";
 import {
@@ -8,10 +8,14 @@ import {
   createClass,
   deleteClassById,
   findAcademicYearById,
+  findActiveAcademicYear,
   findClassById,
   findExistingEnrollmentsForYear,
+  findTaughtClassIds,
   findTeacherById,
+  findTeacherByUserId,
   hasEnrollmentsInClass,
+  hasTeachingScheduleInClass,
   insertEnrollments,
   listClasses,
   listClassStudents,
@@ -51,16 +55,53 @@ function formatStudent(doc: WithId<StudentDoc>) {
   };
 }
 
-export async function getAllClasses(db: Db, query: ListClassesQuery) {
-  const academicYearId = query.academicYearId
+function formatStudentForTeacher(doc: WithId<StudentDoc>) {
+  return {
+    id: doc._id.toHexString(),
+    nisn: doc.nisn,
+    name: doc.name,
+    gender: doc.gender,
+    status: doc.status,
+  };
+}
+
+export async function getAllClasses(
+  db: Db,
+  actor: { userIdHex: string; role: UserRole },
+  query: ListClassesQuery
+) {
+  let academicYearId = query.academicYearId
     ? new ObjectId(query.academicYearId)
     : undefined;
+  let teacherScope: { teacherId: ObjectId; taughtClassIds: ObjectId[] } | undefined;
+
+  if (actor.role === "teacher") {
+    const teacher = await findTeacherByUserId(db, new ObjectId(actor.userIdHex));
+    if (!teacher) {
+      throw new AppError(404, "TEACHER_NOT_FOUND", "Profil guru untuk akun ini tidak ditemukan.");
+    }
+
+    if (!academicYearId) {
+      const activeYear = await findActiveAcademicYear(db);
+      if (!activeYear) {
+        return {
+          items: [],
+          meta: { page: query.page, limit: query.limit, total: 0 },
+        };
+      }
+      academicYearId = activeYear._id;
+    }
+
+    const taughtClassIds = await findTaughtClassIds(db, teacher._id, academicYearId);
+    teacherScope = { teacherId: teacher._id, taughtClassIds };
+  }
 
   const { items, total } = await listClasses(db, {
     page: query.page,
     limit: query.limit,
     search: query.search,
     academicYearId,
+    teacherScope,
   });
 
   return {
@@ -241,6 +282,7 @@ export async function assignHomeroomTeacher(
 
 export async function getClassStudents(
   db: Db,
+  actor: { userIdHex: string; role: UserRole },
   idParam: string,
   query: ListClassStudentsQuery
 ) {
@@ -250,9 +292,33 @@ export async function getClassStudents(
     throw new AppError(404, "CLASS_NOT_FOUND", "Kelas tidak ditemukan.");
   }
 
+  if (actor.role === "teacher") {
+    const teacher = await findTeacherByUserId(db, new ObjectId(actor.userIdHex));
+    if (!teacher) {
+      throw new AppError(404, "TEACHER_NOT_FOUND", "Profil guru untuk akun ini tidak ditemukan.");
+    }
+
+    const isHomeroom = Boolean(existing.homeroomTeacherId?.equals(teacher._id));
+    if (!isHomeroom) {
+      const isTeaching = await hasTeachingScheduleInClass(
+        db,
+        teacher._id,
+        existing._id,
+        existing.academicYearId
+      );
+      if (!isTeaching) {
+        throw new AppError(
+          403,
+          "FORBIDDEN",
+          "Anda tidak memiliki akses ke daftar siswa kelas ini."
+        );
+      }
+    }
+  }
+
   const { items, total } = await listClassStudents(db, id, query);
   return {
-    items: items.map(formatStudent),
+    items: items.map(actor.role === "teacher" ? formatStudentForTeacher : formatStudent),
     meta: {
       page: query.page,
       limit: query.limit,

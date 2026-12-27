@@ -23,14 +23,49 @@ import {
 
 const classesRouter = Router({ mergeParams: true });
 
-classesRouter.use(authMiddleware, requireRole("admin"));
+classesRouter.use(authMiddleware);
 
-classesRouter.get("/", validate(listClassesSchema), listController);
-classesRouter.post("/", validate(createClassSchema), createController);
-classesRouter.patch("/:id", validate(updateClassSchema), updateController);
-classesRouter.delete("/:id", validate(deleteClassSchema), deleteController);
-classesRouter.put("/:id/homeroom", validate(setHomeroomSchema), setHomeroomController);
-classesRouter.get("/:id/students", validate(listClassStudentsSchema), listStudentsController);
-classesRouter.post("/:id/students", validate(addClassStudentsSchema), addStudentsController);
+classesRouter.get(
+  "/",
+  requireRole("admin", "teacher"),
+  validate(listClassesSchema),
+  listController
+);
+classesRouter.post(
+  "/",
+  requireRole("admin"),
+  validate(createClassSchema),
+  createController
+);
+classesRouter.patch(
+  "/:id",
+  requireRole("admin"),
+  validate(updateClassSchema),
+  updateController
+);
+classesRouter.delete(
+  "/:id",
+  requireRole("admin"),
+  validate(deleteClassSchema),
+  deleteController
+);
+classesRouter.put(
+  "/:id/homeroom",
+  requireRole("admin"),
+  validate(setHomeroomSchema),
+  setHomeroomController
+);
+classesRouter.get(
+  "/:id/students",
+  requireRole("admin", "teacher"),
+  validate(listClassStudentsSchema),
+  listStudentsController
+);
+classesRouter.post(
+  "/:id/students",
+  requireRole("admin"),
+  validate(addClassStudentsSchema),
+  addStudentsController
+);
 
 export default classesRouter;

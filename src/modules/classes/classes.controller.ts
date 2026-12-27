@@ -20,7 +20,7 @@ function getContext(res: Response) {
   if (!user) {
     throw new AppError(401, "UNAUTHORIZED", "Silakan login terlebih dahulu.");
   }
-  return { db, userId: user.sub };
+  return { db, userId: user.sub, role: user.role };
 }
 
 export async function listController(
@@ -29,9 +29,13 @@ export async function listController(
   next: NextFunction
 ): Promise<void> {
   try {
-    const { db } = getContext(res);
+    const { db, userId, role } = getContext(res);
     const query = res.locals.validatedQuery as ListClassesQuery;
-    const { items, meta } = await classesService.getAllClasses(db, query);
+    const { items, meta } = await classesService.getAllClasses(
+      db,
+      { userIdHex: userId, role },
+      query
+    );
     sendSuccess(res, items, 200, meta);
   } catch (err) {
     next(err);
@@ -117,10 +121,15 @@ export async function listStudentsController(
   next: NextFunction
 ): Promise<void> {
   try {
-    const { db } = getContext(res);
+    const { db, userId, role } = getContext(res);
     const params = res.locals.validatedParams as { id: string };
     const query = res.locals.validatedQuery as ListClassStudentsQuery;
-    const { items, meta } = await classesService.getClassStudents(db, params.id, query);
+    const { items, meta } = await classesService.getClassStudents(
+      db,
+      { userIdHex: userId, role },
+      params.id,
+      query
+    );
     sendSuccess(res, items, 200, meta);
   } catch (err) {
     next(err);

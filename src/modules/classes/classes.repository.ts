@@ -11,10 +11,17 @@ import { escapeRegex } from "../../utils/escapeRegex";
 
 export async function listClasses(
   db: Db,
-  params: { page: number; limit: number; search?: string; academicYearId?: ObjectId }
+  params: {
+    page: number;
+    limit: number;
+    search?: string;
+    academicYearId?: ObjectId;
+    teacherScope?: { teacherId: ObjectId; taughtClassIds: ObjectId[] };
+  }
 ): Promise<{ items: WithId<ClassDoc>[]; total: number }> {
   const { classes } = getTenantCollections(db);
   const filter: Filter<ClassDoc> = {};
+  const andConditions: Filter<ClassDoc>[] = [];
 
   if (params.academicYearId) {
     filter.academicYearId = params.academicYearId;
@@ -22,11 +29,27 @@ export async function listClasses(
 
   if (params.search) {
     const safe = escapeRegex(params.search);
-    filter.$or = [
-      { name: { $regex: safe, $options: "i" } },
-      { grade: { $regex: safe, $options: "i" } },
-      { major: { $regex: safe, $options: "i" } },
+    andConditions.push({
+      $or: [
+        { name: { $regex: safe, $options: "i" } },
+        { grade: { $regex: safe, $options: "i" } },
+        { major: { $regex: safe, $options: "i" } },
+      ],
+    });
+  }
+
+  if (params.teacherScope) {
+    const scopeConditions: Filter<ClassDoc>[] = [
+      { homeroomTeacherId: params.teacherScope.teacherId },
     ];
+    if (params.teacherScope.taughtClassIds.length > 0) {
+      scopeConditions.push({ _id: { $in: params.teacherScope.taughtClassIds } });
+    }
+    andConditions.push({ $or: scopeConditions });
+  }
+
+  if (andConditions.length > 0) {
+    filter.$and = andConditions;
   }
 
   const skip = (params.page - 1) * params.limit;
@@ -36,6 +59,44 @@ export async function listClasses(
   ]);
 
   return { items, total };
+}
+
+export async function findActiveAcademicYear(
+  db: Db
+): Promise<WithId<AcademicYearDoc> | null> {
+  const { academicYears } = getTenantCollections(db);
+  return academicYears.findOne({ isActive: true });
+}
+
+export async function findTeacherByUserId(
+  db: Db,
+  userId: ObjectId
+): Promise<WithId<TeacherDoc> | null> {
+  const { teachers } = getTenantCollections(db);
+  return teachers.findOne({ userId });
+}
+
+export async function findTaughtClassIds(
+  db: Db,
+  teacherId: ObjectId,
+  academicYearId: ObjectId
+): Promise<ObjectId[]> {
+  const { schedules } = getTenantCollections(db);
+  return schedules.distinct("classId", { teacherId, academicYearId });
+}
+
+export async function hasTeachingScheduleInClass(
+  db: Db,
+  teacherId: ObjectId,
+  classId: ObjectId,
+  academicYearId: ObjectId
+): Promise<boolean> {
+  const { schedules } = getTenantCollections(db);
+  const ref = await schedules.findOne(
+    { teacherId, classId, academicYearId },
+    { projection: { _id: 1 } }
+  );
+  return Boolean(ref);
 }
 
 export async function findClassById(
