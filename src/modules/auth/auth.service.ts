@@ -14,6 +14,8 @@ import {
   createRefreshToken,
   deleteAllRefreshTokensByUser,
   deleteRefreshTokenByHash,
+  findActiveAcademicYear,
+  findHomeroomClassByTeacherAndYear,
   findStudentByUserId,
   findTeacherByUserId,
   findUserById,
@@ -47,7 +49,8 @@ function sanitizeUser(user: UserDoc & { _id: ObjectId }) {
 
 async function resolveUserProfile(
   db: Db,
-  user: UserDoc & { _id: ObjectId }
+  user: UserDoc & { _id: ObjectId },
+  includeHomeroom = false
 ): Promise<Record<string, unknown>> {
   if (user.role === "student") {
     const student = await findStudentByUserId(db, user._id);
@@ -64,13 +67,36 @@ async function resolveUserProfile(
   } else if (user.role === "teacher") {
     const teacher = await findTeacherByUserId(db, user._id);
     if (teacher) {
-      return {
+      const baseProfile: Record<string, unknown> = {
         id: teacher._id.toHexString(),
         nip: teacher.nip ?? null,
         name: teacher.name,
         subjectIds: teacher.subjectIds.map((id) => id.toHexString()),
         tanggal_lahir: teacher.tanggal_lahir,
       };
+
+      if (includeHomeroom) {
+        const activeYear = await findActiveAcademicYear(db);
+        const homeroomDoc = activeYear
+          ? await findHomeroomClassByTeacherAndYear(db, teacher._id, activeYear._id)
+          : null;
+
+        baseProfile.isHomeroomTeacher = Boolean(homeroomDoc);
+        baseProfile.homeroomClass =
+          homeroomDoc && activeYear
+            ? {
+                id: homeroomDoc._id.toHexString(),
+                name: homeroomDoc.name,
+                grade: homeroomDoc.grade,
+                major: homeroomDoc.major ?? null,
+                academicYearId: activeYear._id.toHexString(),
+                academicYear: activeYear.year,
+                activeSemester: activeYear.activeSemester,
+              }
+            : null;
+      }
+
+      return baseProfile;
     }
   }
 
@@ -114,7 +140,7 @@ export async function login(
   await createRefreshToken(db, user._id, refreshTokenHash, getRefreshTokenExpiry());
   await createAuditLog(db, user._id, "auth.login", `user:${userIdHex}`);
 
-  const profile = await resolveUserProfile(db, user);
+  const profile = await resolveUserProfile(db, user, false);
 
   return {
     accessToken,
@@ -203,7 +229,7 @@ export async function getMe(db: Db, userIdHex: string, schoolName: string) {
     throw new AppError(404, "USER_NOT_FOUND", "Akun tidak ditemukan.");
   }
 
-  const profile = await resolveUserProfile(db, user);
+  const profile = await resolveUserProfile(db, user, true);
 
   return {
     ...sanitizeUser(user),

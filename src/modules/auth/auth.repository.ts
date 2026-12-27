@@ -1,6 +1,8 @@
 import { Db, ObjectId, WithId } from "mongodb";
 import {
+  AcademicYearDoc,
   AuthTokenDoc,
+  ClassDoc,
   StudentDoc,
   TeacherDoc,
   UserDoc,
@@ -96,6 +98,22 @@ export async function findTeacherByUserId(
 ): Promise<WithId<TeacherDoc> | null> {
   const { teachers } = getTenantCollections(db);
   return teachers.findOne({ userId });
+}
+
+export async function findActiveAcademicYear(
+  db: Db
+): Promise<WithId<AcademicYearDoc> | null> {
+  const { academicYears } = getTenantCollections(db);
+  return academicYears.findOne({ isActive: true });
+}
+
+export async function findHomeroomClassByTeacherAndYear(
+  db: Db,
+  teacherId: ObjectId,
+  academicYearId: ObjectId
+): Promise<WithId<ClassDoc> | null> {
+  const { classes } = getTenantCollections(db);
+  return classes.findOne({ homeroomTeacherId: teacherId, academicYearId });
 }
 
 export async function createAuditLog(
