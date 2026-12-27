@@ -17,7 +17,7 @@ function getContext(res: Response) {
   if (!user) {
     throw new AppError(401, "UNAUTHORIZED", "Silakan login terlebih dahulu.");
   }
-  return { db, userId: user.sub };
+  return { db, userId: user.sub, role: user.role };
 }
 
 export async function listController(
@@ -26,9 +26,16 @@ export async function listController(
   next: NextFunction
 ): Promise<void> {
   try {
-    const { db } = getContext(res);
+    const { db, role } = getContext(res);
     const query = res.locals.validatedQuery as ListAcademicYearsQuery;
-    const { items, meta } = await academicYearsService.getAllAcademicYears(db, query);
+    const effectiveQuery =
+      role === "teacher" && typeof query.isActive !== "boolean"
+        ? { ...query, isActive: true }
+        : query;
+    const { items, meta } = await academicYearsService.getAllAcademicYears(
+      db,
+      effectiveQuery
+    );
     sendSuccess(res, items, 200, meta);
   } catch (err) {
     next(err);

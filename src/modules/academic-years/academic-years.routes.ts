@@ -17,11 +17,31 @@ import {
 
 const academicYearsRouter = Router({ mergeParams: true });
 
-academicYearsRouter.use(authMiddleware, requireRole("admin"));
+academicYearsRouter.use(authMiddleware);
 
-academicYearsRouter.get("/", validate(listAcademicYearsSchema), listController);
-academicYearsRouter.post("/", validate(createAcademicYearSchema), createController);
-academicYearsRouter.patch("/:id", validate(updateAcademicYearSchema), updateController);
-academicYearsRouter.delete("/:id", validate(deleteAcademicYearSchema), deleteController);
+academicYearsRouter.get(
+  "/",
+  requireRole("admin", "teacher"),
+  validate(listAcademicYearsSchema),
+  listController
+);
+academicYearsRouter.post(
+  "/",
+  requireRole("admin"),
+  validate(createAcademicYearSchema),
+  createController
+);
+academicYearsRouter.patch(
+  "/:id",
+  requireRole("admin"),
+  validate(updateAcademicYearSchema),
+  updateController
+);
+academicYearsRouter.delete(
+  "/:id",
+  requireRole("admin"),
+  validate(deleteAcademicYearSchema),
+  deleteController
+);
 
 export default academicYearsRouter;

@@ -4,13 +4,16 @@ import { escapeRegex } from "../../utils/escapeRegex";
 
 export async function listAcademicYears(
   db: Db,
-  params: { page: number; limit: number; search?: string }
+  params: { page: number; limit: number; search?: string; isActive?: boolean }
 ): Promise<{ items: WithId<AcademicYearDoc>[]; total: number }> {
   const { academicYears } = getTenantCollections(db);
   const filter: Filter<AcademicYearDoc> = {};
 
   if (params.search) {
     filter.year = { $regex: escapeRegex(params.search), $options: "i" };
+  }
+  if (typeof params.isActive === "boolean") {
+    filter.isActive = params.isActive;
   }
 
   const skip = (params.page - 1) * params.limit;
