@@ -45,7 +45,46 @@ function sanitizeUser(user: UserDoc & { _id: ObjectId }) {
   };
 }
 
-export async function login(db: Db, schoolId: string, input: LoginInput) {
+async function resolveUserProfile(
+  db: Db,
+  user: UserDoc & { _id: ObjectId }
+): Promise<Record<string, unknown>> {
+  if (user.role === "student") {
+    const student = await findStudentByUserId(db, user._id);
+    if (student) {
+      return {
+        id: student._id.toHexString(),
+        nisn: student.nisn,
+        name: student.name,
+        gender: student.gender,
+        status: student.status,
+        tanggal_lahir: student.tanggal_lahir,
+      };
+    }
+  } else if (user.role === "teacher") {
+    const teacher = await findTeacherByUserId(db, user._id);
+    if (teacher) {
+      return {
+        id: teacher._id.toHexString(),
+        nip: teacher.nip ?? null,
+        name: teacher.name,
+        subjectIds: teacher.subjectIds.map((id) => id.toHexString()),
+        tanggal_lahir: teacher.tanggal_lahir,
+      };
+    }
+  }
+
+  return {
+    name: user.name ?? user.identifier,
+  };
+}
+
+export async function login(
+  db: Db,
+  schoolId: string,
+  schoolName: string,
+  input: LoginInput
+) {
   const user = await findUserByIdentifierOrEmail(db, input.identifier);
 
   if (!user) {
@@ -75,10 +114,16 @@ export async function login(db: Db, schoolId: string, input: LoginInput) {
   await createRefreshToken(db, user._id, refreshTokenHash, getRefreshTokenExpiry());
   await createAuditLog(db, user._id, "auth.login", `user:${userIdHex}`);
 
+  const profile = await resolveUserProfile(db, user);
+
   return {
     accessToken,
     refreshToken,
-    user: sanitizeUser(user),
+    schoolName,
+    user: {
+      ...sanitizeUser(user),
+      profile,
+    },
   };
 }
 
@@ -150,7 +195,7 @@ export async function firstLoginChange(
   return { changed: true };
 }
 
-export async function getMe(db: Db, userIdHex: string) {
+export async function getMe(db: Db, userIdHex: string, schoolName: string) {
   const userId = new ObjectId(userIdHex);
   const user = await findUserById(db, userId);
 
@@ -158,35 +203,11 @@ export async function getMe(db: Db, userIdHex: string) {
     throw new AppError(404, "USER_NOT_FOUND", "Akun tidak ditemukan.");
   }
 
-  let profile: Record<string, unknown> | null = null;
-
-  if (user.role === "student") {
-    const student = await findStudentByUserId(db, userId);
-    if (student) {
-      profile = {
-        id: student._id.toHexString(),
-        nisn: student.nisn,
-        name: student.name,
-        gender: student.gender,
-        status: student.status,
-        tanggal_lahir: student.tanggal_lahir,
-      };
-    }
-  } else if (user.role === "teacher") {
-    const teacher = await findTeacherByUserId(db, userId);
-    if (teacher) {
-      profile = {
-        id: teacher._id.toHexString(),
-        nip: teacher.nip ?? null,
-        name: teacher.name,
-        subjectIds: teacher.subjectIds.map((id) => id.toHexString()),
-        tanggal_lahir: teacher.tanggal_lahir,
-      };
-    }
-  }
+  const profile = await resolveUserProfile(db, user);
 
   return {
     ...sanitizeUser(user),
+    schoolName,
     profile,
   };
 }

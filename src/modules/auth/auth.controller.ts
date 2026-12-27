@@ -15,7 +15,7 @@ function getTenantContext(res: Response) {
   if (!db || !school) {
     throw new AppError(500, "TENANT_CONTEXT_MISSING", "Konteks tenant tidak tersedia.");
   }
-  return { db, schoolId: school._id.toHexString() };
+  return { db, schoolId: school._id.toHexString(), schoolName: school.name };
 }
 
 export async function loginController(
@@ -24,8 +24,8 @@ export async function loginController(
   next: NextFunction
 ): Promise<void> {
   try {
-    const { db, schoolId } = getTenantContext(res);
-    const result = await authService.login(db, schoolId, req.body as LoginInput);
+    const { db, schoolId, schoolName } = getTenantContext(res);
+    const result = await authService.login(db, schoolId, schoolName, req.body as LoginInput);
     sendSuccess(res, result);
   } catch (err) {
     next(err);
@@ -88,12 +88,12 @@ export async function meController(
   next: NextFunction
 ): Promise<void> {
   try {
-    const { db } = getTenantContext(res);
+    const { db, schoolName } = getTenantContext(res);
     const user = res.locals.user;
     if (!user) {
       throw new AppError(401, "UNAUTHORIZED", "Silakan login terlebih dahulu.");
     }
-    const result = await authService.getMe(db, user.sub);
+    const result = await authService.getMe(db, user.sub, schoolName);
     sendSuccess(res, result);
   } catch (err) {
     next(err);
