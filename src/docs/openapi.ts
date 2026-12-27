@@ -25,6 +25,10 @@ export const openApiSpec = {
   tags: [
     { name: "Health", description: "Pengecekan status layanan API" },
     { name: "Auth", description: "Autentikasi tenant, refresh token, logout, dan ganti password awal" },
+    {
+      name: "Super Service Auth",
+      description: "Autentikasi non-tenant untuk user vendor_admin dengan role super_service",
+    },
     { name: "Academic Years", description: "Manajemen tahun ajaran & semester aktif (admin)" },
     { name: "Subjects", description: "Manajemen mata pelajaran (admin)" },
     { name: "Teachers", description: "Manajemen data guru & akun guru (admin)" },
@@ -186,6 +190,41 @@ export const openApiSpec = {
           identifier: { type: "string", example: "admin_testing" },
           securityPin: { type: "string", minLength: 4, maxLength: 32, example: "482910" },
           newPassword: { type: "string", pattern: "^\\d{6}$", example: "150591" },
+        },
+      },
+      SuperServiceLoginRequest: {
+        type: "object",
+        description: "Minimal salah satu dari username atau email wajib diisi bersama password",
+        required: ["password"],
+        properties: {
+          username: { type: "string", example: "super_admin" },
+          email: { type: "string", format: "email", example: "super@vendor.id" },
+          password: { type: "string", example: "rahasia123" },
+        },
+      },
+      SuperServiceChangePasswordRequest: {
+        type: "object",
+        required: ["oldPassword", "newPassword"],
+        properties: {
+          oldPassword: { type: "string", example: "rahasia123" },
+          newPassword: { type: "string", minLength: 6, maxLength: 100, example: "passwordBaru123" },
+        },
+      },
+      SuperServiceUserSummary: {
+        type: "object",
+        properties: {
+          _id: { type: "string", example: "6b2e5bc6507a1a9b1bfe4fa9" },
+          username: { type: "string", example: "super_admin" },
+          email: { type: "string", nullable: true, example: "super@vendor.id" },
+          fullName: { type: "string", nullable: true, example: "Super Service Admin" },
+          role: { type: "string", enum: ["super_service"], example: "super_service" },
+        },
+      },
+      SuperServiceMessageResponse: {
+        type: "object",
+        properties: {
+          success: { type: "boolean", example: true },
+          message: { type: "string" },
         },
       },
       CreateAcademicYearRequest: {
@@ -638,6 +677,136 @@ export const openApiSpec = {
             },
           },
           "401": { $ref: "#/components/responses/UnauthorizedError" },
+        },
+      },
+    },
+
+    // 1b. Super Service Auth (Non-Tenant, DB Admin: vendor_admin)
+    "/api/v1/super-service/auth/login": {
+      post: {
+        tags: ["Super Service Auth"],
+        summary: "Login user vendor_admin (khusus role super_service)",
+        description:
+          "Autentikasi global (non-tenant) menggunakan collection `vendor_admin` pada `DB_DASHBOARD_ADMIN`. Hanya user dengan `role: \"super_service\"` yang diizinkan login.",
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: { $ref: "#/components/schemas/SuperServiceLoginRequest" },
+            },
+          },
+        },
+        responses: {
+          "200": {
+            description: "Login berhasil",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    success: { type: "boolean", example: true },
+                    message: { type: "string", example: "Login berhasil" },
+                    user: { $ref: "#/components/schemas/SuperServiceUserSummary" },
+                    token: { type: "string" },
+                  },
+                },
+              },
+            },
+          },
+          "400": {
+            description: "Validasi input gagal",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/SuperServiceMessageResponse" },
+              },
+            },
+          },
+          "401": {
+            description: "Username / email atau password salah",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/SuperServiceMessageResponse" },
+              },
+            },
+          },
+          "403": {
+            description: "Akses ditolak karena role bukan super_service",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/SuperServiceMessageResponse" },
+              },
+            },
+          },
+        },
+      },
+    },
+    "/api/v1/super-service/auth/logout": {
+      post: {
+        tags: ["Super Service Auth"],
+        summary: "Logout user super_service",
+        responses: {
+          "200": {
+            description: "Logout berhasil",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/SuperServiceMessageResponse" },
+              },
+            },
+          },
+        },
+      },
+    },
+    "/api/v1/super-service/auth/me": {
+      get: {
+        tags: ["Super Service Auth"],
+        summary: "Profil user super_service yang sedang login",
+        security: [{ bearerAuth: [] }],
+        responses: {
+          "200": {
+            description: "Profil user super_service aktif",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    success: { type: "boolean", example: true },
+                    user: { $ref: "#/components/schemas/SuperServiceUserSummary" },
+                  },
+                },
+              },
+            },
+          },
+          "401": { description: "Token tidak ditemukan atau tidak valid" },
+          "403": { description: "Akses ditolak (role bukan super_service)" },
+        },
+      },
+    },
+    "/api/v1/super-service/auth/change-password": {
+      post: {
+        tags: ["Super Service Auth"],
+        summary: "Ubah password user super_service",
+        security: [{ bearerAuth: [] }],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: { $ref: "#/components/schemas/SuperServiceChangePasswordRequest" },
+            },
+          },
+        },
+        responses: {
+          "200": {
+            description: "Password berhasil diubah",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/SuperServiceMessageResponse" },
+              },
+            },
+          },
+          "400": { description: "Validasi gagal atau password lama salah" },
+          "401": { description: "Token tidak ditemukan atau tidak valid" },
+          "403": { description: "Akses ditolak (role bukan super_service)" },
+          "404": { description: "User tidak ditemukan" },
         },
       },
     },
