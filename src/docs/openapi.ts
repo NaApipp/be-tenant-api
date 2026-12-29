@@ -252,6 +252,50 @@ export const openApiSpec = {
           gender: { type: "string", enum: ["L", "P"] },
           status: { type: "string", enum: ["active", "inactive"], default: "active" },
           tanggal_lahir: { type: "string", pattern: "^\\d{6}$", example: "101008" },
+          birthPlace: { type: "string", example: "Jakarta" },
+          religion: { type: "string", example: "Islam" },
+          childOrder: { type: "integer", minimum: 1, maximum: 30, example: 1 },
+          familyStatus: { type: "string", example: "Anak Kandung" },
+          address: { type: "string", example: "Jl. Merdeka No. 10" },
+          phone: { type: "string", example: "081234567890" },
+          admission: {
+            type: "object",
+            properties: {
+              className: { type: "string", example: "X IPA 1" },
+              acceptedDate: { type: "string", example: "2026-07-15" },
+              semester: { type: "string", enum: ["ganjil", "genap"] },
+            },
+          },
+          previousEducation: {
+            type: "object",
+            properties: {
+              schoolName: { type: "string", example: "SMPN 1 Jakarta" },
+              schoolAddress: { type: "string", example: "Jl. Pendidikan No. 1" },
+              certificateYear: { type: "string", example: "2026" },
+              certificateNumber: { type: "string", example: "DN-01/SMP/00123" },
+              skhunYear: { type: "string", example: "2026" },
+              skhunNumber: { type: "string", example: "SKHUN-00123" },
+            },
+          },
+          parents: {
+            type: "object",
+            properties: {
+              fatherName: { type: "string", example: "Ahmad Santoso" },
+              motherName: { type: "string", example: "Siti Aminah" },
+              address: { type: "string", example: "Jl. Merdeka No. 10" },
+              phone: { type: "string", example: "081298765432" },
+              fatherOccupation: { type: "string", example: "Wiraswasta" },
+              motherOccupation: { type: "string", example: "Ibu Rumah Tangga" },
+            },
+          },
+          guardian: {
+            type: "object",
+            properties: {
+              name: { type: "string" },
+              address: { type: "string" },
+              occupation: { type: "string" },
+            },
+          },
         },
       },
       UpdateStudentRequest: {
@@ -262,6 +306,50 @@ export const openApiSpec = {
           gender: { type: "string", enum: ["L", "P"] },
           status: { type: "string", enum: ["active", "inactive"] },
           tanggal_lahir: { type: "string", pattern: "^\\d{6}$" },
+          birthPlace: { type: "string" },
+          religion: { type: "string" },
+          childOrder: { type: "integer", minimum: 1, maximum: 30 },
+          familyStatus: { type: "string" },
+          address: { type: "string" },
+          phone: { type: "string" },
+          admission: {
+            type: "object",
+            properties: {
+              className: { type: "string" },
+              acceptedDate: { type: "string" },
+              semester: { type: "string", enum: ["ganjil", "genap"] },
+            },
+          },
+          previousEducation: {
+            type: "object",
+            properties: {
+              schoolName: { type: "string" },
+              schoolAddress: { type: "string" },
+              certificateYear: { type: "string" },
+              certificateNumber: { type: "string" },
+              skhunYear: { type: "string" },
+              skhunNumber: { type: "string" },
+            },
+          },
+          parents: {
+            type: "object",
+            properties: {
+              fatherName: { type: "string" },
+              motherName: { type: "string" },
+              address: { type: "string" },
+              phone: { type: "string" },
+              fatherOccupation: { type: "string" },
+              motherOccupation: { type: "string" },
+            },
+          },
+          guardian: {
+            type: "object",
+            properties: {
+              name: { type: "string" },
+              address: { type: "string" },
+              occupation: { type: "string" },
+            },
+          },
         },
       },
       CreateClassRequest: {
