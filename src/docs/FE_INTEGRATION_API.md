@@ -115,8 +115,9 @@ Role yang tersedia: `admin`, `principal`, `teacher`, `student`, plus endpoint `P
 
 | Modul | Endpoint | `admin` | `principal` | `teacher` | `student` | Publik |
 |---|---| :---: | :---: | :---: | :---: | :---: |
-| **Auth** | `POST /auth/login`, `/refresh`, `/logout`, `/forgot-password` | ✅ | ✅ | ✅ | ✅ | ✅ |
-| **Auth** | `POST /auth/first-login-change`, `/security-pin`, `GET /auth/me` | ✅ | ✅ | ✅ | ✅ | ❌ |
+| **Auth** | `POST /auth/login`, `/refresh`, `/logout` | ✅ | ✅ | ✅ | ✅ | ✅ |
+| **Auth** | `POST /auth/forgot-password`, `/security-pin` | ✅ | ❌ | ❌ | ❌ | ✅ (`admin` only) |
+| **Auth** | `POST /auth/first-login-change`, `GET /auth/me` | ✅ | ✅ | ✅ | ✅ | ❌ |
 | **Academic Years** | `GET /academic-years` | ✅ | ❌ | ✅ (aktif) | ❌ | ❌ |
 | **Academic Years** | `POST`, `PATCH`, `DELETE /academic-years` | ✅ | ❌ | ❌ | ❌ | ❌ |
 | **Subjects** | `GET /subjects` | ✅ | ❌ | ✅ (yg diajar) | ❌ | ❌ |
@@ -438,7 +439,7 @@ Seluruh path di bawah relatif terhadap `/api/v1/:schoolSlug`.
   ```
 - **Error:** `400 VALIDATION_ERROR`, `401 INVALID_CREDENTIALS`, `404 USER_NOT_FOUND`
 
-#### `POST /auth/security-pin` (Login: semua role)
+#### `POST /auth/security-pin` (Login: `admin`)
 - **Header:** `Authorization: Bearer <accessToken>`
 - **Request Body** (`.strict()`):
   ```json
@@ -448,7 +449,7 @@ Seluruh path di bawah relatif terhadap `/api/v1/:schoolSlug`.
   }
   ```
   - `currentPassword`: string wajib, 6 digit angka (`ddmmyy`).
-  - `securityPin`: string wajib, 4–32 karakter (untuk reset password via `/auth/forgot-password`).
+  - `securityPin`: string wajib, 4–32 karakter (khusus akun `admin` untuk reset password via `/auth/forgot-password`).
 - **Response `200`:**
   ```json
   {
@@ -458,9 +459,9 @@ Seluruh path di bawah relatif terhadap `/api/v1/:schoolSlug`.
     }
   }
   ```
-- **Error:** `400 VALIDATION_ERROR`, `401 INVALID_CREDENTIALS`, `403 ACCOUNT_INACTIVE`, `404 USER_NOT_FOUND`
+- **Error:** `400 VALIDATION_ERROR`, `401 INVALID_CREDENTIALS`, `403 FORBIDDEN` / `ACCOUNT_INACTIVE`, `404 USER_NOT_FOUND`
 
-#### `POST /auth/forgot-password` (Publik)
+#### `POST /auth/forgot-password` (Publik — khusus akun `admin`)
 - **Request Body** (`.strict()`):
   ```json
   {
@@ -469,7 +470,7 @@ Seluruh path di bawah relatif terhadap `/api/v1/:schoolSlug`.
     "newPassword": "010191"
   }
   ```
-  - `identifier`: string wajib, 1–150 karakter.
+  - `identifier`: string wajib, 1–150 karakter (harus milik akun ber-role `admin`).
   - `securityPin`: string wajib, 4–32 karakter.
   - `newPassword`: string wajib, 6 digit angka (`ddmmyy`).
 - **Response `200`:**
@@ -481,7 +482,7 @@ Seluruh path di bawah relatif terhadap `/api/v1/:schoolSlug`.
     }
   }
   ```
-- **Error:** `400 VALIDATION_ERROR`, `400 SECURITY_PIN_NOT_SET`, `401 INVALID_CREDENTIALS`, `403 ACCOUNT_INACTIVE`
+- **Error:** `400 VALIDATION_ERROR`, `400 SECURITY_PIN_NOT_SET`, `401 INVALID_CREDENTIALS`, `403 FORBIDDEN` (jika bukan `admin`) / `ACCOUNT_INACTIVE`
 
 ---
 
