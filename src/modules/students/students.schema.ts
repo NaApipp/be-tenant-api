@@ -51,6 +51,7 @@ const guardianSchema = z
   .object({
     name: z.string().trim().max(120).optional(),
     address: z.string().trim().max(300).optional(),
+    phone: z.string().trim().max(30).optional(),
     occupation: z.string().trim().max(100).optional(),
   })
   .strict();
