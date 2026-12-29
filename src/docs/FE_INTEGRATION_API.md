@@ -132,6 +132,11 @@ Role yang tersedia: `admin`, `principal`, `teacher`, `student`, plus endpoint `P
 | **Attendances** | `POST /attendances`, `PATCH /attendances/:id` | ✅ | ❌ | ✅ (wali kelas) | ❌ | ❌ |
 | **Grades** | `GET /grades` | ✅ (all) | ✅ (all) | ✅ (yg diajar) | ✅ (miliknya) | ❌ |
 | **Grades** | `POST`, `PATCH`, `DELETE /grades` | ❌ | ❌ | ✅ (yg diajar) | ❌ | ❌ |
+| **E-Rapor** | `POST /report-cards/submit-subject` | ❌ | ❌ | ✅ (yg diajar) | ❌ | ❌ |
+| **E-Rapor** | `GET /homeroom/submissions`, `POST /homeroom/validate`, `POST /homeroom/forward-to-tu` | ❌ | ❌ | ✅ (wali kelas) | ❌ | ❌ |
+| **E-Rapor** | `GET /report-cards`, `GET /report-cards/:id` | ✅ (all) | ✅ (all) | ✅ (wali kelas) | ✅ (`published`) | ❌ |
+| **E-Rapor** | `GET /report-cards/my` | ❌ | ❌ | ❌ | ✅ (`published`) | ❌ |
+| **E-Rapor** | `POST /report-cards/:id/print`, `POST /report-cards/class/:classId/print` | ✅ (TU) | ❌ | ❌ | ❌ | ❌ |
 | **Journals** | `GET /journals` | ✅ (all) | ✅ (all) | ✅ (miliknya) | ❌ | ❌ |
 | **Journals** | `POST`, `PATCH`, `DELETE /journals` | ❌ | ❌ | ✅ (miliknya) | ❌ | ❌ |
 | **Announcements** | `GET /announcements` | ✅ (all) | ✅ (all) | ✅ (filtered) | ✅ (filtered) | ❌ |
@@ -803,6 +808,70 @@ Seluruh path di bawah relatif terhadap `/api/v1/:schoolSlug`.
 - **Response `200`:** objek nilai lengkap dengan relasi (`student`, `subject`, `academicYear`, `class`, `teacher`).
 
 #### `DELETE /grades/:id` — Role: `teacher`
+
+---
+
+### 6.11b E-Rapor (`/report-cards`)
+
+Flow E-Rapor: **Guru Mapel** (`submit-subject`) → **Wali Kelas** (`homeroom/validate` → `homeroom/forward-to-tu`) → **TU / `admin`** (`print` → status `published`) → **Siswa** (`GET /report-cards/my`).
+
+#### `POST /report-cards/submit-subject` — Role: `teacher`
+Mengirim nilai mapel untuk satu kelas & semester ke wali kelas. Nilai `tugas`, `uts`, `uas` diambil otomatis dari `grades`, dihitung rata-rata berbobot (default `tugas: 0.3, uts: 0.35, uas: 0.35`) beserta predikat (`A`/`B`/`C`/`D`).
+- **Body:**
+  ```json
+  {
+    "classId": "6b2e5bc8507a1a9b1bfe4fb9",
+    "subjectId": "6b2e5bc7507a1a9b1bfe4faf",
+    "academicYearId": "6b2e5bc6507a1a9b1bfe4fa9",
+    "semester": "ganjil",
+    "weights": { "tugas": 0.3, "uts": 0.35, "uas": 0.35 },
+    "descriptions": [
+      { "studentId": "6b2e5bc9507a1a9b1bfe4fbe", "description": "Sangat baik dalam pemecahan masalah." }
+    ]
+  }
+  ```
+  *(Field `academicYearId`, `semester`, `weights`, dan `descriptions` bersifat opsional; jika tahun ajaran/semester dikosongkan, otomatis memakai tahun ajaran & semester aktif.)*
+
+#### `GET /report-cards/homeroom/submissions` — Role: `teacher` (Wali Kelas)
+- **Query:** `classId?`, `academicYearId?`, `semester?`
+- Menampilkan daftar seluruh mata pelajaran terjadwal di kelas wali beserta status pengiriman guru mapel (`pending` / `submitted` / `validated`) dan rincian nilainya.
+
+#### `POST /report-cards/homeroom/validate` — Role: `teacher` (Wali Kelas)
+- **Body:**
+  ```json
+  {
+    "classId": "6b2e5bc8507a1a9b1bfe4fb9",
+    "academicYearId": "6b2e5bc6507a1a9b1bfe4fa9",
+    "semester": "ganjil",
+    "studentNotes": [
+      { "studentId": "6b2e5bc9507a1a9b1bfe4fbe", "homeroomNotes": "Pertahankan prestasi belajarmu." }
+    ]
+  }
+  ```
+- Mengagregasi nilai semua mapel yang sudah disubmit + rekap absensi otomatis (`hadir`, `izin`, `sakit`, `alpa`) per siswa, dan menyimpan dokumen E-Rapor berstatus `validated`.
+
+#### `POST /report-cards/homeroom/forward-to-tu` — Role: `teacher` (Wali Kelas)
+- **Body:** `{ "classId": "...", "academicYearId?": "...", "semester?": "..." }`
+- Meneruskan E-Rapor kelas berstatus `validated` ke TU (`status` berubah menjadi `forwarded_to_tu`).
+
+#### `GET /report-cards` — Role: `admin` (TU), `principal`, `teacher`
+- **Query:** `page`, `limit`, `classId`, `academicYearId`, `semester`, `status` (`validated|forwarded_to_tu|published`), `studentId`, `search`
+- `teacher` hanya melihat E-Rapor kelas yang diampunya sebagai wali kelas.
+
+#### `GET /report-cards/my` — Role: `student`
+- **Query:** `academicYearId?`, `semester?`
+- Mengembalikan daftar E-Rapor milik siswa yang sudah berstatus `published` (lengkap dengan data sekolah, kelas, wali kelas, nilai mapel, rata-rata, rekap absensi, dan catatan wali kelas).
+
+#### `GET /report-cards/:id` — Role: `admin`, `principal`, `teacher`, `student`
+- Detail E-Rapor per ID. Siswa hanya dapat mengakses miliknya sendiri jika berstatus `published`.
+
+#### `POST /report-cards/:id/print` — Role: `admin` (TU)
+- Mencetak E-Rapor per siswa (hanya jika status `forwarded_to_tu` atau `published`).
+- Menambah `printCount`, mencatat `printedAt`, mengubah status menjadi `published` (sehingga otomatis bisa diakses siswa), dan mengembalikan payload JSON terstruktur siap cetak.
+
+#### `POST /report-cards/class/:classId/print` — Role: `admin` (TU)
+- **Body (opsional):** `{ "academicYearId?": "...", "semester?": "..." }`
+- Mencetak massal seluruh E-Rapor dalam satu kelas yang sudah berstatus `forwarded_to_tu` atau `published`.
 
 ---
 
