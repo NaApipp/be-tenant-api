@@ -1558,7 +1558,12 @@ Seluruh path di bawah relatif terhadap `/api/v1/:schoolSlug`.
 
 ### 6.11b E-Rapor (`/report-cards`)
 
-Flow E-Rapor: **Guru Mapel** (`submit-subject`) → **Wali Kelas** (`homeroom/validate` → langsung cetak `print` atau arsip `homeroom/forward-to-tu`) → **Siswa** (`GET /report-cards/my` setelah `published`).
+Flow E-Rapor: **Guru Mapel** (`submit-subject`) → **Wali Kelas** (`homeroom/validate` termasuk catatan & `promotionDecision` → langsung cetak `print` untuk mengubah status ke `published`, atau arsip `homeroom/forward-to-tu`) → **TU** (monitoring kelengkapan & status, pengaturan `raporMode` + pengesahan di `/report-cards/settings`, serta cetak leger *read-only*) → **Siswa** (`GET /report-cards/my` setelah `published`).
+
+> **Catatan Integrasi Dasbor TU (`SekolahRaporLeger.vue`):**
+> - **Sinkronisasi Mode Rapor (`raporMode`)**: Saat `onMounted`, panggil `GET /report-cards/settings` untuk membaca `raporMode` (`"semester"` atau `"promotion"`, default `"semester"`) sebagai sumber utama global per sekolah. Saat TU mengganti tombol mode, simpan via `PUT /report-cards/settings` dengan `{ "raporMode": "semester" | "promotion" }`.
+> - **Modal & Leger Read-Only**: Endpoint `GET /report-cards` dan `GET /report-cards/:id` mengembalikan field `promotionDecision` secara *read-only*. TU (`admin`) tidak memiliki akses mengubah nilai maupun keputusan kenaikan kelas; input dilakukan oleh Guru Mapel & Wali Kelas.
+> - **Status Publish**: Hanya Wali Kelas (`teacher`) yang mengubah status rapor menjadi `published` melalui `POST /report-cards/:id/print` atau `POST /report-cards/class/:classId/print`. TU hanya mencetak leger secara *read-only* dan mengelola pengesahan sekolah.
 
 > **Biodata Siswa Lengkap:** Endpoint `POST/PATCH /students` mendukung field opsional biodata lengkap rapor (`birthPlace`, `religion`, `childOrder`, `familyStatus`, `address`, `phone`, `admission`, `previousEducation`, `parents`, `guardian`) yang otomatis ikut disertakan pada payload E-Rapor.
 
@@ -1665,11 +1670,15 @@ Mengirim nilai mapel untuk satu kelas & semester ke wali kelas. Nilai `tugas`, `
     "academicYearId": "6b2e5bc6507a1a9b1bfe4fa9",
     "semester": "ganjil",
     "studentNotes": [
-      { "studentId": "6b2e5bc9507a1a9b1bfe4fbe", "homeroomNotes": "Pertahankan prestasi belajarmu." }
+      {
+        "studentId": "6b2e5bc9507a1a9b1bfe4fbe",
+        "homeroomNotes": "Pertahankan prestasi belajarmu.",
+        "promotionDecision": "naik_kelas"
+      }
     ]
   }
   ```
-  - `classId` wajib; `academicYearId`, `semester`, `studentNotes` (`homeroomNotes` max 1000 karakter) opsional.
+  - `classId` wajib; `academicYearId`, `semester`, `studentNotes` (`homeroomNotes` max 1000 karakter, `promotionDecision`: `"naik_kelas" | "tinggal_kelas" | "lulus" | "tidak_lulus"`) opsional.
 - **Response `200`:**
   ```json
   {
@@ -1735,6 +1744,7 @@ Mengirim nilai mapel untuk satu kelas & semester ke wali kelas. Nilai `tugas`, `
         "averageScore": 87.65,
         "totalSubjects": 1,
         "homeroomNotes": "Pertahankan prestasi belajarmu.",
+        "promotionDecision": "naik_kelas",
         "printCount": 0,
         "administration": {
           "endorsementPlace": "Jakarta",
@@ -1790,6 +1800,7 @@ Mengirim nilai mapel untuk satu kelas & semester ke wali kelas. Nilai `tugas`, `
   {
     "success": true,
     "data": {
+      "raporMode": "semester",
       "endorsementPlace": "Jakarta",
       "endorsementDate": "20 Desember 2026",
       "principalTitle": "Kepala Sekolah",
@@ -1805,6 +1816,7 @@ Mengirim nilai mapel untuk satu kelas & semester ke wali kelas. Nilai `tugas`, `
 - **Request Body** (`.strict()`, minimal 1 field):
   ```json
   {
+    "raporMode": "promotion",
     "endorsementPlace": "Jakarta",
     "endorsementDate": "20 Desember 2026",
     "principalTitle": "Kepala Sekolah",
