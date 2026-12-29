@@ -849,6 +849,57 @@ export const openApiSpec = {
         responses: { "201": { description: "Guru & akun berhasil dibuat" }, "409": { $ref: "#/components/responses/ConflictError" } },
       },
     },
+    "/api/v1/{schoolSlug}/teachers/import/template": {
+      get: {
+        tags: ["Teachers"],
+        summary: "Download template Excel (.xlsx) import guru (admin)",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ $ref: "#/components/parameters/SchoolSlug" }],
+        responses: { "200": { description: "File template .xlsx" } },
+      },
+    },
+    "/api/v1/{schoolSlug}/teachers/import": {
+      post: {
+        tags: ["Teachers"],
+        summary: "Import data guru dari file Excel/CSV (admin)",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ $ref: "#/components/parameters/SchoolSlug" }],
+        requestBody: {
+          required: true,
+          content: {
+            "multipart/form-data": {
+              schema: {
+                type: "object",
+                required: ["file"],
+                properties: { file: { type: "string", format: "binary" } },
+              },
+            },
+          },
+        },
+        responses: { "200": { description: "Hasil import guru (partial success)" } },
+      },
+    },
+    "/api/v1/{schoolSlug}/teachers/bulk": {
+      post: {
+        tags: ["Teachers"],
+        summary: "Import massal data guru via JSON array (admin)",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ $ref: "#/components/parameters/SchoolSlug" }],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["teachers"],
+                properties: { teachers: { type: "array", items: { type: "object" } } },
+              },
+            },
+          },
+        },
+        responses: { "200": { description: "Hasil import guru (partial success)" } },
+      },
+    },
     "/api/v1/{schoolSlug}/teachers/{id}": {
       get: {
         tags: ["Teachers"],
@@ -902,6 +953,57 @@ export const openApiSpec = {
           content: { "application/json": { schema: { $ref: "#/components/schemas/CreateStudentRequest" } } },
         },
         responses: { "201": { description: "Siswa & akun berhasil dibuat" }, "409": { $ref: "#/components/responses/ConflictError" } },
+      },
+    },
+    "/api/v1/{schoolSlug}/students/import/template": {
+      get: {
+        tags: ["Students"],
+        summary: "Download template Excel (.xlsx) import siswa (admin)",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ $ref: "#/components/parameters/SchoolSlug" }],
+        responses: { "200": { description: "File template .xlsx" } },
+      },
+    },
+    "/api/v1/{schoolSlug}/students/import": {
+      post: {
+        tags: ["Students"],
+        summary: "Import data siswa dari file Excel/CSV (admin)",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ $ref: "#/components/parameters/SchoolSlug" }],
+        requestBody: {
+          required: true,
+          content: {
+            "multipart/form-data": {
+              schema: {
+                type: "object",
+                required: ["file"],
+                properties: { file: { type: "string", format: "binary" } },
+              },
+            },
+          },
+        },
+        responses: { "200": { description: "Hasil import siswa (partial success)" } },
+      },
+    },
+    "/api/v1/{schoolSlug}/students/bulk": {
+      post: {
+        tags: ["Students"],
+        summary: "Import massal data siswa via JSON array (admin)",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ $ref: "#/components/parameters/SchoolSlug" }],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["students"],
+                properties: { students: { type: "array", items: { type: "object" } } },
+              },
+            },
+          },
+        },
+        responses: { "200": { description: "Hasil import siswa (partial success)" } },
       },
     },
     "/api/v1/{schoolSlug}/students/{id}": {
