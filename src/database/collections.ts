@@ -8,6 +8,8 @@ export type Semester = "ganjil" | "genap";
 export type DayOfWeek = "senin" | "selasa" | "rabu" | "kamis" | "jumat" | "sabtu";
 export type AttendanceStatus = "hadir" | "izin" | "sakit" | "alpa";
 export type GradeType = "tugas" | "uts" | "uas";
+export type ReportCardSubmissionStatus = "submitted" | "validated";
+export type ReportCardStatus = "validated" | "forwarded_to_tu" | "published";
 
 /** Admin DB (read-only) */
 export interface SchoolDoc {
@@ -49,6 +51,37 @@ export interface AuthTokenDoc {
   createdAt?: Date;
 }
 
+export interface StudentAdmissionInfo {
+  className?: string;
+  acceptedDate?: string;
+  semester?: Semester;
+}
+
+export interface StudentPreviousEducation {
+  schoolName?: string;
+  schoolAddress?: string;
+  certificateYear?: string;
+  certificateNumber?: string;
+  skhunYear?: string;
+  skhunNumber?: string;
+}
+
+export interface StudentParentsInfo {
+  fatherName?: string;
+  motherName?: string;
+  address?: string;
+  phone?: string;
+  fatherOccupation?: string;
+  motherOccupation?: string;
+}
+
+export interface StudentGuardianInfo {
+  name?: string;
+  address?: string;
+  phone?: string;
+  occupation?: string;
+}
+
 export interface StudentDoc {
   _id?: ObjectId;
   userId: ObjectId;
@@ -57,6 +90,16 @@ export interface StudentDoc {
   gender: Gender;
   status: UserStatus;
   tanggal_lahir: string;
+  birthPlace?: string;
+  religion?: string;
+  childOrder?: number;
+  familyStatus?: string;
+  address?: string;
+  phone?: string;
+  admission?: StudentAdmissionInfo;
+  previousEducation?: StudentPreviousEducation;
+  parents?: StudentParentsInfo;
+  guardian?: StudentGuardianInfo;
   createdAt?: Date;
   updatedAt?: Date;
 }
@@ -175,15 +218,97 @@ export interface AuditLogDoc {
   createdAt: Date;
 }
 
-export interface SchoolProfileDoc {
+export interface ReportCardGradeWeights {
+  tugas: number;
+  uts: number;
+  uas: number;
+}
+
+export interface ReportCardSubmissionItem {
+  studentId: ObjectId;
+  tugasScore: number | null;
+  utsScore: number | null;
+  uasScore: number | null;
+  finalScore: number;
+  predicate: string;
+  description?: string;
+}
+
+export interface ReportCardSubmissionDoc {
   _id?: ObjectId;
-  fotoProfile?: string;
-  visi?: string;
-  misi?: string | string[];
-  updatedBy?: string;
+  academicYearId: ObjectId;
+  semester: Semester;
+  classId: ObjectId;
+  subjectId: ObjectId;
+  teacherId: ObjectId;
+  submittedBy: ObjectId;
+  status: ReportCardSubmissionStatus;
+  weights: ReportCardGradeWeights;
+  items: ReportCardSubmissionItem[];
+  submittedAt: Date;
+  validatedBy?: ObjectId;
+  validatedAt?: Date;
   createdAt?: Date;
   updatedAt?: Date;
-  [key: string]: unknown;
+}
+
+export interface ReportCardSubjectEntry {
+  subjectId: ObjectId;
+  subjectCode: string;
+  subjectName: string;
+  teacherId: ObjectId;
+  teacherName: string;
+  tugasScore: number | null;
+  utsScore: number | null;
+  uasScore: number | null;
+  finalScore: number;
+  predicate: string;
+  description?: string;
+}
+
+export interface ReportCardAttendanceSummary {
+  hadir: number;
+  izin: number;
+  sakit: number;
+  alpa: number;
+  total: number;
+}
+
+export interface ReportCardDoc {
+  _id?: ObjectId;
+  studentId: ObjectId;
+  classId: ObjectId;
+  academicYearId: ObjectId;
+  semester: Semester;
+  homeroomTeacherId: ObjectId;
+  status: ReportCardStatus;
+  subjects: ReportCardSubjectEntry[];
+  averageScore: number;
+  attendanceSummary: ReportCardAttendanceSummary;
+  homeroomNotes?: string;
+  validatedBy: ObjectId;
+  validatedAt: Date;
+  forwardedBy?: ObjectId;
+  forwardedAt?: Date;
+  printedBy?: ObjectId;
+  printedAt?: Date;
+  publishedAt?: Date;
+  printCount: number;
+  createdAt?: Date;
+  updatedAt?: Date;
+}
+
+export interface ReportCardSettingsDoc {
+  _id?: ObjectId;
+  endorsementPlace?: string;
+  endorsementDate?: string;
+  principalTitle?: string;
+  principalName?: string;
+  principalNip?: string;
+  principalSignature?: string;
+  updatedBy?: ObjectId;
+  createdAt?: Date;
+  updatedAt?: Date;
 }
 
 export const ADMIN_COLLECTIONS = {
@@ -206,7 +331,9 @@ export const TENANT_COLLECTIONS = {
   journals: "journals",
   announcements: "announcements",
   auditLogs: "audit_logs",
-  schoolProfile: "school_profile",
+  reportCardSubmissions: "report_card_submissions",
+  reportCards: "report_cards",
+  reportCardSettings: "report_card_settings",
 } as const;
 
 export function getAdminCollections(adminDb: Db): {
@@ -235,6 +362,12 @@ export function getTenantCollections(db: Db) {
     journals: db.collection<JournalDoc>(TENANT_COLLECTIONS.journals),
     announcements: db.collection<AnnouncementDoc>(TENANT_COLLECTIONS.announcements),
     auditLogs: db.collection<AuditLogDoc>(TENANT_COLLECTIONS.auditLogs),
-    schoolProfile: db.collection<SchoolProfileDoc>(TENANT_COLLECTIONS.schoolProfile),
+    reportCardSubmissions: db.collection<ReportCardSubmissionDoc>(
+      TENANT_COLLECTIONS.reportCardSubmissions
+    ),
+    reportCards: db.collection<ReportCardDoc>(TENANT_COLLECTIONS.reportCards),
+    reportCardSettings: db.collection<ReportCardSettingsDoc>(
+      TENANT_COLLECTIONS.reportCardSettings
+    ),
   };
 }
