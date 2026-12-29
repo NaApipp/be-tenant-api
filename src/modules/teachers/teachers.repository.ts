@@ -154,6 +154,11 @@ export async function deleteTeacherById(db: Db, id: ObjectId): Promise<boolean> 
   return result.deletedCount > 0;
 }
 
+export async function listAllSubjects(db: Db) {
+  const { subjects } = getTenantCollections(db);
+  return subjects.find({}).toArray();
+}
+
 export async function createAuditLog(
   db: Db,
   userId: ObjectId,
