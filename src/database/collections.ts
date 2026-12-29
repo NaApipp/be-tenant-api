@@ -10,6 +10,12 @@ export type AttendanceStatus = "hadir" | "izin" | "sakit" | "alpa";
 export type GradeType = "tugas" | "uts" | "uas";
 export type ReportCardSubmissionStatus = "submitted" | "validated";
 export type ReportCardStatus = "validated" | "forwarded_to_tu" | "published";
+export type ReportCardMode = "semester" | "promotion";
+export type PromotionDecision =
+  | "naik_kelas"
+  | "tinggal_kelas"
+  | "lulus"
+  | "tidak_lulus";
 
 /** Admin DB (read-only) */
 export interface SchoolDoc {
@@ -286,6 +292,7 @@ export interface ReportCardDoc {
   averageScore: number;
   attendanceSummary: ReportCardAttendanceSummary;
   homeroomNotes?: string;
+  promotionDecision?: PromotionDecision;
   validatedBy: ObjectId;
   validatedAt: Date;
   forwardedBy?: ObjectId;
@@ -300,6 +307,7 @@ export interface ReportCardDoc {
 
 export interface ReportCardSettingsDoc {
   _id?: ObjectId;
+  raporMode?: ReportCardMode;
   endorsementPlace?: string;
   endorsementDate?: string;
   principalTitle?: string;
