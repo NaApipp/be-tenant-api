@@ -118,6 +118,7 @@
 | `GET` | `/accounts` | `admin` | List akun user |
 | `POST` | `/accounts/bulk` | `admin` | Aksi massal akun (`activate`, `deactivate`, `revoke_tokens`) |
 | `PATCH` | `/accounts/:id` | `admin` | Ubah status / data akun |
+| `POST` | `/accounts/:id/reset-password` | `admin` | Reset password akun ke `tanggal_lahir` (guru/siswa) atau `newPassword` & revoke token |
 
 ### 8. Invoices (`/invoices`)
 | Method | Endpoint | Auth / Role | Keterangan |
