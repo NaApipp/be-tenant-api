@@ -339,11 +339,13 @@ function mapExcelRowToStudentPayload(row: Record<string, string>): Record<string
 
   const guardianName = pick("guardian_name", "nama_wali");
   const guardianAddr = pick("guardian_address", "alamat_wali");
+  const guardianPhone = pick("guardian_phone", "telepon_wali", "no_telp_wali");
   const guardianOcc = pick("guardian_occupation", "pekerjaan_wali");
-  if (guardianName || guardianAddr || guardianOcc) {
+  if (guardianName || guardianAddr || guardianPhone || guardianOcc) {
     payload.guardian = {
       ...(guardianName ? { name: guardianName } : {}),
       ...(guardianAddr ? { address: guardianAddr } : {}),
+      ...(guardianPhone ? { phone: guardianPhone } : {}),
       ...(guardianOcc ? { occupation: guardianOcc } : {}),
     };
   }
@@ -478,6 +480,7 @@ export function generateStudentsExcelTemplate(): Buffer {
     "motherOccupation",
     "guardian_name",
     "guardian_address",
+    "guardian_phone",
     "guardian_occupation",
   ];
   const sampleRows = [
@@ -508,6 +511,7 @@ export function generateStudentsExcelTemplate(): Buffer {
       "081298765432",
       "Wiraswasta",
       "Ibu Rumah Tangga",
+      "",
       "",
       "",
       "",
