@@ -90,12 +90,12 @@
 | Method | Endpoint | Auth / Role | Keterangan |
 |---|---|---|---|
 | `GET` | `/students` | `admin` | List siswa |
-| `POST` | `/students` | `admin` | Tambah siswa (mendukung biodata lengkap opsional) |
+| `POST` | `/students` | `admin` | Tambah siswa (mendukung biodata lengkap opsional: `birthPlace`, `religion`, `childOrder`, `familyStatus`, `address`, `phone`, `admission`, `previousEducation`, `parents`, `guardian`) |
 | `GET` | `/students/import/template` | `admin` | Download template Excel (`.xlsx`) import siswa |
 | `POST` | `/students/import` | `admin` | Upload Excel/CSV (`multipart/form-data`, field `file`), partial success, maks 500 baris |
 | `POST` | `/students/bulk` | `admin` | Import massal via JSON `{ students: [...] }`, partial success, maks 500 baris |
 | `GET` | `/students/:id` | `admin` | Detail siswa |
-| `PATCH` | `/students/:id` | `admin` | Ubah data siswa |
+| `PATCH` | `/students/:id` | `admin` | Ubah data & biodata siswa |
 | `DELETE` | `/students/:id` | `admin` | Hapus siswa |
 
 ### 6. Classes (`/classes`)
