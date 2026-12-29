@@ -109,7 +109,6 @@ export const openApiSpec = {
             type: "object",
             properties: {
               deleted: { type: "boolean", example: true },
-              id: { type: "string", example: "6b2e5bc6507a1a9b1bfe4fab" },
             },
           },
         },
@@ -619,6 +618,396 @@ export const openApiSpec = {
           publishedAt: { type: "string", format: "date-time" },
         },
       },
+      AcademicYearDto: {
+        type: "object",
+        properties: {
+          id: { type: "string", example: "6b2e5bc6507a1a9b1bfe4fa9" },
+          year: { type: "string", example: "2026/2027" },
+          activeSemester: { type: "string", enum: ["ganjil", "genap"], example: "ganjil" },
+          isActive: { type: "boolean", example: true },
+          createdAt: { type: "string", format: "date-time", nullable: true },
+          updatedAt: { type: "string", format: "date-time", nullable: true },
+        },
+      },
+      SubjectDto: {
+        type: "object",
+        properties: {
+          id: { type: "string", example: "6b2e5bc7507a1a9b1bfe4fb0" },
+          code: { type: "string", example: "MTK01" },
+          name: { type: "string", example: "Matematika" },
+          createdAt: { type: "string", format: "date-time", nullable: true },
+          updatedAt: { type: "string", format: "date-time", nullable: true },
+        },
+      },
+      TeacherDto: {
+        type: "object",
+        properties: {
+          id: { type: "string", example: "6b2e5bc7507a1a9b1bfe4fb6" },
+          userId: { type: "string", example: "6b2e5bc7507a1a9b1bfe4fb5" },
+          nip: { type: "string", nullable: true, example: "199001012020011001" },
+          email: { type: "string", nullable: true, example: "guru@sekolah.sch.id" },
+          identifier: { type: "string", nullable: true, example: "199001012020011001" },
+          status: { type: "string", nullable: true, enum: ["active", "inactive"], example: "active" },
+          name: { type: "string", example: "Budi Santoso" },
+          subjectIds: { type: "array", items: { type: "string" } },
+          tanggal_lahir: { type: "string", example: "150590" },
+          createdAt: { type: "string", format: "date-time", nullable: true },
+          updatedAt: { type: "string", format: "date-time", nullable: true },
+        },
+      },
+      StudentDto: {
+        type: "object",
+        properties: {
+          id: { type: "string", example: "6b2e5bc9507a1a9b1bfe4fbe" },
+          userId: { type: "string", example: "6b2e5bc9507a1a9b1bfe4fbd" },
+          nisn: { type: "string", example: "9900112201" },
+          name: { type: "string", example: "Andi Pratama" },
+          gender: { type: "string", enum: ["L", "P"], example: "L" },
+          status: { type: "string", enum: ["active", "inactive"], example: "active" },
+          tanggal_lahir: { type: "string", example: "101008" },
+          birthPlace: { type: "string", nullable: true, example: "Jakarta" },
+          religion: { type: "string", nullable: true, example: "Islam" },
+          childOrder: { type: "integer", nullable: true, example: 1 },
+          familyStatus: { type: "string", nullable: true, example: "Anak Kandung" },
+          address: { type: "string", nullable: true, example: "Jl. Merdeka No. 10" },
+          phone: { type: "string", nullable: true, example: "081234567890" },
+          admission: { type: "object", nullable: true },
+          previousEducation: { type: "object", nullable: true },
+          parents: { type: "object", nullable: true },
+          guardian: { type: "object", nullable: true },
+          createdAt: { type: "string", format: "date-time", nullable: true },
+          updatedAt: { type: "string", format: "date-time", nullable: true },
+        },
+      },
+      BulkImportResultDto: {
+        type: "object",
+        properties: {
+          totalRows: { type: "integer", example: 2 },
+          successCount: { type: "integer", example: 1 },
+          failedCount: { type: "integer", example: 1 },
+          inserted: { type: "array", items: { type: "object" } },
+          errors: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                row: { type: "integer", example: 3 },
+                identifier: { type: "string", nullable: true, example: "9900112202" },
+                message: { type: "string", example: "Data sudah terdaftar." },
+              },
+            },
+          },
+        },
+      },
+      ClassDto: {
+        type: "object",
+        properties: {
+          id: { type: "string", example: "6b2e5bc9507a1a9b1bfe4fc5" },
+          name: { type: "string", example: "X IPA 1" },
+          grade: { type: "string", example: "10" },
+          major: { type: "string", nullable: true, example: "IPA" },
+          academicYearId: { type: "string", example: "6b2e5bc6507a1a9b1bfe4fa9" },
+          homeroomTeacherId: { type: "string", nullable: true, example: "6b2e5bc7507a1a9b1bfe4fb6" },
+          createdAt: { type: "string", format: "date-time", nullable: true },
+          updatedAt: { type: "string", format: "date-time", nullable: true },
+        },
+      },
+      ClassStudentDto: {
+        type: "object",
+        properties: {
+          id: { type: "string", example: "6b2e5bc9507a1a9b1bfe4fbe" },
+          userId: { type: "string", description: "Disertakan untuk admin; dihilangkan untuk teacher", example: "6b2e5bc9507a1a9b1bfe4fbd" },
+          nisn: { type: "string", example: "9900112201" },
+          name: { type: "string", example: "Andi Pratama" },
+          gender: { type: "string", enum: ["L", "P"], example: "L" },
+          status: { type: "string", enum: ["active", "inactive"], example: "active" },
+          tanggal_lahir: { type: "string", description: "Disertakan untuk admin; dihilangkan untuk teacher", example: "101008" },
+        },
+      },
+      AccountDto: {
+        type: "object",
+        properties: {
+          id: { type: "string", example: "6b2e5bc9507a1a9b1bfe4fbd" },
+          identifier: { type: "string", example: "9900112201" },
+          name: { type: "string", nullable: true, example: "Andi Pratama" },
+          email: { type: "string", nullable: true, example: null },
+          role: { type: "string", enum: ["admin", "principal", "teacher", "student"] },
+          status: { type: "string", enum: ["active", "inactive"] },
+          mustSetPassword: { type: "boolean", example: true },
+          createdAt: { type: "string", format: "date-time", nullable: true },
+          updatedAt: { type: "string", format: "date-time", nullable: true },
+        },
+      },
+      InvoiceDto: {
+        type: "object",
+        properties: {
+          id: { type: "string", example: "6b2e5bc9507a1a9b1bfe4ff0" },
+          schoolId: { type: "string", example: "6b2d16687d43627f2158a4fe" },
+          invoiceNumber: { type: "string", example: "INV-2026-001" },
+          amount: { type: "number", example: 1500000 },
+          status: { type: "string", example: "paid" },
+        },
+      },
+      ScheduleDto: {
+        type: "object",
+        properties: {
+          id: { type: "string", example: "6b2e5bce507a1a9b1bfe4fda" },
+          academicYearId: { type: "string" },
+          semester: { type: "string", enum: ["ganjil", "genap"] },
+          classId: { type: "string" },
+          subjectId: { type: "string" },
+          teacherId: { type: "string" },
+          day: { type: "string", enum: ["senin", "selasa", "rabu", "kamis", "jumat", "sabtu"] },
+          startTime: { type: "string", example: "07:30" },
+          endTime: { type: "string", example: "09:30" },
+          academicYear: {
+            type: "object",
+            nullable: true,
+            properties: {
+              id: { type: "string" },
+              year: { type: "string", example: "2026/2027" },
+              activeSemester: { type: "string", enum: ["ganjil", "genap"] },
+            },
+          },
+          class: {
+            type: "object",
+            nullable: true,
+            properties: {
+              id: { type: "string" },
+              name: { type: "string", example: "X IPA 1" },
+              grade: { type: "string", example: "10" },
+              major: { type: "string", nullable: true, example: "IPA" },
+            },
+          },
+          subject: {
+            type: "object",
+            nullable: true,
+            properties: {
+              id: { type: "string" },
+              code: { type: "string", example: "MTK01" },
+              name: { type: "string", example: "Matematika" },
+            },
+          },
+          teacher: {
+            type: "object",
+            nullable: true,
+            properties: {
+              id: { type: "string" },
+              nip: { type: "string", nullable: true },
+              name: { type: "string", example: "Budi Santoso" },
+            },
+          },
+          createdAt: { type: "string", format: "date-time", nullable: true },
+          updatedAt: { type: "string", format: "date-time", nullable: true },
+        },
+      },
+      AttendanceDto: {
+        type: "object",
+        properties: {
+          id: { type: "string", example: "6b2e5bcff50e4545b932a3ad" },
+          studentId: { type: "string" },
+          classId: { type: "string" },
+          date: { type: "string", example: "2026-12-25" },
+          status: { type: "string", enum: ["hadir", "izin", "sakit", "alpa"] },
+          recordedBy: { type: "string" },
+          student: {
+            type: "object",
+            nullable: true,
+            properties: { id: { type: "string" }, nisn: { type: "string" }, name: { type: "string" } },
+          },
+          class: {
+            type: "object",
+            nullable: true,
+            properties: { id: { type: "string" }, name: { type: "string" }, grade: { type: "string" }, major: { type: "string", nullable: true } },
+          },
+          recordedByUser: {
+            type: "object",
+            nullable: true,
+            properties: { id: { type: "string" }, name: { type: "string", nullable: true }, identifier: { type: "string" }, role: { type: "string" } },
+          },
+          createdAt: { type: "string", format: "date-time", nullable: true },
+          updatedAt: { type: "string", format: "date-time", nullable: true },
+        },
+      },
+      GradeDto: {
+        type: "object",
+        properties: {
+          id: { type: "string", example: "6b2e5bcf507a1a9b1bfe4fe1" },
+          studentId: { type: "string" },
+          subjectId: { type: "string" },
+          academicYearId: { type: "string" },
+          semester: { type: "string", enum: ["ganjil", "genap"] },
+          type: { type: "string", enum: ["tugas", "uts", "uas"] },
+          score: { type: "number", example: 92 },
+          student: {
+            type: "object",
+            nullable: true,
+            properties: { id: { type: "string" }, nisn: { type: "string" }, name: { type: "string" } },
+          },
+          subject: {
+            type: "object",
+            nullable: true,
+            properties: { id: { type: "string" }, code: { type: "string" }, name: { type: "string" } },
+          },
+          academicYear: {
+            type: "object",
+            nullable: true,
+            properties: { id: { type: "string" }, year: { type: "string" }, activeSemester: { type: "string" } },
+          },
+          class: {
+            type: "object",
+            nullable: true,
+            properties: { id: { type: "string" }, name: { type: "string" }, grade: { type: "string" }, major: { type: "string", nullable: true } },
+          },
+          teacher: {
+            type: "object",
+            nullable: true,
+            properties: { id: { type: "string" }, nip: { type: "string", nullable: true }, name: { type: "string" } },
+          },
+          createdAt: { type: "string", format: "date-time", nullable: true },
+          updatedAt: { type: "string", format: "date-time", nullable: true },
+        },
+      },
+      ReportCardSettingsDto: {
+        type: "object",
+        properties: {
+          endorsementPlace: { type: "string", nullable: true, example: "Jakarta" },
+          endorsementDate: { type: "string", nullable: true, example: "20 Desember 2026" },
+          principalTitle: { type: "string", example: "Kepala Sekolah" },
+          principalName: { type: "string", nullable: true, example: "Drs. H. Ahmad" },
+          principalNip: { type: "string", nullable: true, example: "196801011995011001" },
+          principalSignature: { type: "string", nullable: true },
+          updatedAt: { type: "string", format: "date-time", nullable: true },
+        },
+      },
+      ReportCardDto: {
+        type: "object",
+        properties: {
+          id: { type: "string", example: "6b2e5bd2507a1a9b1bfe4ff2" },
+          status: { type: "string", enum: ["validated", "forwarded_to_tu", "published"] },
+          semester: { type: "string", enum: ["ganjil", "genap"] },
+          averageScore: { type: "number", example: 87.65 },
+          totalSubjects: { type: "integer", example: 1 },
+          homeroomNotes: { type: "string", nullable: true },
+          printCount: { type: "integer", example: 0 },
+          school: {
+            type: "object",
+            properties: { id: { type: "string" }, name: { type: "string", example: "SMA TESTING" } },
+          },
+          administration: { $ref: "#/components/schemas/ReportCardSettingsDto" },
+          academicYear: {
+            type: "object",
+            nullable: true,
+            properties: { id: { type: "string" }, year: { type: "string" }, activeSemester: { type: "string" } },
+          },
+          class: {
+            type: "object",
+            nullable: true,
+            properties: { id: { type: "string" }, name: { type: "string" }, grade: { type: "string" }, major: { type: "string", nullable: true } },
+          },
+          homeroomTeacher: {
+            type: "object",
+            nullable: true,
+            properties: { id: { type: "string" }, nip: { type: "string", nullable: true }, name: { type: "string" } },
+          },
+          student: { $ref: "#/components/schemas/StudentDto" },
+          subjects: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                subjectId: { type: "string" },
+                subjectCode: { type: "string" },
+                subjectName: { type: "string" },
+                teacherId: { type: "string" },
+                teacherName: { type: "string" },
+                tugasScore: { type: "number", nullable: true },
+                utsScore: { type: "number", nullable: true },
+                uasScore: { type: "number", nullable: true },
+                finalScore: { type: "number" },
+                predicate: { type: "string", example: "B" },
+                description: { type: "string", nullable: true },
+              },
+            },
+          },
+          attendanceSummary: {
+            type: "object",
+            properties: {
+              hadir: { type: "integer", example: 20 },
+              izin: { type: "integer", example: 1 },
+              sakit: { type: "integer", example: 0 },
+              alpa: { type: "integer", example: 0 },
+              total: { type: "integer", example: 21 },
+            },
+          },
+          workflow: {
+            type: "object",
+            properties: {
+              validatedAt: { type: "string", format: "date-time", nullable: true },
+              forwardedAt: { type: "string", format: "date-time", nullable: true },
+              printedAt: { type: "string", format: "date-time", nullable: true },
+              publishedAt: { type: "string", format: "date-time", nullable: true },
+            },
+          },
+          createdAt: { type: "string", format: "date-time", nullable: true },
+          updatedAt: { type: "string", format: "date-time", nullable: true },
+        },
+      },
+      JournalDto: {
+        type: "object",
+        properties: {
+          id: { type: "string", example: "6b2e5bd0507a1a9b1bfe4fe7" },
+          teacherId: { type: "string" },
+          scheduleId: { type: "string" },
+          date: { type: "string", example: "2026-12-25" },
+          topic: { type: "string", example: "Aljabar Linear" },
+          notes: { type: "string", nullable: true, example: "Latihan soal halaman 10-12." },
+          teacher: {
+            type: "object",
+            nullable: true,
+            properties: { id: { type: "string" }, nip: { type: "string", nullable: true }, name: { type: "string" } },
+          },
+          schedule: {
+            type: "object",
+            nullable: true,
+            properties: {
+              id: { type: "string" },
+              day: { type: "string" },
+              startTime: { type: "string" },
+              endTime: { type: "string" },
+              semester: { type: "string" },
+            },
+          },
+          class: {
+            type: "object",
+            nullable: true,
+            properties: { id: { type: "string" }, name: { type: "string" }, grade: { type: "string" }, major: { type: "string", nullable: true } },
+          },
+          subject: {
+            type: "object",
+            nullable: true,
+            properties: { id: { type: "string" }, code: { type: "string" }, name: { type: "string" } },
+          },
+          createdAt: { type: "string", format: "date-time", nullable: true },
+          updatedAt: { type: "string", format: "date-time", nullable: true },
+        },
+      },
+      AnnouncementDto: {
+        type: "object",
+        properties: {
+          id: { type: "string", example: "6b2e5bd3507a1a9b1bfe4ff5" },
+          title: { type: "string", example: "Info Libur Semester" },
+          content: { type: "string", example: "Kegiatan belajar mengajar libur mulai..." },
+          targetRoles: {
+            type: "array",
+            items: { type: "string", enum: ["admin", "principal", "teacher", "student"] },
+          },
+          createdBy: { type: "string" },
+          publishedAt: { type: "string", format: "date-time" },
+          createdAt: { type: "string", format: "date-time", nullable: true },
+          updatedAt: { type: "string", format: "date-time", nullable: true },
+        },
+      },
     },
     responses: {
       ValidationError: {
@@ -723,7 +1112,27 @@ export const openApiSpec = {
           content: { "application/json": { schema: { $ref: "#/components/schemas/RefreshRequest" } } },
         },
         responses: {
-          "200": { description: "Token baru berhasil diterbitkan" },
+          "200": {
+            description: "Token baru berhasil diterbitkan (merotasi refreshToken)",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    success: { type: "boolean", example: true },
+                    data: {
+                      type: "object",
+                      properties: {
+                        accessToken: { type: "string" },
+                        refreshToken: { type: "string" },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+          "400": { $ref: "#/components/responses/ValidationError" },
           "401": { $ref: "#/components/responses/UnauthorizedError" },
         },
       },
@@ -737,7 +1146,23 @@ export const openApiSpec = {
           required: true,
           content: { "application/json": { schema: { $ref: "#/components/schemas/RefreshRequest" } } },
         },
-        responses: { "200": { description: "Logout berhasil" } },
+        responses: {
+          "200": {
+            description: "Logout berhasil",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    success: { type: "boolean", example: true },
+                    data: { type: "object", properties: { loggedOut: { type: "boolean", example: true } } },
+                  },
+                },
+              },
+            },
+          },
+          "400": { $ref: "#/components/responses/ValidationError" },
+        },
       },
     },
     "/api/v1/{schoolSlug}/auth/first-login-change": {
@@ -751,9 +1176,23 @@ export const openApiSpec = {
           content: { "application/json": { schema: { $ref: "#/components/schemas/FirstLoginChangeRequest" } } },
         },
         responses: {
-          "200": { description: "Password berhasil diubah" },
+          "200": {
+            description: "Password berhasil diubah",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    success: { type: "boolean", example: true },
+                    data: { type: "object", properties: { changed: { type: "boolean", example: true } } },
+                  },
+                },
+              },
+            },
+          },
           "400": { $ref: "#/components/responses/ValidationError" },
           "401": { $ref: "#/components/responses/UnauthorizedError" },
+          "404": { $ref: "#/components/responses/NotFoundError" },
         },
       },
     },
@@ -768,9 +1207,24 @@ export const openApiSpec = {
           content: { "application/json": { schema: { $ref: "#/components/schemas/SetSecurityPinRequest" } } },
         },
         responses: {
-          "200": { description: "Security PIN berhasil disimpan" },
+          "200": {
+            description: "Security PIN berhasil disimpan",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    success: { type: "boolean", example: true },
+                    data: { type: "object", properties: { configured: { type: "boolean", example: true } } },
+                  },
+                },
+              },
+            },
+          },
           "400": { $ref: "#/components/responses/ValidationError" },
           "401": { $ref: "#/components/responses/UnauthorizedError" },
+          "403": { $ref: "#/components/responses/ForbiddenError" },
+          "404": { $ref: "#/components/responses/NotFoundError" },
         },
       },
     },
@@ -784,9 +1238,23 @@ export const openApiSpec = {
           content: { "application/json": { schema: { $ref: "#/components/schemas/ForgotPasswordRequest" } } },
         },
         responses: {
-          "200": { description: "Password berhasil direset" },
+          "200": {
+            description: "Password berhasil direset",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    success: { type: "boolean", example: true },
+                    data: { type: "object", properties: { reset: { type: "boolean", example: true } } },
+                  },
+                },
+              },
+            },
+          },
           "400": { $ref: "#/components/responses/ValidationError" },
           "401": { $ref: "#/components/responses/UnauthorizedError" },
+          "403": { $ref: "#/components/responses/ForbiddenError" },
         },
       },
     },
@@ -820,15 +1288,35 @@ export const openApiSpec = {
     "/api/v1/{schoolSlug}/academic-years": {
       get: {
         tags: ["Academic Years"],
-        summary: "List tahun ajaran (admin)",
+        summary: "List tahun ajaran (admin, atau teacher untuk tahun ajaran aktif)",
         security: [{ bearerAuth: [] }],
         parameters: [
           { $ref: "#/components/parameters/SchoolSlug" },
           { $ref: "#/components/parameters/PageQuery" },
           { $ref: "#/components/parameters/LimitQuery" },
           { name: "search", in: "query", schema: { type: "string" } },
+          { name: "isActive", in: "query", schema: { type: "string", enum: ["true", "false"] } },
         ],
-        responses: { "200": { description: "Daftar tahun ajaran" }, "401": { $ref: "#/components/responses/UnauthorizedError" }, "403": { $ref: "#/components/responses/ForbiddenError" } },
+        responses: {
+          "200": {
+            description: "Daftar tahun ajaran",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    success: { type: "boolean", example: true },
+                    data: { type: "array", items: { $ref: "#/components/schemas/AcademicYearDto" } },
+                    meta: { $ref: "#/components/schemas/MetaPagination" },
+                  },
+                },
+              },
+            },
+          },
+          "400": { $ref: "#/components/responses/ValidationError" },
+          "401": { $ref: "#/components/responses/UnauthorizedError" },
+          "403": { $ref: "#/components/responses/ForbiddenError" },
+        },
       },
       post: {
         tags: ["Academic Years"],
@@ -839,7 +1327,24 @@ export const openApiSpec = {
           required: true,
           content: { "application/json": { schema: { $ref: "#/components/schemas/CreateAcademicYearRequest" } } },
         },
-        responses: { "201": { description: "Tahun ajaran dibuat" }, "400": { $ref: "#/components/responses/ValidationError" }, "409": { $ref: "#/components/responses/ConflictError" } },
+        responses: {
+          "201": {
+            description: "Tahun ajaran dibuat",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    success: { type: "boolean", example: true },
+                    data: { $ref: "#/components/schemas/AcademicYearDto" },
+                  },
+                },
+              },
+            },
+          },
+          "400": { $ref: "#/components/responses/ValidationError" },
+          "409": { $ref: "#/components/responses/ConflictError" },
+        },
       },
     },
     "/api/v1/{schoolSlug}/academic-years/{id}": {
@@ -852,7 +1357,25 @@ export const openApiSpec = {
           required: true,
           content: { "application/json": { schema: { $ref: "#/components/schemas/UpdateAcademicYearRequest" } } },
         },
-        responses: { "200": { description: "Tahun ajaran diperbarui" }, "404": { $ref: "#/components/responses/NotFoundError" } },
+        responses: {
+          "200": {
+            description: "Tahun ajaran diperbarui",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    success: { type: "boolean", example: true },
+                    data: { $ref: "#/components/schemas/AcademicYearDto" },
+                  },
+                },
+              },
+            },
+          },
+          "400": { $ref: "#/components/responses/ValidationError" },
+          "404": { $ref: "#/components/responses/NotFoundError" },
+          "409": { $ref: "#/components/responses/ConflictError" },
+        },
       },
       delete: {
         tags: ["Academic Years"],
@@ -862,6 +1385,7 @@ export const openApiSpec = {
         responses: {
           "200": { description: "Tahun ajaran dihapus", content: { "application/json": { schema: { $ref: "#/components/schemas/DeleteResult" } } } },
           "404": { $ref: "#/components/responses/NotFoundError" },
+          "409": { $ref: "#/components/responses/ConflictError" },
         },
       },
     },
@@ -878,7 +1402,25 @@ export const openApiSpec = {
           { $ref: "#/components/parameters/LimitQuery" },
           { name: "search", in: "query", schema: { type: "string" } },
         ],
-        responses: { "200": { description: "Daftar mata pelajaran" } },
+        responses: {
+          "200": {
+            description: "Daftar mata pelajaran",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    success: { type: "boolean", example: true },
+                    data: { type: "array", items: { $ref: "#/components/schemas/SubjectDto" } },
+                    meta: { $ref: "#/components/schemas/MetaPagination" },
+                  },
+                },
+              },
+            },
+          },
+          "400": { $ref: "#/components/responses/ValidationError" },
+          "404": { $ref: "#/components/responses/NotFoundError" },
+        },
       },
       post: {
         tags: ["Subjects"],
@@ -889,7 +1431,24 @@ export const openApiSpec = {
           required: true,
           content: { "application/json": { schema: { $ref: "#/components/schemas/CreateSubjectRequest" } } },
         },
-        responses: { "201": { description: "Mata pelajaran dibuat" }, "409": { $ref: "#/components/responses/ConflictError" } },
+        responses: {
+          "201": {
+            description: "Mata pelajaran dibuat",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    success: { type: "boolean", example: true },
+                    data: { $ref: "#/components/schemas/SubjectDto" },
+                  },
+                },
+              },
+            },
+          },
+          "400": { $ref: "#/components/responses/ValidationError" },
+          "409": { $ref: "#/components/responses/ConflictError" },
+        },
       },
     },
     "/api/v1/{schoolSlug}/subjects/{id}": {
@@ -902,14 +1461,36 @@ export const openApiSpec = {
           required: true,
           content: { "application/json": { schema: { $ref: "#/components/schemas/UpdateSubjectRequest" } } },
         },
-        responses: { "200": { description: "Mata pelajaran diperbarui" } },
+        responses: {
+          "200": {
+            description: "Mata pelajaran diperbarui",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    success: { type: "boolean", example: true },
+                    data: { $ref: "#/components/schemas/SubjectDto" },
+                  },
+                },
+              },
+            },
+          },
+          "400": { $ref: "#/components/responses/ValidationError" },
+          "404": { $ref: "#/components/responses/NotFoundError" },
+          "409": { $ref: "#/components/responses/ConflictError" },
+        },
       },
       delete: {
         tags: ["Subjects"],
         summary: "Hapus mata pelajaran (admin)",
         security: [{ bearerAuth: [] }],
         parameters: [{ $ref: "#/components/parameters/SchoolSlug" }, { $ref: "#/components/parameters/ResourceId" }],
-        responses: { "200": { description: "Mata pelajaran dihapus", content: { "application/json": { schema: { $ref: "#/components/schemas/DeleteResult" } } } } },
+        responses: {
+          "200": { description: "Mata pelajaran dihapus", content: { "application/json": { schema: { $ref: "#/components/schemas/DeleteResult" } } } },
+          "404": { $ref: "#/components/responses/NotFoundError" },
+          "409": { $ref: "#/components/responses/ConflictError" },
+        },
       },
     },
 
@@ -925,7 +1506,24 @@ export const openApiSpec = {
           { $ref: "#/components/parameters/LimitQuery" },
           { name: "search", in: "query", schema: { type: "string" } },
         ],
-        responses: { "200": { description: "Daftar guru" } },
+        responses: {
+          "200": {
+            description: "Daftar guru",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    success: { type: "boolean", example: true },
+                    data: { type: "array", items: { $ref: "#/components/schemas/TeacherDto" } },
+                    meta: { $ref: "#/components/schemas/MetaPagination" },
+                  },
+                },
+              },
+            },
+          },
+          "400": { $ref: "#/components/responses/ValidationError" },
+        },
       },
       post: {
         tags: ["Teachers"],
@@ -936,7 +1534,24 @@ export const openApiSpec = {
           required: true,
           content: { "application/json": { schema: { $ref: "#/components/schemas/CreateTeacherRequest" } } },
         },
-        responses: { "201": { description: "Guru & akun berhasil dibuat" }, "409": { $ref: "#/components/responses/ConflictError" } },
+        responses: {
+          "201": {
+            description: "Guru & akun berhasil dibuat",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    success: { type: "boolean", example: true },
+                    data: { $ref: "#/components/schemas/TeacherDto" },
+                  },
+                },
+              },
+            },
+          },
+          "400": { $ref: "#/components/responses/ValidationError" },
+          "409": { $ref: "#/components/responses/ConflictError" },
+        },
       },
     },
     "/api/v1/{schoolSlug}/teachers/import/template": {
@@ -945,7 +1560,16 @@ export const openApiSpec = {
         summary: "Download template Excel (.xlsx) import guru (admin)",
         security: [{ bearerAuth: [] }],
         parameters: [{ $ref: "#/components/parameters/SchoolSlug" }],
-        responses: { "200": { description: "File template .xlsx" } },
+        responses: {
+          "200": {
+            description: "File template .xlsx (`template_import_guru.xlsx`)",
+            content: {
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+                schema: { type: "string", format: "binary" },
+              },
+            },
+          },
+        },
       },
     },
     "/api/v1/{schoolSlug}/teachers/import": {
@@ -966,7 +1590,23 @@ export const openApiSpec = {
             },
           },
         },
-        responses: { "200": { description: "Hasil import guru (partial success)" } },
+        responses: {
+          "200": {
+            description: "Hasil import guru (partial success)",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    success: { type: "boolean", example: true },
+                    data: { $ref: "#/components/schemas/BulkImportResultDto" },
+                  },
+                },
+              },
+            },
+          },
+          "400": { $ref: "#/components/responses/ValidationError" },
+        },
       },
     },
     "/api/v1/{schoolSlug}/teachers/bulk": {
@@ -982,12 +1622,28 @@ export const openApiSpec = {
               schema: {
                 type: "object",
                 required: ["teachers"],
-                properties: { teachers: { type: "array", items: { type: "object" } } },
+                properties: { teachers: { type: "array", minItems: 1, maxItems: 500, items: { type: "object" } } },
               },
             },
           },
         },
-        responses: { "200": { description: "Hasil import guru (partial success)" } },
+        responses: {
+          "200": {
+            description: "Hasil import guru (partial success)",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    success: { type: "boolean", example: true },
+                    data: { $ref: "#/components/schemas/BulkImportResultDto" },
+                  },
+                },
+              },
+            },
+          },
+          "400": { $ref: "#/components/responses/ValidationError" },
+        },
       },
     },
     "/api/v1/{schoolSlug}/teachers/{id}": {
@@ -996,7 +1652,23 @@ export const openApiSpec = {
         summary: "Detail guru (admin)",
         security: [{ bearerAuth: [] }],
         parameters: [{ $ref: "#/components/parameters/SchoolSlug" }, { $ref: "#/components/parameters/ResourceId" }],
-        responses: { "200": { description: "Detail guru" }, "404": { $ref: "#/components/responses/NotFoundError" } },
+        responses: {
+          "200": {
+            description: "Detail guru",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    success: { type: "boolean", example: true },
+                    data: { $ref: "#/components/schemas/TeacherDto" },
+                  },
+                },
+              },
+            },
+          },
+          "404": { $ref: "#/components/responses/NotFoundError" },
+        },
       },
       patch: {
         tags: ["Teachers"],
@@ -1007,14 +1679,36 @@ export const openApiSpec = {
           required: true,
           content: { "application/json": { schema: { $ref: "#/components/schemas/UpdateTeacherRequest" } } },
         },
-        responses: { "200": { description: "Data guru diperbarui" } },
+        responses: {
+          "200": {
+            description: "Data guru diperbarui",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    success: { type: "boolean", example: true },
+                    data: { $ref: "#/components/schemas/TeacherDto" },
+                  },
+                },
+              },
+            },
+          },
+          "400": { $ref: "#/components/responses/ValidationError" },
+          "404": { $ref: "#/components/responses/NotFoundError" },
+          "409": { $ref: "#/components/responses/ConflictError" },
+        },
       },
       delete: {
         tags: ["Teachers"],
         summary: "Hapus guru (admin)",
         security: [{ bearerAuth: [] }],
         parameters: [{ $ref: "#/components/parameters/SchoolSlug" }, { $ref: "#/components/parameters/ResourceId" }],
-        responses: { "200": { description: "Guru dihapus", content: { "application/json": { schema: { $ref: "#/components/schemas/DeleteResult" } } } } },
+        responses: {
+          "200": { description: "Guru dihapus", content: { "application/json": { schema: { $ref: "#/components/schemas/DeleteResult" } } } },
+          "404": { $ref: "#/components/responses/NotFoundError" },
+          "409": { $ref: "#/components/responses/ConflictError" },
+        },
       },
     },
 
@@ -1031,7 +1725,24 @@ export const openApiSpec = {
           { name: "search", in: "query", schema: { type: "string" } },
           { name: "status", in: "query", schema: { type: "string", enum: ["active", "inactive"] } },
         ],
-        responses: { "200": { description: "Daftar siswa" } },
+        responses: {
+          "200": {
+            description: "Daftar siswa",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    success: { type: "boolean", example: true },
+                    data: { type: "array", items: { $ref: "#/components/schemas/StudentDto" } },
+                    meta: { $ref: "#/components/schemas/MetaPagination" },
+                  },
+                },
+              },
+            },
+          },
+          "400": { $ref: "#/components/responses/ValidationError" },
+        },
       },
       post: {
         tags: ["Students"],
@@ -1042,7 +1753,24 @@ export const openApiSpec = {
           required: true,
           content: { "application/json": { schema: { $ref: "#/components/schemas/CreateStudentRequest" } } },
         },
-        responses: { "201": { description: "Siswa & akun berhasil dibuat" }, "409": { $ref: "#/components/responses/ConflictError" } },
+        responses: {
+          "201": {
+            description: "Siswa & akun berhasil dibuat",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    success: { type: "boolean", example: true },
+                    data: { $ref: "#/components/schemas/StudentDto" },
+                  },
+                },
+              },
+            },
+          },
+          "400": { $ref: "#/components/responses/ValidationError" },
+          "409": { $ref: "#/components/responses/ConflictError" },
+        },
       },
     },
     "/api/v1/{schoolSlug}/students/import/template": {
@@ -1051,7 +1779,16 @@ export const openApiSpec = {
         summary: "Download template Excel (.xlsx) import siswa (admin)",
         security: [{ bearerAuth: [] }],
         parameters: [{ $ref: "#/components/parameters/SchoolSlug" }],
-        responses: { "200": { description: "File template .xlsx" } },
+        responses: {
+          "200": {
+            description: "File template .xlsx (`template_import_siswa.xlsx`)",
+            content: {
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+                schema: { type: "string", format: "binary" },
+              },
+            },
+          },
+        },
       },
     },
     "/api/v1/{schoolSlug}/students/import": {
@@ -1072,7 +1809,23 @@ export const openApiSpec = {
             },
           },
         },
-        responses: { "200": { description: "Hasil import siswa (partial success)" } },
+        responses: {
+          "200": {
+            description: "Hasil import siswa (partial success)",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    success: { type: "boolean", example: true },
+                    data: { $ref: "#/components/schemas/BulkImportResultDto" },
+                  },
+                },
+              },
+            },
+          },
+          "400": { $ref: "#/components/responses/ValidationError" },
+        },
       },
     },
     "/api/v1/{schoolSlug}/students/bulk": {
@@ -1088,12 +1841,28 @@ export const openApiSpec = {
               schema: {
                 type: "object",
                 required: ["students"],
-                properties: { students: { type: "array", items: { type: "object" } } },
+                properties: { students: { type: "array", minItems: 1, maxItems: 500, items: { type: "object" } } },
               },
             },
           },
         },
-        responses: { "200": { description: "Hasil import siswa (partial success)" } },
+        responses: {
+          "200": {
+            description: "Hasil import siswa (partial success)",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    success: { type: "boolean", example: true },
+                    data: { $ref: "#/components/schemas/BulkImportResultDto" },
+                  },
+                },
+              },
+            },
+          },
+          "400": { $ref: "#/components/responses/ValidationError" },
+        },
       },
     },
     "/api/v1/{schoolSlug}/students/{id}": {
@@ -1102,7 +1871,23 @@ export const openApiSpec = {
         summary: "Detail siswa (admin)",
         security: [{ bearerAuth: [] }],
         parameters: [{ $ref: "#/components/parameters/SchoolSlug" }, { $ref: "#/components/parameters/ResourceId" }],
-        responses: { "200": { description: "Detail siswa" }, "404": { $ref: "#/components/responses/NotFoundError" } },
+        responses: {
+          "200": {
+            description: "Detail siswa",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    success: { type: "boolean", example: true },
+                    data: { $ref: "#/components/schemas/StudentDto" },
+                  },
+                },
+              },
+            },
+          },
+          "404": { $ref: "#/components/responses/NotFoundError" },
+        },
       },
       patch: {
         tags: ["Students"],
@@ -1113,14 +1898,36 @@ export const openApiSpec = {
           required: true,
           content: { "application/json": { schema: { $ref: "#/components/schemas/UpdateStudentRequest" } } },
         },
-        responses: { "200": { description: "Data siswa diperbarui" } },
+        responses: {
+          "200": {
+            description: "Data siswa diperbarui",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    success: { type: "boolean", example: true },
+                    data: { $ref: "#/components/schemas/StudentDto" },
+                  },
+                },
+              },
+            },
+          },
+          "400": { $ref: "#/components/responses/ValidationError" },
+          "404": { $ref: "#/components/responses/NotFoundError" },
+          "409": { $ref: "#/components/responses/ConflictError" },
+        },
       },
       delete: {
         tags: ["Students"],
         summary: "Hapus siswa (admin)",
         security: [{ bearerAuth: [] }],
         parameters: [{ $ref: "#/components/parameters/SchoolSlug" }, { $ref: "#/components/parameters/ResourceId" }],
-        responses: { "200": { description: "Siswa dihapus", content: { "application/json": { schema: { $ref: "#/components/schemas/DeleteResult" } } } } },
+        responses: {
+          "200": { description: "Siswa dihapus", content: { "application/json": { schema: { $ref: "#/components/schemas/DeleteResult" } } } },
+          "404": { $ref: "#/components/responses/NotFoundError" },
+          "409": { $ref: "#/components/responses/ConflictError" },
+        },
       },
     },
 
@@ -1137,7 +1944,25 @@ export const openApiSpec = {
           { name: "search", in: "query", schema: { type: "string" } },
           { name: "academicYearId", in: "query", schema: { type: "string" } },
         ],
-        responses: { "200": { description: "Daftar kelas" } },
+        responses: {
+          "200": {
+            description: "Daftar kelas",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    success: { type: "boolean", example: true },
+                    data: { type: "array", items: { $ref: "#/components/schemas/ClassDto" } },
+                    meta: { $ref: "#/components/schemas/MetaPagination" },
+                  },
+                },
+              },
+            },
+          },
+          "400": { $ref: "#/components/responses/ValidationError" },
+          "404": { $ref: "#/components/responses/NotFoundError" },
+        },
       },
       post: {
         tags: ["Classes"],
@@ -1148,7 +1973,25 @@ export const openApiSpec = {
           required: true,
           content: { "application/json": { schema: { $ref: "#/components/schemas/CreateClassRequest" } } },
         },
-        responses: { "201": { description: "Kelas dibuat" } },
+        responses: {
+          "201": {
+            description: "Kelas dibuat",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    success: { type: "boolean", example: true },
+                    data: { $ref: "#/components/schemas/ClassDto" },
+                  },
+                },
+              },
+            },
+          },
+          "400": { $ref: "#/components/responses/ValidationError" },
+          "404": { $ref: "#/components/responses/NotFoundError" },
+          "409": { $ref: "#/components/responses/ConflictError" },
+        },
       },
     },
     "/api/v1/{schoolSlug}/classes/{id}": {
@@ -1161,14 +2004,36 @@ export const openApiSpec = {
           required: true,
           content: { "application/json": { schema: { $ref: "#/components/schemas/UpdateClassRequest" } } },
         },
-        responses: { "200": { description: "Data kelas diperbarui" } },
+        responses: {
+          "200": {
+            description: "Data kelas diperbarui",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    success: { type: "boolean", example: true },
+                    data: { $ref: "#/components/schemas/ClassDto" },
+                  },
+                },
+              },
+            },
+          },
+          "400": { $ref: "#/components/responses/ValidationError" },
+          "404": { $ref: "#/components/responses/NotFoundError" },
+          "409": { $ref: "#/components/responses/ConflictError" },
+        },
       },
       delete: {
         tags: ["Classes"],
         summary: "Hapus kelas (admin, ditolak jika masih ada siswa terdaftar)",
         security: [{ bearerAuth: [] }],
         parameters: [{ $ref: "#/components/parameters/SchoolSlug" }, { $ref: "#/components/parameters/ResourceId" }],
-        responses: { "200": { description: "Kelas dihapus" }, "409": { $ref: "#/components/responses/ConflictError" } },
+        responses: {
+          "200": { description: "Kelas dihapus", content: { "application/json": { schema: { $ref: "#/components/schemas/DeleteResult" } } } },
+          "404": { $ref: "#/components/responses/NotFoundError" },
+          "409": { $ref: "#/components/responses/ConflictError" },
+        },
       },
     },
     "/api/v1/{schoolSlug}/classes/{id}/homeroom": {
@@ -1182,8 +2047,22 @@ export const openApiSpec = {
           content: { "application/json": { schema: { $ref: "#/components/schemas/SetHomeroomRequest" } } },
         },
         responses: {
-          "200": { description: "Wali kelas diperbarui" },
-          "409": { description: "Guru sudah menjadi wali kelas lain pada tahun ajaran yang sama" },
+          "200": {
+            description: "Wali kelas diperbarui",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    success: { type: "boolean", example: true },
+                    data: { $ref: "#/components/schemas/ClassDto" },
+                  },
+                },
+              },
+            },
+          },
+          "404": { $ref: "#/components/responses/NotFoundError" },
+          "409": { $ref: "#/components/responses/ConflictError" },
         },
       },
     },
@@ -1199,7 +2078,25 @@ export const openApiSpec = {
           { $ref: "#/components/parameters/LimitQuery" },
           { name: "search", in: "query", schema: { type: "string" } },
         ],
-        responses: { "200": { description: "Daftar siswa dalam kelas" } },
+        responses: {
+          "200": {
+            description: "Daftar siswa dalam kelas",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    success: { type: "boolean", example: true },
+                    data: { type: "array", items: { $ref: "#/components/schemas/ClassStudentDto" } },
+                    meta: { $ref: "#/components/schemas/MetaPagination" },
+                  },
+                },
+              },
+            },
+          },
+          "403": { $ref: "#/components/responses/ForbiddenError" },
+          "404": { $ref: "#/components/responses/NotFoundError" },
+        },
       },
       post: {
         tags: ["Classes"],
@@ -1210,7 +2107,33 @@ export const openApiSpec = {
           required: true,
           content: { "application/json": { schema: { $ref: "#/components/schemas/AddClassStudentsRequest" } } },
         },
-        responses: { "200": { description: "Siswa didaftarkan ke kelas" } },
+        responses: {
+          "201": {
+            description: "Siswa didaftarkan ke kelas",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    success: { type: "boolean", example: true },
+                    data: {
+                      type: "object",
+                      properties: {
+                        classId: { type: "string", example: "6b2e5bc9507a1a9b1bfe4fc5" },
+                        academicYearId: { type: "string", example: "6b2e5bc6507a1a9b1bfe4fa9" },
+                        enrolledCount: { type: "integer", example: 1 },
+                        studentIds: { type: "array", items: { type: "string" } },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+          "400": { $ref: "#/components/responses/ValidationError" },
+          "404": { $ref: "#/components/responses/NotFoundError" },
+          "409": { $ref: "#/components/responses/ConflictError" },
+        },
       },
     },
 
@@ -1228,7 +2151,24 @@ export const openApiSpec = {
           { name: "role", in: "query", schema: { type: "string", enum: ["admin", "principal", "teacher", "student"] } },
           { name: "status", in: "query", schema: { type: "string", enum: ["active", "inactive"] } },
         ],
-        responses: { "200": { description: "Daftar akun" } },
+        responses: {
+          "200": {
+            description: "Daftar akun",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    success: { type: "boolean", example: true },
+                    data: { type: "array", items: { $ref: "#/components/schemas/AccountDto" } },
+                    meta: { $ref: "#/components/schemas/MetaPagination" },
+                  },
+                },
+              },
+            },
+          },
+          "400": { $ref: "#/components/responses/ValidationError" },
+        },
       },
     },
     "/api/v1/{schoolSlug}/accounts/bulk": {
@@ -1241,7 +2181,30 @@ export const openApiSpec = {
           required: true,
           content: { "application/json": { schema: { $ref: "#/components/schemas/BulkAccountsRequest" } } },
         },
-        responses: { "200": { description: "Aksi massal berhasil" } },
+        responses: {
+          "200": {
+            description: "Aksi massal berhasil",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    success: { type: "boolean", example: true },
+                    data: {
+                      type: "object",
+                      properties: {
+                        action: { type: "string", enum: ["activate", "deactivate", "revoke_tokens"], example: "activate" },
+                        requestedCount: { type: "integer", example: 1 },
+                        affectedCount: { type: "integer", example: 1 },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+          "400": { $ref: "#/components/responses/ValidationError" },
+        },
       },
     },
     "/api/v1/{schoolSlug}/accounts/{id}": {
@@ -1254,7 +2217,25 @@ export const openApiSpec = {
           required: true,
           content: { "application/json": { schema: { $ref: "#/components/schemas/UpdateAccountRequest" } } },
         },
-        responses: { "200": { description: "Akun diperbarui" } },
+        responses: {
+          "200": {
+            description: "Akun diperbarui",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    success: { type: "boolean", example: true },
+                    data: { $ref: "#/components/schemas/AccountDto" },
+                  },
+                },
+              },
+            },
+          },
+          "400": { $ref: "#/components/responses/ValidationError" },
+          "404": { $ref: "#/components/responses/NotFoundError" },
+          "409": { $ref: "#/components/responses/ConflictError" },
+        },
       },
     },
 
@@ -1271,7 +2252,24 @@ export const openApiSpec = {
           { name: "search", in: "query", schema: { type: "string" } },
           { name: "status", in: "query", schema: { type: "string" } },
         ],
-        responses: { "200": { description: "Daftar invois sekolah" } },
+        responses: {
+          "200": {
+            description: "Daftar invois sekolah",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    success: { type: "boolean", example: true },
+                    data: { type: "array", items: { $ref: "#/components/schemas/InvoiceDto" } },
+                    meta: { $ref: "#/components/schemas/MetaPagination" },
+                  },
+                },
+              },
+            },
+          },
+          "400": { $ref: "#/components/responses/ValidationError" },
+        },
       },
     },
     "/api/v1/{schoolSlug}/invoices/{id}": {
@@ -1280,7 +2278,23 @@ export const openApiSpec = {
         summary: "Detail invois sekolah (admin)",
         security: [{ bearerAuth: [] }],
         parameters: [{ $ref: "#/components/parameters/SchoolSlug" }, { $ref: "#/components/parameters/ResourceId" }],
-        responses: { "200": { description: "Detail invois" }, "404": { $ref: "#/components/responses/NotFoundError" } },
+        responses: {
+          "200": {
+            description: "Detail invois",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    success: { type: "boolean", example: true },
+                    data: { $ref: "#/components/schemas/InvoiceDto" },
+                  },
+                },
+              },
+            },
+          },
+          "404": { $ref: "#/components/responses/NotFoundError" },
+        },
       },
     },
 
@@ -1302,7 +2316,26 @@ export const openApiSpec = {
           { name: "day", in: "query", schema: { type: "string", enum: ["senin", "selasa", "rabu", "kamis", "jumat", "sabtu"] } },
           { name: "search", in: "query", description: "Cari berdasarkan nama/tingkat/jurusan kelas, nama/kode mapel, atau nama/NIP guru", schema: { type: "string" } },
         ],
-        responses: { "200": { description: "Daftar jadwal beserta objek relasi academicYear, class, subject, dan teacher" } },
+        responses: {
+          "200": {
+            description: "Daftar jadwal beserta objek relasi academicYear, class, subject, dan teacher",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    success: { type: "boolean", example: true },
+                    data: { type: "array", items: { $ref: "#/components/schemas/ScheduleDto" } },
+                    meta: { $ref: "#/components/schemas/MetaPagination" },
+                  },
+                },
+              },
+            },
+          },
+          "400": { $ref: "#/components/responses/ValidationError" },
+          "403": { $ref: "#/components/responses/ForbiddenError" },
+          "404": { $ref: "#/components/responses/NotFoundError" },
+        },
       },
       post: {
         tags: ["Schedules"],
@@ -1313,7 +2346,25 @@ export const openApiSpec = {
           required: true,
           content: { "application/json": { schema: { $ref: "#/components/schemas/CreateScheduleRequest" } } },
         },
-        responses: { "201": { description: "Jadwal dibuat (beserta objek relasi)" }, "409": { $ref: "#/components/responses/ConflictError" } },
+        responses: {
+          "201": {
+            description: "Jadwal dibuat (beserta objek relasi)",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    success: { type: "boolean", example: true },
+                    data: { $ref: "#/components/schemas/ScheduleDto" },
+                  },
+                },
+              },
+            },
+          },
+          "400": { $ref: "#/components/responses/ValidationError" },
+          "404": { $ref: "#/components/responses/NotFoundError" },
+          "409": { $ref: "#/components/responses/ConflictError" },
+        },
       },
     },
     "/api/v1/{schoolSlug}/schedules/{id}": {
@@ -1326,14 +2377,35 @@ export const openApiSpec = {
           required: true,
           content: { "application/json": { schema: { $ref: "#/components/schemas/UpdateScheduleRequest" } } },
         },
-        responses: { "200": { description: "Jadwal diperbarui (beserta objek relasi)" }, "409": { $ref: "#/components/responses/ConflictError" } },
+        responses: {
+          "200": {
+            description: "Jadwal diperbarui (beserta objek relasi)",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    success: { type: "boolean", example: true },
+                    data: { $ref: "#/components/schemas/ScheduleDto" },
+                  },
+                },
+              },
+            },
+          },
+          "400": { $ref: "#/components/responses/ValidationError" },
+          "404": { $ref: "#/components/responses/NotFoundError" },
+          "409": { $ref: "#/components/responses/ConflictError" },
+        },
       },
       delete: {
         tags: ["Schedules"],
         summary: "Hapus jadwal pelajaran (admin)",
         security: [{ bearerAuth: [] }],
         parameters: [{ $ref: "#/components/parameters/SchoolSlug" }, { $ref: "#/components/parameters/ResourceId" }],
-        responses: { "200": { description: "Jadwal dihapus", content: { "application/json": { schema: { $ref: "#/components/schemas/DeleteResult" } } } } },
+        responses: {
+          "200": { description: "Jadwal dihapus", content: { "application/json": { schema: { $ref: "#/components/schemas/DeleteResult" } } } },
+          "404": { $ref: "#/components/responses/NotFoundError" },
+        },
       },
     },
 
@@ -1355,7 +2427,26 @@ export const openApiSpec = {
           { name: "status", in: "query", schema: { type: "string", enum: ["hadir", "izin", "sakit", "alpa"] } },
           { name: "search", in: "query", description: "Cari berdasarkan nama/NISN siswa atau nama/tingkat/jurusan kelas", schema: { type: "string" } },
         ],
-        responses: { "200": { description: "Daftar absensi beserta objek relasi student, class, dan recordedByUser" } },
+        responses: {
+          "200": {
+            description: "Daftar absensi beserta objek relasi student, class, dan recordedByUser",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    success: { type: "boolean", example: true },
+                    data: { type: "array", items: { $ref: "#/components/schemas/AttendanceDto" } },
+                    meta: { $ref: "#/components/schemas/MetaPagination" },
+                  },
+                },
+              },
+            },
+          },
+          "400": { $ref: "#/components/responses/ValidationError" },
+          "403": { $ref: "#/components/responses/ForbiddenError" },
+          "404": { $ref: "#/components/responses/NotFoundError" },
+        },
       },
       post: {
         tags: ["Attendances"],
@@ -1366,7 +2457,34 @@ export const openApiSpec = {
           required: true,
           content: { "application/json": { schema: { $ref: "#/components/schemas/BulkUpsertAttendanceRequest" } } },
         },
-        responses: { "200": { description: "Absensi diproses" }, "403": { $ref: "#/components/responses/ForbiddenError" } },
+        responses: {
+          "200": {
+            description: "Absensi diproses",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    success: { type: "boolean", example: true },
+                    data: {
+                      type: "object",
+                      properties: {
+                        classId: { type: "string", example: "6b2e5bc9507a1a9b1bfe4fc5" },
+                        date: { type: "string", example: "2026-12-25" },
+                        totalProcessed: { type: "integer", example: 1 },
+                        insertedCount: { type: "integer", example: 1 },
+                        updatedCount: { type: "integer", example: 0 },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+          "400": { $ref: "#/components/responses/ValidationError" },
+          "403": { $ref: "#/components/responses/ForbiddenError" },
+          "404": { $ref: "#/components/responses/NotFoundError" },
+        },
       },
     },
     "/api/v1/{schoolSlug}/attendances/{id}": {
@@ -1379,7 +2497,25 @@ export const openApiSpec = {
           required: true,
           content: { "application/json": { schema: { $ref: "#/components/schemas/UpdateAttendanceRequest" } } },
         },
-        responses: { "200": { description: "Status absensi diperbarui (beserta objek relasi student, class, recordedByUser)" }, "403": { $ref: "#/components/responses/ForbiddenError" } },
+        responses: {
+          "200": {
+            description: "Status absensi diperbarui (beserta objek relasi student, class, recordedByUser)",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    success: { type: "boolean", example: true },
+                    data: { $ref: "#/components/schemas/AttendanceDto" },
+                  },
+                },
+              },
+            },
+          },
+          "400": { $ref: "#/components/responses/ValidationError" },
+          "403": { $ref: "#/components/responses/ForbiddenError" },
+          "404": { $ref: "#/components/responses/NotFoundError" },
+        },
       },
     },
 
@@ -1400,7 +2536,26 @@ export const openApiSpec = {
           { name: "type", in: "query", schema: { type: "string", enum: ["tugas", "uts", "uas"] } },
           { name: "search", in: "query", description: "Cari berdasarkan nama/NISN siswa, nama/kode mapel, atau nama/tingkat/jurusan kelas", schema: { type: "string" } },
         ],
-        responses: { "200": { description: "Daftar nilai beserta objek relasi student, subject, academicYear, class, dan teacher" } },
+        responses: {
+          "200": {
+            description: "Daftar nilai beserta objek relasi student, subject, academicYear, class, dan teacher",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    success: { type: "boolean", example: true },
+                    data: { type: "array", items: { $ref: "#/components/schemas/GradeDto" } },
+                    meta: { $ref: "#/components/schemas/MetaPagination" },
+                  },
+                },
+              },
+            },
+          },
+          "400": { $ref: "#/components/responses/ValidationError" },
+          "403": { $ref: "#/components/responses/ForbiddenError" },
+          "404": { $ref: "#/components/responses/NotFoundError" },
+        },
       },
       post: {
         tags: ["Grades"],
@@ -1411,7 +2566,25 @@ export const openApiSpec = {
           required: true,
           content: { "application/json": { schema: { $ref: "#/components/schemas/CreateGradeRequest" } } },
         },
-        responses: { "201": { description: "Nilai ditambahkan (beserta objek relasi)" }, "403": { $ref: "#/components/responses/ForbiddenError" } },
+        responses: {
+          "201": {
+            description: "Nilai ditambahkan (beserta objek relasi)",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    success: { type: "boolean", example: true },
+                    data: { $ref: "#/components/schemas/GradeDto" },
+                  },
+                },
+              },
+            },
+          },
+          "400": { $ref: "#/components/responses/ValidationError" },
+          "403": { $ref: "#/components/responses/ForbiddenError" },
+          "404": { $ref: "#/components/responses/NotFoundError" },
+        },
       },
     },
     "/api/v1/{schoolSlug}/grades/{id}": {
@@ -1424,14 +2597,36 @@ export const openApiSpec = {
           required: true,
           content: { "application/json": { schema: { $ref: "#/components/schemas/UpdateGradeRequest" } } },
         },
-        responses: { "200": { description: "Nilai diperbarui (beserta objek relasi)" } },
+        responses: {
+          "200": {
+            description: "Nilai diperbarui (beserta objek relasi)",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    success: { type: "boolean", example: true },
+                    data: { $ref: "#/components/schemas/GradeDto" },
+                  },
+                },
+              },
+            },
+          },
+          "400": { $ref: "#/components/responses/ValidationError" },
+          "403": { $ref: "#/components/responses/ForbiddenError" },
+          "404": { $ref: "#/components/responses/NotFoundError" },
+        },
       },
       delete: {
         tags: ["Grades"],
         summary: "Hapus nilai siswa (teacher pengampu)",
         security: [{ bearerAuth: [] }],
         parameters: [{ $ref: "#/components/parameters/SchoolSlug" }, { $ref: "#/components/parameters/ResourceId" }],
-        responses: { "200": { description: "Nilai dihapus", content: { "application/json": { schema: { $ref: "#/components/schemas/DeleteResult" } } } } },
+        responses: {
+          "200": { description: "Nilai dihapus", content: { "application/json": { schema: { $ref: "#/components/schemas/DeleteResult" } } } },
+          "403": { $ref: "#/components/responses/ForbiddenError" },
+          "404": { $ref: "#/components/responses/NotFoundError" },
+        },
       },
     },
 
@@ -1446,7 +2641,58 @@ export const openApiSpec = {
           required: true,
           content: { "application/json": { schema: { $ref: "#/components/schemas/SubmitReportCardSubjectRequest" } } },
         },
-        responses: { "200": { description: "Nilai mapel berhasil dikirim ke wali kelas" }, "403": { $ref: "#/components/responses/ForbiddenError" } },
+        responses: {
+          "200": {
+            description: "Nilai mapel berhasil dikirim ke wali kelas",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    success: { type: "boolean", example: true },
+                    data: {
+                      type: "object",
+                      properties: {
+                        id: { type: "string" },
+                        status: { type: "string", example: "submitted" },
+                        academicYearId: { type: "string" },
+                        academicYear: { type: "string", example: "2026/2027" },
+                        semester: { type: "string", enum: ["ganjil", "genap"] },
+                        class: { type: "object", properties: { id: { type: "string" }, name: { type: "string" }, grade: { type: "string" }, major: { type: "string", nullable: true } } },
+                        subject: { type: "object", properties: { id: { type: "string" }, code: { type: "string" }, name: { type: "string" } } },
+                        teacher: { type: "object", properties: { id: { type: "string" }, name: { type: "string" } } },
+                        weights: { type: "object", properties: { tugas: { type: "number" }, uts: { type: "number" }, uas: { type: "number" } } },
+                        submittedAt: { type: "string", format: "date-time" },
+                        totalStudents: { type: "integer" },
+                        items: {
+                          type: "array",
+                          items: {
+                            type: "object",
+                            properties: {
+                              studentId: { type: "string" },
+                              studentName: { type: "string", nullable: true },
+                              nisn: { type: "string", nullable: true },
+                              tugasScore: { type: "number", nullable: true },
+                              utsScore: { type: "number", nullable: true },
+                              uasScore: { type: "number", nullable: true },
+                              finalScore: { type: "number" },
+                              predicate: { type: "string" },
+                              description: { type: "string", nullable: true },
+                            },
+                          },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+          "400": { $ref: "#/components/responses/ValidationError" },
+          "403": { $ref: "#/components/responses/ForbiddenError" },
+          "404": { $ref: "#/components/responses/NotFoundError" },
+          "409": { $ref: "#/components/responses/ConflictError" },
+        },
       },
     },
     "/api/v1/{schoolSlug}/report-cards/homeroom/submissions": {
@@ -1460,7 +2706,37 @@ export const openApiSpec = {
           { name: "academicYearId", in: "query", schema: { type: "string" } },
           { name: "semester", in: "query", schema: { type: "string", enum: ["ganjil", "genap"] } },
         ],
-        responses: { "200": { description: "Daftar status submission mapel per kelas" }, "403": { $ref: "#/components/responses/ForbiddenError" } },
+        responses: {
+          "200": {
+            description: "Daftar status submission mapel per kelas",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    success: { type: "boolean", example: true },
+                    data: {
+                      type: "object",
+                      properties: {
+                        class: { type: "object", nullable: true },
+                        academicYearId: { type: "string" },
+                        academicYear: { type: "string" },
+                        semester: { type: "string", enum: ["ganjil", "genap"] },
+                        totalStudents: { type: "integer" },
+                        totalScheduledSubjects: { type: "integer" },
+                        totalSubmittedSubjects: { type: "integer" },
+                        subjects: { type: "array", items: { type: "object" } },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+          "400": { $ref: "#/components/responses/ValidationError" },
+          "403": { $ref: "#/components/responses/ForbiddenError" },
+          "404": { $ref: "#/components/responses/NotFoundError" },
+        },
       },
     },
     "/api/v1/{schoolSlug}/report-cards/homeroom/validate": {
@@ -1473,7 +2749,38 @@ export const openApiSpec = {
           required: true,
           content: { "application/json": { schema: { $ref: "#/components/schemas/HomeroomValidateReportCardRequest" } } },
         },
-        responses: { "200": { description: "E-Rapor kelas berhasil divalidasi" }, "403": { $ref: "#/components/responses/ForbiddenError" } },
+        responses: {
+          "200": {
+            description: "E-Rapor kelas berhasil divalidasi",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    success: { type: "boolean", example: true },
+                    data: {
+                      type: "object",
+                      properties: {
+                        class: { type: "object" },
+                        academicYearId: { type: "string" },
+                        academicYear: { type: "string" },
+                        semester: { type: "string", enum: ["ganjil", "genap"] },
+                        validatedSubjectsCount: { type: "integer" },
+                        validatedStudentsCount: { type: "integer" },
+                        validatedAt: { type: "string", format: "date-time" },
+                        status: { type: "string", example: "validated" },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+          "400": { $ref: "#/components/responses/ValidationError" },
+          "403": { $ref: "#/components/responses/ForbiddenError" },
+          "404": { $ref: "#/components/responses/NotFoundError" },
+          "409": { $ref: "#/components/responses/ConflictError" },
+        },
       },
     },
     "/api/v1/{schoolSlug}/report-cards/homeroom/forward-to-tu": {
@@ -1486,7 +2793,37 @@ export const openApiSpec = {
           required: true,
           content: { "application/json": { schema: { $ref: "#/components/schemas/HomeroomForwardReportCardRequest" } } },
         },
-        responses: { "200": { description: "E-Rapor kelas berhasil diteruskan ke TU" }, "403": { $ref: "#/components/responses/ForbiddenError" } },
+        responses: {
+          "200": {
+            description: "E-Rapor kelas berhasil diteruskan ke TU",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    success: { type: "boolean", example: true },
+                    data: {
+                      type: "object",
+                      properties: {
+                        class: { type: "object" },
+                        academicYearId: { type: "string" },
+                        academicYear: { type: "string" },
+                        semester: { type: "string", enum: ["ganjil", "genap"] },
+                        forwardedCount: { type: "integer" },
+                        forwardedAt: { type: "string", format: "date-time" },
+                        status: { type: "string", example: "forwarded_to_tu" },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+          "400": { $ref: "#/components/responses/ValidationError" },
+          "403": { $ref: "#/components/responses/ForbiddenError" },
+          "404": { $ref: "#/components/responses/NotFoundError" },
+          "409": { $ref: "#/components/responses/ConflictError" },
+        },
       },
     },
     "/api/v1/{schoolSlug}/report-cards": {
@@ -1505,7 +2842,25 @@ export const openApiSpec = {
           { name: "studentId", in: "query", schema: { type: "string" } },
           { name: "search", in: "query", schema: { type: "string" } },
         ],
-        responses: { "200": { description: "Daftar E-Rapor" } },
+        responses: {
+          "200": {
+            description: "Daftar E-Rapor",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    success: { type: "boolean", example: true },
+                    data: { type: "array", items: { $ref: "#/components/schemas/ReportCardDto" } },
+                    meta: { $ref: "#/components/schemas/MetaPagination" },
+                  },
+                },
+              },
+            },
+          },
+          "400": { $ref: "#/components/responses/ValidationError" },
+          "403": { $ref: "#/components/responses/ForbiddenError" },
+        },
       },
     },
     "/api/v1/{schoolSlug}/report-cards/my": {
@@ -1518,7 +2873,24 @@ export const openApiSpec = {
           { name: "academicYearId", in: "query", schema: { type: "string" } },
           { name: "semester", in: "query", schema: { type: "string", enum: ["ganjil", "genap"] } },
         ],
-        responses: { "200": { description: "Daftar E-Rapor siswa yang sudah berstatus published" } },
+        responses: {
+          "200": {
+            description: "Daftar E-Rapor siswa yang sudah berstatus published",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    success: { type: "boolean", example: true },
+                    data: { type: "array", items: { $ref: "#/components/schemas/ReportCardDto" } },
+                  },
+                },
+              },
+            },
+          },
+          "400": { $ref: "#/components/responses/ValidationError" },
+          "404": { $ref: "#/components/responses/NotFoundError" },
+        },
       },
     },
     "/api/v1/{schoolSlug}/report-cards/{id}": {
@@ -1527,7 +2899,24 @@ export const openApiSpec = {
         summary: "Detail E-Rapor (admin, principal, teacher wali kelas, student)",
         security: [{ bearerAuth: [] }],
         parameters: [{ $ref: "#/components/parameters/SchoolSlug" }, { $ref: "#/components/parameters/ResourceId" }],
-        responses: { "200": { description: "Detail lengkap E-Rapor" }, "403": { $ref: "#/components/responses/ForbiddenError" } },
+        responses: {
+          "200": {
+            description: "Detail lengkap E-Rapor",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    success: { type: "boolean", example: true },
+                    data: { $ref: "#/components/schemas/ReportCardDto" },
+                  },
+                },
+              },
+            },
+          },
+          "403": { $ref: "#/components/responses/ForbiddenError" },
+          "404": { $ref: "#/components/responses/NotFoundError" },
+        },
       },
     },
     "/api/v1/{schoolSlug}/report-cards/settings": {
@@ -1536,7 +2925,22 @@ export const openApiSpec = {
         summary: "Ambil pengaturan administrasi pengesahan rapor (admin, principal, teacher)",
         security: [{ bearerAuth: [] }],
         parameters: [{ $ref: "#/components/parameters/SchoolSlug" }],
-        responses: { "200": { description: "Pengaturan administrasi rapor sekolah" } },
+        responses: {
+          "200": {
+            description: "Pengaturan administrasi rapor sekolah",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    success: { type: "boolean", example: true },
+                    data: { $ref: "#/components/schemas/ReportCardSettingsDto" },
+                  },
+                },
+              },
+            },
+          },
+        },
       },
       put: {
         tags: ["Report Cards"],
@@ -1547,7 +2951,23 @@ export const openApiSpec = {
           required: true,
           content: { "application/json": { schema: { $ref: "#/components/schemas/ReportCardSettingsRequest" } } },
         },
-        responses: { "200": { description: "Pengaturan rapor diperbarui" } },
+        responses: {
+          "200": {
+            description: "Pengaturan rapor diperbarui",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    success: { type: "boolean", example: true },
+                    data: { $ref: "#/components/schemas/ReportCardSettingsDto" },
+                  },
+                },
+              },
+            },
+          },
+          "400": { $ref: "#/components/responses/ValidationError" },
+        },
       },
     },
     "/api/v1/{schoolSlug}/report-cards/{id}/print": {
@@ -1560,7 +2980,24 @@ export const openApiSpec = {
           required: false,
           content: { "application/json": { schema: { $ref: "#/components/schemas/ReportCardSettingsRequest" } } },
         },
-        responses: { "200": { description: "Payload JSON E-Rapor siap cetak" }, "403": { $ref: "#/components/responses/ForbiddenError" } },
+        responses: {
+          "200": {
+            description: "Payload JSON E-Rapor siap cetak",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    success: { type: "boolean", example: true },
+                    data: { $ref: "#/components/schemas/ReportCardDto" },
+                  },
+                },
+              },
+            },
+          },
+          "403": { $ref: "#/components/responses/ForbiddenError" },
+          "404": { $ref: "#/components/responses/NotFoundError" },
+        },
       },
     },
     "/api/v1/{schoolSlug}/report-cards/class/{classId}/print": {
@@ -1576,7 +3013,36 @@ export const openApiSpec = {
           required: false,
           content: { "application/json": { schema: { $ref: "#/components/schemas/PrintClassReportCardsRequest" } } },
         },
-        responses: { "200": { description: "Daftar payload JSON E-Rapor siap cetak untuk satu kelas" }, "403": { $ref: "#/components/responses/ForbiddenError" } },
+        responses: {
+          "200": {
+            description: "Daftar payload JSON E-Rapor siap cetak untuk satu kelas",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    success: { type: "boolean", example: true },
+                    data: {
+                      type: "object",
+                      properties: {
+                        class: { type: "object" },
+                        academicYearId: { type: "string" },
+                        academicYear: { type: "string" },
+                        semester: { type: "string", enum: ["ganjil", "genap"] },
+                        totalPrinted: { type: "integer" },
+                        printedAt: { type: "string", format: "date-time" },
+                        items: { type: "array", items: { $ref: "#/components/schemas/ReportCardDto" } },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+          "403": { $ref: "#/components/responses/ForbiddenError" },
+          "404": { $ref: "#/components/responses/NotFoundError" },
+          "409": { $ref: "#/components/responses/ConflictError" },
+        },
       },
     },
 
@@ -1597,7 +3063,26 @@ export const openApiSpec = {
           { name: "endDate", in: "query", schema: { type: "string" } },
           { name: "search", in: "query", description: "Cari berdasarkan topic, notes, nama/NIP guru, nama kelas, atau nama/kode mapel", schema: { type: "string" } },
         ],
-        responses: { "200": { description: "Daftar jurnal beserta objek relasi teacher, schedule, class, dan subject" } },
+        responses: {
+          "200": {
+            description: "Daftar jurnal beserta objek relasi teacher, schedule, class, dan subject",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    success: { type: "boolean", example: true },
+                    data: { type: "array", items: { $ref: "#/components/schemas/JournalDto" } },
+                    meta: { $ref: "#/components/schemas/MetaPagination" },
+                  },
+                },
+              },
+            },
+          },
+          "400": { $ref: "#/components/responses/ValidationError" },
+          "403": { $ref: "#/components/responses/ForbiddenError" },
+          "404": { $ref: "#/components/responses/NotFoundError" },
+        },
       },
       post: {
         tags: ["Journals"],
@@ -1608,7 +3093,26 @@ export const openApiSpec = {
           required: true,
           content: { "application/json": { schema: { $ref: "#/components/schemas/CreateJournalRequest" } } },
         },
-        responses: { "201": { description: "Jurnal dibuat (beserta objek relasi)" }, "409": { $ref: "#/components/responses/ConflictError" } },
+        responses: {
+          "201": {
+            description: "Jurnal dibuat (beserta objek relasi)",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    success: { type: "boolean", example: true },
+                    data: { $ref: "#/components/schemas/JournalDto" },
+                  },
+                },
+              },
+            },
+          },
+          "400": { $ref: "#/components/responses/ValidationError" },
+          "403": { $ref: "#/components/responses/ForbiddenError" },
+          "404": { $ref: "#/components/responses/NotFoundError" },
+          "409": { $ref: "#/components/responses/ConflictError" },
+        },
       },
     },
     "/api/v1/{schoolSlug}/journals/{id}": {
@@ -1621,14 +3125,36 @@ export const openApiSpec = {
           required: true,
           content: { "application/json": { schema: { $ref: "#/components/schemas/UpdateJournalRequest" } } },
         },
-        responses: { "200": { description: "Jurnal diperbarui (beserta objek relasi)" } },
+        responses: {
+          "200": {
+            description: "Jurnal diperbarui (beserta objek relasi)",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    success: { type: "boolean", example: true },
+                    data: { $ref: "#/components/schemas/JournalDto" },
+                  },
+                },
+              },
+            },
+          },
+          "400": { $ref: "#/components/responses/ValidationError" },
+          "403": { $ref: "#/components/responses/ForbiddenError" },
+          "404": { $ref: "#/components/responses/NotFoundError" },
+        },
       },
       delete: {
         tags: ["Journals"],
         summary: "Hapus jurnal mengajar (teacher pemilik)",
         security: [{ bearerAuth: [] }],
         parameters: [{ $ref: "#/components/parameters/SchoolSlug" }, { $ref: "#/components/parameters/ResourceId" }],
-        responses: { "200": { description: "Jurnal dihapus", content: { "application/json": { schema: { $ref: "#/components/schemas/DeleteResult" } } } } },
+        responses: {
+          "200": { description: "Jurnal dihapus", content: { "application/json": { schema: { $ref: "#/components/schemas/DeleteResult" } } } },
+          "403": { $ref: "#/components/responses/ForbiddenError" },
+          "404": { $ref: "#/components/responses/NotFoundError" },
+        },
       },
     },
 
@@ -1645,7 +3171,24 @@ export const openApiSpec = {
           { name: "targetRole", in: "query", schema: { type: "string", enum: ["admin", "principal", "teacher", "student"] } },
           { name: "search", in: "query", schema: { type: "string" } },
         ],
-        responses: { "200": { description: "Daftar pengumuman" } },
+        responses: {
+          "200": {
+            description: "Daftar pengumuman",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    success: { type: "boolean", example: true },
+                    data: { type: "array", items: { $ref: "#/components/schemas/AnnouncementDto" } },
+                    meta: { $ref: "#/components/schemas/MetaPagination" },
+                  },
+                },
+              },
+            },
+          },
+          "400": { $ref: "#/components/responses/ValidationError" },
+        },
       },
       post: {
         tags: ["Announcements"],
@@ -1656,7 +3199,23 @@ export const openApiSpec = {
           required: true,
           content: { "application/json": { schema: { $ref: "#/components/schemas/CreateAnnouncementRequest" } } },
         },
-        responses: { "201": { description: "Pengumuman dibuat" } },
+        responses: {
+          "201": {
+            description: "Pengumuman dibuat",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    success: { type: "boolean", example: true },
+                    data: { $ref: "#/components/schemas/AnnouncementDto" },
+                  },
+                },
+              },
+            },
+          },
+          "400": { $ref: "#/components/responses/ValidationError" },
+        },
       },
     },
     "/api/v1/{schoolSlug}/announcements/{id}": {
@@ -1669,14 +3228,34 @@ export const openApiSpec = {
           required: true,
           content: { "application/json": { schema: { $ref: "#/components/schemas/UpdateAnnouncementRequest" } } },
         },
-        responses: { "200": { description: "Pengumuman diperbarui" } },
+        responses: {
+          "200": {
+            description: "Pengumuman diperbarui",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    success: { type: "boolean", example: true },
+                    data: { $ref: "#/components/schemas/AnnouncementDto" },
+                  },
+                },
+              },
+            },
+          },
+          "400": { $ref: "#/components/responses/ValidationError" },
+          "404": { $ref: "#/components/responses/NotFoundError" },
+        },
       },
       delete: {
         tags: ["Announcements"],
         summary: "Hapus pengumuman (admin, principal)",
         security: [{ bearerAuth: [] }],
         parameters: [{ $ref: "#/components/parameters/SchoolSlug" }, { $ref: "#/components/parameters/ResourceId" }],
-        responses: { "200": { description: "Pengumuman dihapus", content: { "application/json": { schema: { $ref: "#/components/schemas/DeleteResult" } } } } },
+        responses: {
+          "200": { description: "Pengumuman dihapus", content: { "application/json": { schema: { $ref: "#/components/schemas/DeleteResult" } } } },
+          "404": { $ref: "#/components/responses/NotFoundError" },
+        },
       },
     },
 
@@ -1690,7 +3269,72 @@ export const openApiSpec = {
           { $ref: "#/components/parameters/SchoolSlug" },
           { name: "date", in: "query", schema: { type: "string", example: "2026-12-25" } },
         ],
-        responses: { "200": { description: "Ringkasan dashboard" }, "403": { $ref: "#/components/responses/ForbiddenError" } },
+        responses: {
+          "200": {
+            description: "Ringkasan dashboard",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    success: { type: "boolean", example: true },
+                    data: {
+                      type: "object",
+                      properties: {
+                        timezone: { type: "string", example: "Asia/Jakarta" },
+                        date: { type: "string", example: "2026-12-25" },
+                        activeAcademicYear: {
+                          type: "object",
+                          nullable: true,
+                          properties: { id: { type: "string" }, year: { type: "string" }, activeSemester: { type: "string" } },
+                        },
+                        counts: {
+                          type: "object",
+                          properties: {
+                            totalStudents: { type: "integer" },
+                            activeStudents: { type: "integer" },
+                            totalTeachers: { type: "integer" },
+                            totalClasses: { type: "integer" },
+                            totalSubjects: { type: "integer" },
+                            totalSchedules: { type: "integer" },
+                            totalAnnouncements: { type: "integer" },
+                          },
+                        },
+                        attendanceToday: {
+                          type: "object",
+                          properties: {
+                            date: { type: "string" },
+                            hadir: { type: "integer" },
+                            izin: { type: "integer" },
+                            sakit: { type: "integer" },
+                            alpa: { type: "integer" },
+                            total: { type: "integer" },
+                          },
+                        },
+                        journalsToday: { type: "integer" },
+                        averageGrade: { type: "number", nullable: true },
+                        recentAnnouncements: {
+                          type: "array",
+                          items: {
+                            type: "object",
+                            properties: {
+                              id: { type: "string" },
+                              title: { type: "string" },
+                              targetRoles: { type: "array", items: { type: "string" } },
+                              publishedAt: { type: "string", format: "date-time" },
+                            },
+                          },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+          "400": { $ref: "#/components/responses/ValidationError" },
+          "403": { $ref: "#/components/responses/ForbiddenError" },
+        },
       },
     },
 
@@ -1701,7 +3345,62 @@ export const openApiSpec = {
         summary: "Portal agregat siswa (student)",
         security: [{ bearerAuth: [] }],
         parameters: [{ $ref: "#/components/parameters/SchoolSlug" }],
-        responses: { "200": { description: "Data portal siswa" }, "403": { $ref: "#/components/responses/ForbiddenError" } },
+        responses: {
+          "200": {
+            description: "Data portal siswa",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    success: { type: "boolean", example: true },
+                    data: {
+                      type: "object",
+                      properties: {
+                        profile: {
+                          type: "object",
+                          properties: {
+                            id: { type: "string" },
+                            nisn: { type: "string" },
+                            name: { type: "string" },
+                            gender: { type: "string", enum: ["L", "P"] },
+                            status: { type: "string", enum: ["active", "inactive"] },
+                          },
+                        },
+                        academicYear: {
+                          type: "object",
+                          nullable: true,
+                          properties: { id: { type: "string" }, year: { type: "string" }, activeSemester: { type: "string" } },
+                        },
+                        class: {
+                          type: "object",
+                          nullable: true,
+                          properties: { id: { type: "string" }, name: { type: "string" }, grade: { type: "string" }, major: { type: "string", nullable: true } },
+                        },
+                        schedules: { type: "array", items: { type: "object" } },
+                        attendanceSummary: {
+                          type: "object",
+                          properties: {
+                            hadir: { type: "integer" },
+                            izin: { type: "integer" },
+                            sakit: { type: "integer" },
+                            alpa: { type: "integer" },
+                            total: { type: "integer" },
+                          },
+                        },
+                        recentAttendances: { type: "array", items: { type: "object" } },
+                        grades: { type: "array", items: { type: "object" } },
+                        announcements: { type: "array", items: { type: "object" } },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+          "403": { $ref: "#/components/responses/ForbiddenError" },
+          "404": { $ref: "#/components/responses/NotFoundError" },
+        },
       },
     },
 
@@ -1719,7 +3418,51 @@ export const openApiSpec = {
           { name: "classId", in: "query", schema: { type: "string" } },
           { name: "day", in: "query", schema: { type: "string", enum: ["senin", "selasa", "rabu", "kamis", "jumat", "sabtu"] } },
         ],
-        responses: { "200": { description: "Daftar jadwal publik" }, "404": { $ref: "#/components/responses/NotFoundError" } },
+        responses: {
+          "200": {
+            description: "Daftar jadwal publik",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    success: { type: "boolean", example: true },
+                    data: {
+                      type: "array",
+                      items: {
+                        type: "object",
+                        properties: {
+                          semester: { type: "string", enum: ["ganjil", "genap"] },
+                          day: { type: "string", enum: ["senin", "selasa", "rabu", "kamis", "jumat", "sabtu"] },
+                          startTime: { type: "string", example: "07:30" },
+                          endTime: { type: "string", example: "09:30" },
+                          class: {
+                            type: "object",
+                            nullable: true,
+                            properties: { name: { type: "string" }, grade: { type: "string" }, major: { type: "string", nullable: true } },
+                          },
+                          subject: {
+                            type: "object",
+                            nullable: true,
+                            properties: { code: { type: "string" }, name: { type: "string" } },
+                          },
+                          teacher: {
+                            type: "object",
+                            nullable: true,
+                            properties: { name: { type: "string" } },
+                          },
+                        },
+                      },
+                    },
+                    meta: { $ref: "#/components/schemas/MetaPagination" },
+                  },
+                },
+              },
+            },
+          },
+          "400": { $ref: "#/components/responses/ValidationError" },
+          "404": { $ref: "#/components/responses/NotFoundError" },
+        },
       },
     },
   },
