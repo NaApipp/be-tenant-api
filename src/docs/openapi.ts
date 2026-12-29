@@ -35,6 +35,7 @@ export const openApiSpec = {
     { name: "Schedules", description: "Manajemen & daftar jadwal pelajaran" },
     { name: "Attendances", description: "Absensi harian siswa per kelas" },
     { name: "Grades", description: "Nilai siswa (tugas, UTS, UAS)" },
+    { name: "Report Cards", description: "E-Rapor (submit guru mapel, validasi wali kelas, teruskan ke TU, cetak, dan akses siswa)" },
     { name: "Journals", description: "Jurnal mengajar guru" },
     { name: "Announcements", description: "Pengumuman sekolah berbasis target role" },
     { name: "Principal", description: "Ringkasan dashboard kepala sekolah" },
@@ -397,6 +398,72 @@ export const openApiSpec = {
         properties: {
           type: { type: "string", enum: ["tugas", "uts", "uas"] },
           score: { type: "number", minimum: 0, maximum: 100 },
+        },
+      },
+      SubmitReportCardSubjectRequest: {
+        type: "object",
+        required: ["classId", "subjectId"],
+        properties: {
+          classId: { type: "string" },
+          subjectId: { type: "string" },
+          academicYearId: { type: "string" },
+          semester: { type: "string", enum: ["ganjil", "genap"] },
+          weights: {
+            type: "object",
+            required: ["tugas", "uts", "uas"],
+            properties: {
+              tugas: { type: "number", minimum: 0, maximum: 1, example: 0.3 },
+              uts: { type: "number", minimum: 0, maximum: 1, example: 0.35 },
+              uas: { type: "number", minimum: 0, maximum: 1, example: 0.35 },
+            },
+          },
+          descriptions: {
+            type: "array",
+            items: {
+              type: "object",
+              required: ["studentId", "description"],
+              properties: {
+                studentId: { type: "string" },
+                description: { type: "string", maxLength: 500 },
+              },
+            },
+          },
+        },
+      },
+      HomeroomValidateReportCardRequest: {
+        type: "object",
+        required: ["classId"],
+        properties: {
+          classId: { type: "string" },
+          academicYearId: { type: "string" },
+          semester: { type: "string", enum: ["ganjil", "genap"] },
+          studentNotes: {
+            type: "array",
+            items: {
+              type: "object",
+              required: ["studentId", "homeroomNotes"],
+              properties: {
+                studentId: { type: "string" },
+                homeroomNotes: { type: "string", maxLength: 1000 },
+              },
+            },
+          },
+        },
+      },
+      HomeroomForwardReportCardRequest: {
+        type: "object",
+        required: ["classId"],
+        properties: {
+          classId: { type: "string" },
+          academicYearId: { type: "string" },
+          semester: { type: "string", enum: ["ganjil", "genap"] },
+        },
+      },
+      PrintClassReportCardsRequest: {
+        type: "object",
+        properties: {
+          academicYearId: { type: "string" },
+          semester: { type: "string", enum: ["ganjil", "genap"] },
         },
       },
       CreateJournalRequest: {
@@ -1156,6 +1223,127 @@ export const openApiSpec = {
         security: [{ bearerAuth: [] }],
         parameters: [{ $ref: "#/components/parameters/SchoolSlug" }, { $ref: "#/components/parameters/ResourceId" }],
         responses: { "200": { description: "Nilai dihapus", content: { "application/json": { schema: { $ref: "#/components/schemas/DeleteResult" } } } } },
+      },
+    },
+
+    // 11b. Report Cards (E-Rapor)
+    "/api/v1/{schoolSlug}/report-cards/submit-subject": {
+      post: {
+        tags: ["Report Cards"],
+        summary: "Kirim nilai mapel ke wali kelas (teacher pengampu)",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ $ref: "#/components/parameters/SchoolSlug" }],
+        requestBody: {
+          required: true,
+          content: { "application/json": { schema: { $ref: "#/components/schemas/SubmitReportCardSubjectRequest" } } },
+        },
+        responses: { "200": { description: "Nilai mapel berhasil dikirim ke wali kelas" }, "403": { $ref: "#/components/responses/ForbiddenError" } },
+      },
+    },
+    "/api/v1/{schoolSlug}/report-cards/homeroom/submissions": {
+      get: {
+        tags: ["Report Cards"],
+        summary: "Lihat status submission nilai mapel untuk kelas wali (teacher wali kelas)",
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { $ref: "#/components/parameters/SchoolSlug" },
+          { name: "classId", in: "query", schema: { type: "string" } },
+          { name: "academicYearId", in: "query", schema: { type: "string" } },
+          { name: "semester", in: "query", schema: { type: "string", enum: ["ganjil", "genap"] } },
+        ],
+        responses: { "200": { description: "Daftar status submission mapel per kelas" }, "403": { $ref: "#/components/responses/ForbiddenError" } },
+      },
+    },
+    "/api/v1/{schoolSlug}/report-cards/homeroom/validate": {
+      post: {
+        tags: ["Report Cards"],
+        summary: "Validasi nilai mapel & rekap absensi oleh wali kelas (teacher wali kelas)",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ $ref: "#/components/parameters/SchoolSlug" }],
+        requestBody: {
+          required: true,
+          content: { "application/json": { schema: { $ref: "#/components/schemas/HomeroomValidateReportCardRequest" } } },
+        },
+        responses: { "200": { description: "E-Rapor kelas berhasil divalidasi" }, "403": { $ref: "#/components/responses/ForbiddenError" } },
+      },
+    },
+    "/api/v1/{schoolSlug}/report-cards/homeroom/forward-to-tu": {
+      post: {
+        tags: ["Report Cards"],
+        summary: "Teruskan E-Rapor kelas yang sudah divalidasi ke TU (teacher wali kelas)",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ $ref: "#/components/parameters/SchoolSlug" }],
+        requestBody: {
+          required: true,
+          content: { "application/json": { schema: { $ref: "#/components/schemas/HomeroomForwardReportCardRequest" } } },
+        },
+        responses: { "200": { description: "E-Rapor kelas berhasil diteruskan ke TU" }, "403": { $ref: "#/components/responses/ForbiddenError" } },
+      },
+    },
+    "/api/v1/{schoolSlug}/report-cards": {
+      get: {
+        tags: ["Report Cards"],
+        summary: "List E-Rapor (admin/TU, principal, teacher wali kelas)",
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { $ref: "#/components/parameters/SchoolSlug" },
+          { $ref: "#/components/parameters/PageQuery" },
+          { $ref: "#/components/parameters/LimitQuery" },
+          { name: "classId", in: "query", schema: { type: "string" } },
+          { name: "academicYearId", in: "query", schema: { type: "string" } },
+          { name: "semester", in: "query", schema: { type: "string", enum: ["ganjil", "genap"] } },
+          { name: "status", in: "query", schema: { type: "string", enum: ["validated", "forwarded_to_tu", "published"] } },
+          { name: "studentId", in: "query", schema: { type: "string" } },
+          { name: "search", in: "query", schema: { type: "string" } },
+        ],
+        responses: { "200": { description: "Daftar E-Rapor" } },
+      },
+    },
+    "/api/v1/{schoolSlug}/report-cards/my": {
+      get: {
+        tags: ["Report Cards"],
+        summary: "Akses E-Rapor milik siswa yang sudah diterbitkan (student)",
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { $ref: "#/components/parameters/SchoolSlug" },
+          { name: "academicYearId", in: "query", schema: { type: "string" } },
+          { name: "semester", in: "query", schema: { type: "string", enum: ["ganjil", "genap"] } },
+        ],
+        responses: { "200": { description: "Daftar E-Rapor siswa yang sudah berstatus published" } },
+      },
+    },
+    "/api/v1/{schoolSlug}/report-cards/{id}": {
+      get: {
+        tags: ["Report Cards"],
+        summary: "Detail E-Rapor (admin, principal, teacher wali kelas, student)",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ $ref: "#/components/parameters/SchoolSlug" }, { $ref: "#/components/parameters/ResourceId" }],
+        responses: { "200": { description: "Detail lengkap E-Rapor" }, "403": { $ref: "#/components/responses/ForbiddenError" } },
+      },
+    },
+    "/api/v1/{schoolSlug}/report-cards/{id}/print": {
+      post: {
+        tags: ["Report Cards"],
+        summary: "Cetak E-Rapor per siswa oleh TU & terbitkan ke siswa (admin)",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ $ref: "#/components/parameters/SchoolSlug" }, { $ref: "#/components/parameters/ResourceId" }],
+        responses: { "200": { description: "Payload JSON E-Rapor siap cetak" }, "409": { description: "E-Rapor belum diteruskan ke TU" } },
+      },
+    },
+    "/api/v1/{schoolSlug}/report-cards/class/{classId}/print": {
+      post: {
+        tags: ["Report Cards"],
+        summary: "Cetak massal E-Rapor satu kelas oleh TU & terbitkan ke siswa (admin)",
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { $ref: "#/components/parameters/SchoolSlug" },
+          { name: "classId", in: "path", required: true, schema: { type: "string" } },
+        ],
+        requestBody: {
+          required: false,
+          content: { "application/json": { schema: { $ref: "#/components/schemas/PrintClassReportCardsRequest" } } },
+        },
+        responses: { "200": { description: "Daftar payload JSON E-Rapor siap cetak untuk satu kelas" } },
       },
     },
 
