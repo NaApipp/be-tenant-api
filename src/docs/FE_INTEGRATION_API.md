@@ -499,6 +499,28 @@ Endpoint ini **tidak** menggunakan prefix `/:schoolSlug`. Data user diambil dari
   }
   ```
 
+---
+
+### 6.17 School Profile (`/school-profile`) — Role: `super_service`
+
+> Menggunakan access token dari `POST /api/super-service/auth/login` (`role: "super_service"`).
+
+#### `GET /school-profile`
+- Mengambil dokumen `school_profile` (termasuk `fotoProfile`, `visi`, `misi`) dari database tenant `:schoolSlug`.
+
+#### `PUT /school-profile` (atau `PATCH`)
+- **Body (JSON):** minimal 1 field dari `visi` (string) atau `misi` (string atau array of string).
+  ```json
+  {
+    "visi": "Menjadi sekolah unggul berkarakter.",
+    "misi": ["Meningkatkan mutu pembelajaran", "Membangun karakter siswa"]
+  }
+  ```
+
+#### `POST /school-profile/foto` (atau `PUT` / `PATCH`)
+- Upload gambar (`multipart/form-data`, field `fotoProfile` atau `file`, maks 2 MB, format `.jpg`, `.jpeg`, `.png`, `.webp`).
+- File otomatis dikonversi menjadi Base64 Data URL dan disimpan pada field `fotoProfile` di collection `school_profile`.
+
 #### `POST /academic-years`
 - **Body:**
   - `year`: string format `YYYY/YYYY` (wajib, contoh `"2026/2027"`)
@@ -1057,6 +1079,28 @@ Endpoint ini **tidak** menggunakan prefix `/:schoolSlug`. Data user diambil dari
     "meta": { "page": 1, "limit": 20, "total": 1 }
   }
   ```
+
+---
+
+### 6.17 School Profile (`/school-profile`) — Role: `super_service`
+
+> Menggunakan access token dari `POST /api/super-service/auth/login` (`role: "super_service"`).
+
+#### `GET /school-profile`
+- Mengambil dokumen `school_profile` (termasuk `fotoProfile`, `visi`, `misi`) dari database tenant `:schoolSlug`.
+
+#### `PUT /school-profile` (atau `PATCH`)
+- **Body (JSON):** minimal 1 field dari `visi` (string) atau `misi` (string atau array of string).
+  ```json
+  {
+    "visi": "Menjadi sekolah unggul berkarakter.",
+    "misi": ["Meningkatkan mutu pembelajaran", "Membangun karakter siswa"]
+  }
+  ```
+
+#### `POST /school-profile/foto` (atau `PUT` / `PATCH`)
+- Upload gambar (`multipart/form-data`, field `fotoProfile` atau `file`, maks 2 MB, format `.jpg`, `.jpeg`, `.png`, `.webp`).
+- File otomatis dikonversi menjadi Base64 Data URL dan disimpan pada field `fotoProfile` di collection `school_profile`.
 
 ---
 
