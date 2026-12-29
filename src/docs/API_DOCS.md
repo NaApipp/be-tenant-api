@@ -58,16 +58,6 @@
 | `POST` | `/auth/first-login-change` | Login (semua role) | Ganti password pertama kali (`mustSetPassword`) |
 | `GET` | `/auth/me` | Login (semua role) | Informasi user yang sedang login |
 
-### 1b. Super Service Auth (`/api/v1/super-service/auth` — Non-Tenant)
-> Endpoint ini berada di luar prefix `/:schoolSlug`, mengambil data user dari `DB_DASHBOARD_ADMIN` collection `vendor_admin`, dan **hanya mengizinkan user dengan `role: "super_service"`**.
-
-| Method | Endpoint | Auth / Role | Keterangan |
-|---|---|---|---|
-| `POST` | `/api/v1/super-service/auth/login` | Publik (khusus `super_service`) | Login dengan `username` atau `email` + `password`; mengembalikan `user` dan `token` (`403` jika role bukan `super_service`) |
-| `POST` | `/api/v1/super-service/auth/logout` | Publik | Logout dan menghapus cookie `token` |
-| `GET` | `/api/v1/super-service/auth/me` | Login (`super_service`) | Mengambil profil user `super_service` dari JWT |
-| `POST` | `/api/v1/super-service/auth/change-password` | Login (`super_service`) | Mengubah password akun `vendor_admin` (`oldPassword`, `newPassword` min 6 karakter) |
-
 ### 2. Academic Years (`/academic-years`)
 | Method | Endpoint | Auth / Role | Keterangan |
 |---|---|---|---|
@@ -89,6 +79,9 @@
 |---|---|---|---|
 | `GET` | `/teachers` | `admin` | List guru |
 | `POST` | `/teachers` | `admin` | Tambah guru |
+| `GET` | `/teachers/import/template` | `admin` | Download template Excel (`.xlsx`) import guru |
+| `POST` | `/teachers/import` | `admin` | Upload Excel/CSV (`multipart/form-data`, field `file`), partial success, maks 500 baris |
+| `POST` | `/teachers/bulk` | `admin` | Import massal via JSON `{ teachers: [...] }`, partial success, maks 500 baris |
 | `GET` | `/teachers/:id` | `admin` | Detail guru |
 | `PATCH` | `/teachers/:id` | `admin` | Ubah data guru |
 | `DELETE` | `/teachers/:id` | `admin` | Hapus guru |
@@ -97,20 +90,23 @@
 | Method | Endpoint | Auth / Role | Keterangan |
 |---|---|---|---|
 | `GET` | `/students` | `admin` | List siswa |
-| `POST` | `/students` | `admin` | Tambah siswa |
+| `POST` | `/students` | `admin` | Tambah siswa (mendukung biodata lengkap opsional: `birthPlace`, `religion`, `childOrder`, `familyStatus`, `address`, `phone`, `admission`, `previousEducation`, `parents`, `guardian`) |
+| `GET` | `/students/import/template` | `admin` | Download template Excel (`.xlsx`) import siswa |
+| `POST` | `/students/import` | `admin` | Upload Excel/CSV (`multipart/form-data`, field `file`), partial success, maks 500 baris |
+| `POST` | `/students/bulk` | `admin` | Import massal via JSON `{ students: [...] }`, partial success, maks 500 baris |
 | `GET` | `/students/:id` | `admin` | Detail siswa |
-| `PATCH` | `/students/:id` | `admin` | Ubah data siswa |
+| `PATCH` | `/students/:id` | `admin` | Ubah data & biodata siswa |
 | `DELETE` | `/students/:id` | `admin` | Hapus siswa |
 
 ### 6. Classes (`/classes`)
 | Method | Endpoint | Auth / Role | Keterangan |
 |---|---|---|---|
-| `GET` | `/classes` | `admin` | List kelas |
+| `GET` | `/classes` | `admin`, `teacher` | List kelas (`teacher` hanya melihat kelas yang diwalikan atau diajar) |
 | `POST` | `/classes` | `admin` | Tambah kelas |
 | `PATCH` | `/classes/:id` | `admin` | Ubah data kelas |
 | `DELETE` | `/classes/:id` | `admin` | Hapus kelas (ditolak jika masih ada siswa terdaftar) |
 | `PUT` | `/classes/:id/homeroom` | `admin` | Set / hapus wali kelas (`homeroomTeacherId`) |
-| `GET` | `/classes/:id/students` | `admin` | List siswa dalam kelas |
+| `GET` | `/classes/:id/students` | `admin`, `teacher` | List siswa dalam kelas (`teacher` hanya kelas yang diwalikan atau diajar) |
 | `POST` | `/classes/:id/students` | `admin` | Daftarkan siswa massal ke kelas (`enrollments`) |
 
 ### 7. Accounts (`/accounts`)
@@ -153,6 +149,21 @@
 | `PATCH` | `/grades/:id` | `teacher` | Ubah `type` / `score` (khusus guru pengampu sesuai jadwal). |
 | `DELETE` | `/grades/:id` | `teacher` | Hapus nilai (khusus guru pengampu sesuai jadwal). |
 
+### 11b. E-Rapor (`/report-cards`)
+| Method | Endpoint | Auth / Role | Query / Aturan Penting |
+|---|---|---|---|
+| `POST` | `/report-cards/submit-subject` | `teacher` | Guru mapel kirim nilai mapel ke wali kelas (`classId`, `subjectId`, opsional `academicYearId`, `semester`, `weights`, `descriptions`). Menghitung otomatis nilai akhir & predikat dari `grades` (`tugas`, `uts`, `uas`). |
+| `GET` | `/report-cards/homeroom/submissions` | `teacher` (wali kelas) | Wali kelas melihat status pengiriman nilai tiap mapel terjadwal di kelasnya (`pending`, `submitted`, `validated`). Query: `classId`, `academicYearId`, `semester`. |
+| `POST` | `/report-cards/homeroom/validate` | `teacher` (wali kelas) | Wali kelas memvalidasi nilai mapel yang masuk (`classId`, opsional `academicYearId`, `semester`, `studentNotes`). Menghitung rekap absensi otomatis (`hadir`, `izin`, `sakit`, `alpa`) dan membuat E-Rapor berstatus `validated`. |
+| `POST` | `/report-cards/homeroom/forward-to-tu` | `teacher` (wali kelas) | Wali kelas meneruskan E-Rapor kelas berstatus `validated` ke TU (`forwarded_to_tu`). |
+| `GET` | `/report-cards/settings` | `admin`, `principal`, `teacher` | Ambil pengaturan administrasi pengesahan rapor sekolah (tempat/tanggal pengesahan, jabatan, nama, NIP, dan TTD kepala sekolah). |
+| `PUT` | `/report-cards/settings` | `admin`, `principal` | Simpan/perbarui pengaturan administrasi pengesahan rapor sekolah. |
+| `GET` | `/report-cards` | `admin` (TU), `principal`, `teacher` | List E-Rapor. Query: `page`, `limit`, `classId`, `academicYearId`, `semester`, `status` (`validated`, `forwarded_to_tu`, `published`), `studentId`, `search`. `teacher` hanya melihat kelas wali-nya. |
+| `GET` | `/report-cards/my` | `student` | Siswa melihat daftar E-Rapor miliknya yang sudah berstatus `published`. Query: `academicYearId`, `semester`. |
+| `GET` | `/report-cards/:id` | `admin`, `principal`, `teacher`, `student` | Detail E-Rapor per ID (`student` hanya miliknya yang berstatus `published`; `teacher` hanya kelas wali-nya). |
+| `POST` | `/report-cards/:id/print` | `teacher` (wali kelas) | Wali kelas mencetak E-Rapor siswa (bisa langsung setelah `validate`), menambah `printCount`, mengubah status ke `published`, dan mengembalikan JSON siap cetak lengkap dengan biodata siswa & administrasi pengesahan. |
+| `POST` | `/report-cards/class/:classId/print` | `teacher` (wali kelas) | Wali kelas mencetak massal semua E-Rapor dalam kelas yang diampunya. Body opsional: `academicYearId`, `semester`, serta override administrasi pengesahan. |
+
 ### 12. Journals (`/journals`)
 | Method | Endpoint | Auth / Role | Query / Aturan Penting |
 |---|---|---|---|
@@ -183,13 +194,6 @@
 | Method | Endpoint | Auth / Role | Query / Aturan Penting |
 |---|---|---|---|
 | `GET` | `/public/schedule` | Publik (tanpa login) | Query: `page`, `limit`, `academicYearId`, `semester`, `classId`, `day`. Default tahun ajaran & semester aktif. **Tidak memuat** data siswa, NIP, email, tanggal lahir, atau ID akun. |
-
-### 17. School Profile (`/school-profile`)
-| Method | Endpoint | Auth / Role | Query / Aturan Penting |
-|---|---|---|---|
-| `GET` | `/school-profile` | `super_service` | Mengambil data `school_profile` (termasuk `fotoProfile`, `visi`, `misi`) dari DB tenant sekolah `:schoolSlug`. |
-| `PUT` / `PATCH` | `/school-profile` | `super_service` | Simpan/perbarui `visi` (string) dan/atau `misi` (string atau array of string) pada collection `school_profile`. |
-| `POST` / `PUT` / `PATCH` | `/school-profile/foto` | `super_service` | Upload file gambar (`multipart/form-data`, field `fotoProfile` atau `file`, maks 2 MB, `.jpg`/`.jpeg`/`.png`/`.webp`), disimpan sebagai Base64 Data URL pada field `fotoProfile` di collection `school_profile`. |
 
 ---
 

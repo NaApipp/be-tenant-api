@@ -132,6 +132,12 @@ Role yang tersedia: `admin`, `principal`, `teacher`, `student`, plus endpoint `P
 | **Attendances** | `POST /attendances`, `PATCH /attendances/:id` | ✅ | ❌ | ✅ (wali kelas) | ❌ | ❌ |
 | **Grades** | `GET /grades` | ✅ (all) | ✅ (all) | ✅ (yg diajar) | ✅ (miliknya) | ❌ |
 | **Grades** | `POST`, `PATCH`, `DELETE /grades` | ❌ | ❌ | ✅ (yg diajar) | ❌ | ❌ |
+| **E-Rapor** | `POST /report-cards/submit-subject` | ❌ | ❌ | ✅ (yg diajar) | ❌ | ❌ |
+| **E-Rapor** | `GET /homeroom/submissions`, `POST /homeroom/validate`, `POST /homeroom/forward-to-tu` | ❌ | ❌ | ✅ (wali kelas) | ❌ | ❌ |
+| **E-Rapor** | `GET /report-cards`, `GET /report-cards/:id` | ✅ (all) | ✅ (all) | ✅ (wali kelas) | ✅ (`published`) | ❌ |
+| **E-Rapor** | `GET /report-cards/my` | ❌ | ❌ | ❌ | ✅ (`published`) | ❌ |
+| **E-Rapor** | `GET /report-cards/settings`, `PUT /report-cards/settings` | ✅ (`GET`/`PUT`) | ✅ (`GET`/`PUT`) | ✅ (`GET`) | ❌ | ❌ |
+| **E-Rapor** | `POST /report-cards/:id/print`, `POST /report-cards/class/:classId/print` | ❌ | ❌ | ✅ (wali kelas) | ❌ | ❌ |
 | **Journals** | `GET /journals` | ✅ (all) | ✅ (all) | ✅ (miliknya) | ❌ | ❌ |
 | **Journals** | `POST`, `PATCH`, `DELETE /journals` | ❌ | ❌ | ✅ (miliknya) | ❌ | ❌ |
 | **Announcements** | `GET /announcements` | ✅ (all) | ✅ (all) | ✅ (filtered) | ✅ (filtered) | ❌ |
@@ -405,78 +411,6 @@ Seluruh path di bawah relatif terhadap `/api/v1/:schoolSlug`.
 
 ---
 
-### 6.1b Super Service Auth (`/api/v1/super-service/auth` — Non-Tenant)
-Endpoint ini **tidak** menggunakan prefix `/:schoolSlug`. Data user diambil dari `DB_DASHBOARD_ADMIN` collection `vendor_admin`, dan hanya user dengan `role: "super_service"` yang diizinkan masuk.
-
-#### `POST /api/v1/super-service/auth/login` (Publik — Khusus `super_service`)
-- **Body** (isi minimal salah satu `username` atau `email`):
-  ```json
-  {
-    "username": "super_admin",
-    "password": "password123"
-  }
-  ```
-- **Response `200`:**
-  ```json
-  {
-    "success": true,
-    "message": "Login berhasil",
-    "user": {
-      "_id": "6b2e5bc6507a1a9b1bfe4fa9",
-      "username": "super_admin",
-      "email": "super@vendor.id",
-      "fullName": "Super Service Admin",
-      "role": "super_service"
-    },
-    "token": "<jwt_token>"
-  }
-  ```
-- **Error:**
-  - `400`: `username`/`email` atau `password` tidak diisi / format email tidak valid.
-  - `401`: `Username atau password salah.`
-  - `403`: `Akses ditolak. Hanya user dengan role super_service yang dapat login.`
-
-#### `POST /api/v1/super-service/auth/logout` (Publik)
-- **Response `200`:**
-  ```json
-  {
-    "success": true,
-    "message": "Logout berhasil."
-  }
-  ```
-
-#### `GET /api/v1/super-service/auth/me` (Header: `Authorization: Bearer <token>`)
-- **Response `200`:**
-  ```json
-  {
-    "success": true,
-    "user": {
-      "_id": "6b2e5bc6507a1a9b1bfe4fa9",
-      "username": "super_admin",
-      "fullName": "Super Service Admin",
-      "role": "super_service"
-    }
-  }
-  ```
-
-#### `POST /api/v1/super-service/auth/change-password` (Header: `Authorization: Bearer <token>`)
-- **Body:**
-  ```json
-  {
-    "oldPassword": "password123",
-    "newPassword": "passwordBaru123"
-  }
-  ```
-- **Response `200`:**
-  ```json
-  {
-    "success": true,
-    "message": "Password berhasil diubah, silakan login ulang."
-  }
-  ```
-
----
-
 ### 6.2 Academic Years (`/academic-years`) — Role: `admin`
 
 #### `GET /academic-years`
@@ -498,28 +432,6 @@ Endpoint ini **tidak** menggunakan prefix `/:schoolSlug`. Data user diambil dari
     "meta": { "page": 1, "limit": 20, "total": 1 }
   }
   ```
-
----
-
-### 6.17 School Profile (`/school-profile`) — Role: `super_service`
-
-> Menggunakan access token dari `POST /api/super-service/auth/login` (`role: "super_service"`).
-
-#### `GET /school-profile`
-- Mengambil dokumen `school_profile` (termasuk `fotoProfile`, `visi`, `misi`) dari database tenant `:schoolSlug`.
-
-#### `PUT /school-profile` (atau `PATCH`)
-- **Body (JSON):** minimal 1 field dari `visi` (string) atau `misi` (string atau array of string).
-  ```json
-  {
-    "visi": "Menjadi sekolah unggul berkarakter.",
-    "misi": ["Meningkatkan mutu pembelajaran", "Membangun karakter siswa"]
-  }
-  ```
-
-#### `POST /school-profile/foto` (atau `PUT` / `PATCH`)
-- Upload gambar (`multipart/form-data`, field `fotoProfile` atau `file`, maks 2 MB, format `.jpg`, `.jpeg`, `.png`, `.webp`).
-- File otomatis dikonversi menjadi Base64 Data URL dan disimpan pada field `fotoProfile` di collection `school_profile`.
 
 #### `POST /academic-years`
 - **Body:**
@@ -611,6 +523,18 @@ Endpoint ini **tidak** menggunakan prefix `/:schoolSlug`. Data user diambil dari
 #### `DELETE /teachers/:id`
 - **Response `200`:** `{ "success": true, "data": { "deleted": true, "id": "..." } }`
 
+#### `GET /teachers/import/template`
+- Mengunduh file `.xlsx` template import guru (`nip`, `email`, `name`, `tanggal_lahir`, `subjects`).
+
+#### `POST /teachers/import`
+- Upload file `.xlsx`, `.xls`, atau `.csv` (`multipart/form-data` dengan field `file`, maks 4 MB / 500 baris).
+- Kolom `subjects` dapat diisi kode atau nama mata pelajaran dipisahkan koma (misal `"MTK01, FIS01"`), otomatis dicocokkan ke `subjectIds`.
+- **Response `200` (Partial Success):** `{ totalRows, successCount, failedCount, inserted, errors: [{ row, identifier, message }] }`.
+
+#### `POST /teachers/bulk`
+- **Body:** `{ "teachers": [...] }` (maks 500 item; mendukung `subjectIds` maupun `subjects` berupa array kode/nama mapel).
+- **Response `200`:** format sama dengan `/teachers/import`.
+
 ---
 
 ### 6.5 Students (`/students`) — Role: `admin`
@@ -628,22 +552,66 @@ Endpoint ini **tidak** menggunakan prefix `/:schoolSlug`. Data user diambil dari
     "name": "Andi Pratama",
     "gender": "L",
     "status": "active",
-    "tanggal_lahir": "101008"
+    "tanggal_lahir": "101008",
+    "birthPlace": "Jakarta",
+    "religion": "Islam",
+    "childOrder": 1,
+    "familyStatus": "Anak Kandung",
+    "address": "Jl. Merdeka No. 10",
+    "phone": "081234567890",
+    "admission": {
+      "className": "X IPA 1",
+      "acceptedDate": "2026-07-15",
+      "semester": "ganjil"
+    },
+    "previousEducation": {
+      "schoolName": "SMPN 1 Jakarta",
+      "schoolAddress": "Jl. Pendidikan No. 1",
+      "certificateYear": "2026",
+      "certificateNumber": "DN-01/SMP/00123",
+      "skhunYear": "2026",
+      "skhunNumber": "SKHUN-00123"
+    },
+    "parents": {
+      "fatherName": "Ahmad Santoso",
+      "motherName": "Siti Aminah",
+      "address": "Jl. Merdeka No. 10",
+      "phone": "081298765432",
+      "fatherOccupation": "Wiraswasta",
+      "motherOccupation": "Ibu Rumah Tangga"
+    },
+    "guardian": {
+      "name": "",
+      "address": "",
+      "phone": "",
+      "occupation": ""
+    }
   }
   ```
-  - `gender`: `"L" | "P"`
-  - `status`: `"active" | "inactive"` (default `"active"`)
-  - `tanggal_lahir`: 6 digit `ddmmyy`
-- **Response `201`:** objek student (termasuk `id` dan `userId`).
+  - Field wajib: `nisn`, `name`, `gender` (`"L" | "P"`), `tanggal_lahir` (6 digit `ddmmyy`).
+  - Field opsional: `status` (default `"active"`), `birthPlace`, `religion`, `childOrder`, `familyStatus`, `address`, `phone`, `admission`, `previousEducation`, `parents`, `guardian`.
+- **Response `201`:** objek student lengkap (termasuk `id`, `userId`, dan seluruh field biodata).
 
 #### `GET /students/:id`
-- **Response `200`:** detail siswa.
+- **Response `200`:** detail siswa beserta biodata lengkap.
 
 #### `PATCH /students/:id`
-- **Body:** minimal 1 field dari `nisn`, `name`, `gender`, `status`, `tanggal_lahir`.
+- **Body:** minimal 1 field dari `nisn`, `name`, `gender`, `status`, `tanggal_lahir`, atau field biodata opsional (`birthPlace`, `religion`, `childOrder`, `familyStatus`, `address`, `phone`, `admission`, `previousEducation`, `parents`, `guardian`).
 
 #### `DELETE /students/:id`
 - **Response `200`:** `{ "success": true, "data": { "deleted": true, "id": "..." } }`
+
+#### `GET /students/import/template`
+- Mengunduh file `.xlsx` template import siswa beserta seluruh kolom biodata lengkap rapor.
+
+#### `POST /students/import`
+- Upload file `.xlsx`, `.xls`, atau `.csv` (`multipart/form-data` dengan field `file`, maks 4 MB / 500 baris).
+- Mendukung `tanggal_lahir` format `ddmmyy`, `YYYY-MM-DD`, maupun `DD/MM/YYYY`.
+- **Response `200` (Partial Success):** `{ totalRows, successCount, failedCount, inserted, errors: [{ row, identifier, message }] }`.
+
+#### `POST /students/bulk`
+- **Body:** `{ "students": [...] }` (maks 500 item).
+- **Response `200`:** format sama dengan `/students/import`.
 
 ---
 
@@ -900,6 +868,79 @@ Endpoint ini **tidak** menggunakan prefix `/:schoolSlug`. Data user diambil dari
 
 ---
 
+### 6.11b E-Rapor (`/report-cards`)
+
+Flow E-Rapor: **Guru Mapel** (`submit-subject`) → **Wali Kelas** (`homeroom/validate` → langsung cetak `print` atau arsip `homeroom/forward-to-tu`) → **Siswa** (`GET /report-cards/my` setelah `published`).
+
+> **Biodata Siswa Lengkap:** Endpoint `POST/PATCH /students` mendukung field opsional biodata lengkap rapor (`birthPlace`, `religion`, `childOrder`, `familyStatus`, `address`, `phone`, `admission`, `previousEducation`, `parents`, `guardian`) yang otomatis ikut disertakan pada payload E-Rapor.
+
+#### `POST /report-cards/submit-subject` — Role: `teacher`
+Mengirim nilai mapel untuk satu kelas & semester ke wali kelas. Nilai `tugas`, `uts`, `uas` diambil otomatis dari `grades`, dihitung rata-rata berbobot (default `tugas: 0.3, uts: 0.35, uas: 0.35`) beserta predikat (`A`/`B`/`C`/`D`).
+- **Body:**
+  ```json
+  {
+    "classId": "6b2e5bc8507a1a9b1bfe4fb9",
+    "subjectId": "6b2e5bc7507a1a9b1bfe4faf",
+    "academicYearId": "6b2e5bc6507a1a9b1bfe4fa9",
+    "semester": "ganjil",
+    "weights": { "tugas": 0.3, "uts": 0.35, "uas": 0.35 },
+    "descriptions": [
+      { "studentId": "6b2e5bc9507a1a9b1bfe4fbe", "description": "Sangat baik dalam pemecahan masalah." }
+    ]
+  }
+  ```
+  *(Field `academicYearId`, `semester`, `weights`, dan `descriptions` bersifat opsional; jika tahun ajaran/semester dikosongkan, otomatis memakai tahun ajaran & semester aktif.)*
+
+#### `GET /report-cards/homeroom/submissions` — Role: `teacher` (Wali Kelas)
+- **Query:** `classId?`, `academicYearId?`, `semester?`
+- Menampilkan daftar seluruh mata pelajaran terjadwal di kelas wali beserta status pengiriman guru mapel (`pending` / `submitted` / `validated`) dan rincian nilainya.
+
+#### `POST /report-cards/homeroom/validate` — Role: `teacher` (Wali Kelas)
+- **Body:**
+  ```json
+  {
+    "classId": "6b2e5bc8507a1a9b1bfe4fb9",
+    "academicYearId": "6b2e5bc6507a1a9b1bfe4fa9",
+    "semester": "ganjil",
+    "studentNotes": [
+      { "studentId": "6b2e5bc9507a1a9b1bfe4fbe", "homeroomNotes": "Pertahankan prestasi belajarmu." }
+    ]
+  }
+  ```
+- Mengagregasi nilai semua mapel yang sudah disubmit + rekap absensi otomatis (`hadir`, `izin`, `sakit`, `alpa`) per siswa, dan menyimpan dokumen E-Rapor berstatus `validated`.
+
+#### `POST /report-cards/homeroom/forward-to-tu` — Role: `teacher` (Wali Kelas)
+- **Body:** `{ "classId": "...", "academicYearId?": "...", "semester?": "..." }`
+- Meneruskan E-Rapor kelas berstatus `validated` ke TU (`status` berubah menjadi `forwarded_to_tu`).
+
+#### `GET /report-cards` — Role: `admin` (TU), `principal`, `teacher`
+- **Query:** `page`, `limit`, `classId`, `academicYearId`, `semester`, `status` (`validated|forwarded_to_tu|published`), `studentId`, `search`
+- `teacher` hanya melihat E-Rapor kelas yang diampunya sebagai wali kelas.
+
+#### `GET /report-cards/my` — Role: `student`
+- **Query:** `academicYearId?`, `semester?`
+- Mengembalikan daftar E-Rapor milik siswa yang sudah berstatus `published` (lengkap dengan data sekolah, kelas, wali kelas, nilai mapel, rata-rata, rekap absensi, dan catatan wali kelas).
+
+#### `GET /report-cards/:id` — Role: `admin`, `principal`, `teacher`, `student`
+- Detail E-Rapor per ID. Siswa hanya dapat mengakses miliknya sendiri jika berstatus `published`.
+
+#### `GET /report-cards/settings` — Role: `admin`, `principal`, `teacher`
+Mengambil pengaturan administrasi pengesahan rapor sekolah (`endorsementPlace`, `endorsementDate`, `principalTitle`, `principalName`, `principalNip`, `principalSignature`).
+
+#### `PUT /report-cards/settings` — Role: `admin`, `principal`
+Menyimpan/memperbarui pengaturan administrasi pengesahan rapor sekolah.
+
+#### `POST /report-cards/:id/print` — Role: `teacher` (Wali Kelas)
+- Mencetak E-Rapor per siswa (khusus wali kelas dari siswa tersebut; dapat langsung dicetak setelah `validate`).
+- Body opsional: `{ endorsementPlace?, endorsementDate?, principalTitle?, principalName?, principalNip?, principalSignature? }` untuk override data pengesahan.
+- Menambah `printCount`, mencatat `printedAt`, mengubah status menjadi `published` (otomatis bisa diakses siswa), dan mengembalikan payload JSON terstruktur siap cetak lengkap dengan `student` (biodata poin 1–5) dan `administration` (poin 6).
+
+#### `POST /report-cards/class/:classId/print` — Role: `teacher` (Wali Kelas)
+- **Body (opsional):** `{ academicYearId?, semester?, endorsementPlace?, endorsementDate?, principalTitle?, principalName?, principalNip?, principalSignature? }`
+- Mencetak massal seluruh E-Rapor dalam kelas yang diampunya sebagai wali kelas.
+
+---
+
 ### 6.12 Journals (`/journals`)
 
 #### `GET /journals` — Role: `admin`, `principal`, `teacher`
@@ -1079,28 +1120,6 @@ Endpoint ini **tidak** menggunakan prefix `/:schoolSlug`. Data user diambil dari
     "meta": { "page": 1, "limit": 20, "total": 1 }
   }
   ```
-
----
-
-### 6.17 School Profile (`/school-profile`) — Role: `super_service`
-
-> Menggunakan access token dari `POST /api/super-service/auth/login` (`role: "super_service"`).
-
-#### `GET /school-profile`
-- Mengambil dokumen `school_profile` (termasuk `fotoProfile`, `visi`, `misi`) dari database tenant `:schoolSlug`.
-
-#### `PUT /school-profile` (atau `PATCH`)
-- **Body (JSON):** minimal 1 field dari `visi` (string) atau `misi` (string atau array of string).
-  ```json
-  {
-    "visi": "Menjadi sekolah unggul berkarakter.",
-    "misi": ["Meningkatkan mutu pembelajaran", "Membangun karakter siswa"]
-  }
-  ```
-
-#### `POST /school-profile/foto` (atau `PUT` / `PATCH`)
-- Upload gambar (`multipart/form-data`, field `fotoProfile` atau `file`, maks 2 MB, format `.jpg`, `.jpeg`, `.png`, `.webp`).
-- File otomatis dikonversi menjadi Base64 Data URL dan disimpan pada field `fotoProfile` di collection `school_profile`.
 
 ---
 
