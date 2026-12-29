@@ -4,6 +4,7 @@ import { requireRole } from "../../middlewares/role";
 import { validate } from "../../middlewares/validate";
 import {
   detailController,
+  getSettingsController,
   homeroomForwardController,
   homeroomSubmissionsController,
   homeroomValidateController,
@@ -12,16 +13,20 @@ import {
   printClassController,
   printController,
   submitSubjectController,
+  updateSettingsController,
 } from "./report-cards.controller";
 import {
+  getReportCardSettingsSchema,
   homeroomForwardSchema,
   homeroomSubmissionsQuerySchema,
   homeroomValidateSchema,
   listReportCardsSchema,
   myReportCardsQuerySchema,
   printClassReportCardsSchema,
+  printReportCardSchema,
   reportCardIdSchema,
   submitSubjectGradesSchema,
+  updateReportCardSettingsSchema,
 } from "./report-cards.schema";
 
 const reportCardsRouter = Router({ mergeParams: true });
@@ -56,7 +61,21 @@ reportCardsRouter.post(
   homeroomForwardController
 );
 
-// 3. Siswa: akses E-Rapor yang sudah diterbitkan
+// 3. Pengaturan administrasi & pengesahan rapor sekolah
+reportCardsRouter.get(
+  "/settings",
+  requireRole("admin", "principal", "teacher"),
+  validate(getReportCardSettingsSchema),
+  getSettingsController
+);
+reportCardsRouter.put(
+  "/settings",
+  requireRole("admin", "principal"),
+  validate(updateReportCardSettingsSchema),
+  updateSettingsController
+);
+
+// 4. Siswa: akses E-Rapor yang sudah diterbitkan
 reportCardsRouter.get(
   "/my",
   requireRole("student"),
@@ -64,7 +83,7 @@ reportCardsRouter.get(
   myReportCardsController
 );
 
-// 4. TU (admin), Kepala Sekolah, & Wali Kelas: list & detail E-Rapor
+// 5. TU (admin), Kepala Sekolah, & Wali Kelas: list & detail E-Rapor
 reportCardsRouter.get(
   "/",
   requireRole("admin", "principal", "teacher"),
@@ -78,16 +97,16 @@ reportCardsRouter.get(
   detailController
 );
 
-// 5. TU (admin): cetak E-Rapor (single & per kelas) sekaligus menerbitkan ke siswa
+// 6. Wali Kelas: cetak E-Rapor (single & per kelas) sekaligus menerbitkan ke siswa
 reportCardsRouter.post(
   "/:id/print",
-  requireRole("admin"),
-  validate(reportCardIdSchema),
+  requireRole("teacher"),
+  validate(printReportCardSchema),
   printController
 );
 reportCardsRouter.post(
   "/class/:classId/print",
-  requireRole("admin"),
+  requireRole("teacher"),
   validate(printClassReportCardsSchema),
   printClassController
 );
