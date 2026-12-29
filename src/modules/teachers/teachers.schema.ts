@@ -85,6 +85,20 @@ export const deleteTeacherSchema = z.object({
   query: z.object({}).strict(),
 });
 
+export const bulkCreateTeachersSchema = z.object({
+  params: tenantParams,
+  query: z.object({}).strict(),
+  body: z
+    .object({
+      teachers: z
+        .array(z.record(z.string(), z.unknown()))
+        .min(1, "Minimal 1 data guru.")
+        .max(500, "Maksimal 500 data guru per batch."),
+    })
+    .strict(),
+});
+
 export type ListTeachersQuery = z.infer<typeof listTeachersSchema>["query"];
 export type CreateTeacherInput = z.infer<typeof createTeacherSchema>["body"];
 export type UpdateTeacherInput = z.infer<typeof updateTeacherSchema>["body"];
+export type BulkCreateTeachersInput = z.infer<typeof bulkCreateTeachersSchema>["body"];
