@@ -15,6 +15,58 @@ const dobSchema = z
 
 const genderSchema = z.enum(["L", "P"]);
 const statusSchema = z.enum(["active", "inactive"]);
+const semesterSchema = z.enum(["ganjil", "genap"]);
+
+const admissionSchema = z
+  .object({
+    className: z.string().trim().max(100).optional(),
+    acceptedDate: z.string().trim().max(50).optional(),
+    semester: semesterSchema.optional(),
+  })
+  .strict();
+
+const previousEducationSchema = z
+  .object({
+    schoolName: z.string().trim().max(150).optional(),
+    schoolAddress: z.string().trim().max(300).optional(),
+    certificateYear: z.string().trim().max(20).optional(),
+    certificateNumber: z.string().trim().max(100).optional(),
+    skhunYear: z.string().trim().max(20).optional(),
+    skhunNumber: z.string().trim().max(100).optional(),
+  })
+  .strict();
+
+const parentsSchema = z
+  .object({
+    fatherName: z.string().trim().max(120).optional(),
+    motherName: z.string().trim().max(120).optional(),
+    address: z.string().trim().max(300).optional(),
+    phone: z.string().trim().max(30).optional(),
+    fatherOccupation: z.string().trim().max(100).optional(),
+    motherOccupation: z.string().trim().max(100).optional(),
+  })
+  .strict();
+
+const guardianSchema = z
+  .object({
+    name: z.string().trim().max(120).optional(),
+    address: z.string().trim().max(300).optional(),
+    occupation: z.string().trim().max(100).optional(),
+  })
+  .strict();
+
+const optionalBiodataFields = {
+  birthPlace: z.string().trim().max(100).optional(),
+  religion: z.string().trim().max(50).optional(),
+  childOrder: z.coerce.number().int().min(1).max(30).optional(),
+  familyStatus: z.string().trim().max(80).optional(),
+  address: z.string().trim().max(300).optional(),
+  phone: z.string().trim().max(30).optional(),
+  admission: admissionSchema.optional(),
+  previousEducation: previousEducationSchema.optional(),
+  parents: parentsSchema.optional(),
+  guardian: guardianSchema.optional(),
+};
 
 export const listStudentsSchema = z.object({
   params: tenantParams,
@@ -43,6 +95,7 @@ export const createStudentSchema = z.object({
       gender: genderSchema,
       status: statusSchema.default("active"),
       tanggal_lahir: dobSchema,
+      ...optionalBiodataFields,
     })
     .strict(),
 });
@@ -57,6 +110,7 @@ export const updateStudentSchema = z.object({
       gender: genderSchema.optional(),
       status: statusSchema.optional(),
       tanggal_lahir: dobSchema.optional(),
+      ...optionalBiodataFields,
     })
     .strict()
     .refine((data) => Object.keys(data).length > 0, {
