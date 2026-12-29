@@ -6,6 +6,7 @@ import {
   EnrollmentDoc,
   GradeDoc,
   ReportCardDoc,
+  ReportCardSettingsDoc,
   ReportCardStatus,
   ReportCardSubmissionDoc,
   ScheduleDoc,
@@ -478,6 +479,47 @@ export async function findTeachersByIds(
   if (ids.length === 0) return [];
   const { teachers } = getTenantCollections(db);
   return teachers.find({ _id: { $in: ids } }).toArray();
+}
+
+export async function findReportCardSettings(
+  db: Db
+): Promise<WithId<ReportCardSettingsDoc> | null> {
+  const { reportCardSettings } = getTenantCollections(db);
+  return reportCardSettings.findOne({});
+}
+
+export async function upsertReportCardSettings(
+  db: Db,
+  data: Omit<ReportCardSettingsDoc, "_id" | "createdAt" | "updatedAt">,
+  updatedBy: ObjectId
+): Promise<WithId<ReportCardSettingsDoc>> {
+  const { reportCardSettings } = getTenantCollections(db);
+  const now = new Date();
+  const existing = await reportCardSettings.findOne({});
+  if (existing) {
+    const updated = await reportCardSettings.findOneAndUpdate(
+      { _id: existing._id },
+      {
+        $set: {
+          ...data,
+          updatedBy,
+          updatedAt: now,
+        },
+      },
+      { returnDocument: "after" }
+    );
+    if (!updated) throw new Error("Gagal memperbarui pengaturan rapor.");
+    return updated;
+  }
+
+  const doc: Omit<ReportCardSettingsDoc, "_id"> = {
+    ...data,
+    updatedBy,
+    createdAt: now,
+    updatedAt: now,
+  };
+  const result = await reportCardSettings.insertOne(doc);
+  return { _id: result.insertedId, ...doc };
 }
 
 export async function createAuditLog(
