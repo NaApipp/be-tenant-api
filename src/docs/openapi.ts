@@ -406,6 +406,13 @@ export const openApiSpec = {
           action: { type: "string", enum: ["activate", "deactivate", "revoke_tokens"] },
         },
       },
+      ResetAccountPasswordRequest: {
+        type: "object",
+        properties: {
+          newPassword: { type: "string", pattern: "^\\d{6}$", example: "150590" },
+          mustSetPassword: { type: "boolean", default: true, example: true },
+        },
+      },
       CreateScheduleRequest: {
         type: "object",
         required: [
@@ -2235,6 +2242,46 @@ export const openApiSpec = {
           "400": { $ref: "#/components/responses/ValidationError" },
           "404": { $ref: "#/components/responses/NotFoundError" },
           "409": { $ref: "#/components/responses/ConflictError" },
+        },
+      },
+    },
+    "/api/v1/{schoolSlug}/accounts/{id}/reset-password": {
+      post: {
+        tags: ["Accounts"],
+        summary: "Reset password akun oleh admin (ke tanggal_lahir guru/siswa atau newPassword)",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ $ref: "#/components/parameters/SchoolSlug" }, { $ref: "#/components/parameters/ResourceId" }],
+        requestBody: {
+          required: false,
+          content: { "application/json": { schema: { $ref: "#/components/schemas/ResetAccountPasswordRequest" } } },
+        },
+        responses: {
+          "200": {
+            description: "Password berhasil direset & token user di-revoke",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    success: { type: "boolean", example: true },
+                    data: {
+                      allOf: [
+                        { $ref: "#/components/schemas/AccountDto" },
+                        {
+                          type: "object",
+                          properties: {
+                            resetToDefault: { type: "boolean", example: true },
+                          },
+                        },
+                      ],
+                    },
+                  },
+                },
+              },
+            },
+          },
+          "400": { $ref: "#/components/responses/ValidationError" },
+          "404": { $ref: "#/components/responses/NotFoundError" },
         },
       },
     },
