@@ -236,6 +236,9 @@ export async function upsertReportCard(
         averageScore: doc.averageScore,
         attendanceSummary: doc.attendanceSummary,
         homeroomNotes: doc.homeroomNotes,
+        ...(doc.promotionDecision !== undefined
+          ? { promotionDecision: doc.promotionDecision }
+          : {}),
         validatedBy: doc.validatedBy,
         validatedAt: doc.validatedAt,
         updatedAt: now,
