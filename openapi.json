@@ -195,10 +195,6 @@
               "deleted": {
                 "type": "boolean",
                 "example": true
-              },
-              "id": {
-                "type": "string",
-                "example": "6b2e5bc6507a1a9b1bfe4fab"
               }
             }
           }
@@ -238,12 +234,65 @@
           "mustSetPassword": {
             "type": "boolean"
           },
+          "hasSecurityPin": {
+            "type": "boolean"
+          },
           "schoolId": {
             "type": "string"
           },
           "schoolName": {
             "type": "string",
             "example": "SMA TESTING"
+          },
+          "profile": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "example": "Admin Sekolah"
+              },
+              "isHomeroomTeacher": {
+                "type": "boolean",
+                "description": "Khusus role teacher pada GET /auth/me"
+              },
+              "homeroomClass": {
+                "type": "object",
+                "nullable": true,
+                "description": "Khusus role teacher pada GET /auth/me (kelas wali pada tahun ajaran aktif)",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string",
+                    "example": "X IPA 1"
+                  },
+                  "grade": {
+                    "type": "string",
+                    "example": "10"
+                  },
+                  "major": {
+                    "type": "string",
+                    "nullable": true,
+                    "example": "IPA"
+                  },
+                  "academicYearId": {
+                    "type": "string"
+                  },
+                  "academicYear": {
+                    "type": "string",
+                    "example": "2025/2026"
+                  },
+                  "activeSemester": {
+                    "type": "string",
+                    "enum": [
+                      "ganjil",
+                      "genap"
+                    ]
+                  }
+                }
+              }
+            }
           }
         }
       },
@@ -287,6 +336,51 @@
             "type": "string",
             "pattern": "^\\d{6}$",
             "example": "150590"
+          },
+          "newPassword": {
+            "type": "string",
+            "pattern": "^\\d{6}$",
+            "example": "150591"
+          }
+        }
+      },
+      "SetSecurityPinRequest": {
+        "type": "object",
+        "required": [
+          "currentPassword",
+          "securityPin"
+        ],
+        "properties": {
+          "currentPassword": {
+            "type": "string",
+            "pattern": "^\\d{6}$",
+            "example": "150590"
+          },
+          "securityPin": {
+            "type": "string",
+            "minLength": 4,
+            "maxLength": 32,
+            "example": "482910"
+          }
+        }
+      },
+      "ForgotPasswordRequest": {
+        "type": "object",
+        "required": [
+          "identifier",
+          "securityPin",
+          "newPassword"
+        ],
+        "properties": {
+          "identifier": {
+            "type": "string",
+            "example": "admin_testing"
+          },
+          "securityPin": {
+            "type": "string",
+            "minLength": 4,
+            "maxLength": 32,
+            "example": "482910"
           },
           "newPassword": {
             "type": "string",
@@ -439,54 +533,153 @@
           "tanggal_lahir"
         ],
         "properties": {
-          "nisn": { "type": "string", "example": "9900112201" },
-          "name": { "type": "string", "example": "Andi Pratama" },
-          "gender": { "type": "string", "enum": ["L", "P"] },
-          "status": { "type": "string", "enum": ["active", "inactive"], "default": "active" },
-          "tanggal_lahir": { "type": "string", "pattern": "^\\d{6}$", "example": "101008" },
-          "birthPlace": { "type": "string", "example": "Jakarta" },
-          "religion": { "type": "string", "example": "Islam" },
-          "childOrder": { "type": "integer", "minimum": 1, "maximum": 30, "example": 1 },
-          "familyStatus": { "type": "string", "example": "Anak Kandung" },
-          "address": { "type": "string", "example": "Jl. Merdeka No. 10" },
-          "phone": { "type": "string", "example": "081234567890" },
+          "nisn": {
+            "type": "string",
+            "example": "9900112201"
+          },
+          "name": {
+            "type": "string",
+            "example": "Andi Pratama"
+          },
+          "gender": {
+            "type": "string",
+            "enum": [
+              "L",
+              "P"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "inactive"
+            ],
+            "default": "active"
+          },
+          "tanggal_lahir": {
+            "type": "string",
+            "pattern": "^\\d{6}$",
+            "example": "101008"
+          },
+          "birthPlace": {
+            "type": "string",
+            "example": "Jakarta"
+          },
+          "religion": {
+            "type": "string",
+            "example": "Islam"
+          },
+          "childOrder": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 30,
+            "example": 1
+          },
+          "familyStatus": {
+            "type": "string",
+            "example": "Anak Kandung"
+          },
+          "address": {
+            "type": "string",
+            "example": "Jl. Merdeka No. 10"
+          },
+          "phone": {
+            "type": "string",
+            "example": "081234567890"
+          },
           "admission": {
             "type": "object",
             "properties": {
-              "className": { "type": "string", "example": "X IPA 1" },
-              "acceptedDate": { "type": "string", "example": "2026-07-15" },
-              "semester": { "type": "string", "enum": ["ganjil", "genap"] }
+              "className": {
+                "type": "string",
+                "example": "X IPA 1"
+              },
+              "acceptedDate": {
+                "type": "string",
+                "example": "2026-07-15"
+              },
+              "semester": {
+                "type": "string",
+                "enum": [
+                  "ganjil",
+                  "genap"
+                ]
+              }
             }
           },
           "previousEducation": {
             "type": "object",
             "properties": {
-              "schoolName": { "type": "string", "example": "SMPN 1 Jakarta" },
-              "schoolAddress": { "type": "string", "example": "Jl. Pendidikan No. 1" },
-              "certificateYear": { "type": "string", "example": "2026" },
-              "certificateNumber": { "type": "string", "example": "DN-01/SMP/00123" },
-              "skhunYear": { "type": "string", "example": "2026" },
-              "skhunNumber": { "type": "string", "example": "SKHUN-00123" }
+              "schoolName": {
+                "type": "string",
+                "example": "SMPN 1 Jakarta"
+              },
+              "schoolAddress": {
+                "type": "string",
+                "example": "Jl. Pendidikan No. 1"
+              },
+              "certificateYear": {
+                "type": "string",
+                "example": "2026"
+              },
+              "certificateNumber": {
+                "type": "string",
+                "example": "DN-01/SMP/00123"
+              },
+              "skhunYear": {
+                "type": "string",
+                "example": "2026"
+              },
+              "skhunNumber": {
+                "type": "string",
+                "example": "SKHUN-00123"
+              }
             }
           },
           "parents": {
             "type": "object",
             "properties": {
-              "fatherName": { "type": "string", "example": "Ahmad Santoso" },
-              "motherName": { "type": "string", "example": "Siti Aminah" },
-              "address": { "type": "string", "example": "Jl. Merdeka No. 10" },
-              "phone": { "type": "string", "example": "081298765432" },
-              "fatherOccupation": { "type": "string", "example": "Wiraswasta" },
-              "motherOccupation": { "type": "string", "example": "Ibu Rumah Tangga" }
+              "fatherName": {
+                "type": "string",
+                "example": "Ahmad Santoso"
+              },
+              "motherName": {
+                "type": "string",
+                "example": "Siti Aminah"
+              },
+              "address": {
+                "type": "string",
+                "example": "Jl. Merdeka No. 10"
+              },
+              "phone": {
+                "type": "string",
+                "example": "081298765432"
+              },
+              "fatherOccupation": {
+                "type": "string",
+                "example": "Wiraswasta"
+              },
+              "motherOccupation": {
+                "type": "string",
+                "example": "Ibu Rumah Tangga"
+              }
             }
           },
           "guardian": {
             "type": "object",
             "properties": {
-              "name": { "type": "string" },
-              "address": { "type": "string" },
-              "phone": { "type": "string" },
-              "occupation": { "type": "string" }
+              "name": {
+                "type": "string"
+              },
+              "address": {
+                "type": "string"
+              },
+              "phone": {
+                "type": "string"
+              },
+              "occupation": {
+                "type": "string"
+              }
             }
           }
         }
@@ -494,54 +687,129 @@
       "UpdateStudentRequest": {
         "type": "object",
         "properties": {
-          "nisn": { "type": "string" },
-          "name": { "type": "string" },
-          "gender": { "type": "string", "enum": ["L", "P"] },
-          "status": { "type": "string", "enum": ["active", "inactive"] },
-          "tanggal_lahir": { "type": "string", "pattern": "^\\d{6}$" },
-          "birthPlace": { "type": "string" },
-          "religion": { "type": "string" },
-          "childOrder": { "type": "integer", "minimum": 1, "maximum": 30 },
-          "familyStatus": { "type": "string" },
-          "address": { "type": "string" },
-          "phone": { "type": "string" },
+          "nisn": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "gender": {
+            "type": "string",
+            "enum": [
+              "L",
+              "P"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "inactive"
+            ]
+          },
+          "tanggal_lahir": {
+            "type": "string",
+            "pattern": "^\\d{6}$"
+          },
+          "birthPlace": {
+            "type": "string"
+          },
+          "religion": {
+            "type": "string"
+          },
+          "childOrder": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 30
+          },
+          "familyStatus": {
+            "type": "string"
+          },
+          "address": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          },
           "admission": {
             "type": "object",
             "properties": {
-              "className": { "type": "string" },
-              "acceptedDate": { "type": "string" },
-              "semester": { "type": "string", "enum": ["ganjil", "genap"] }
+              "className": {
+                "type": "string"
+              },
+              "acceptedDate": {
+                "type": "string"
+              },
+              "semester": {
+                "type": "string",
+                "enum": [
+                  "ganjil",
+                  "genap"
+                ]
+              }
             }
           },
           "previousEducation": {
             "type": "object",
             "properties": {
-              "schoolName": { "type": "string" },
-              "schoolAddress": { "type": "string" },
-              "certificateYear": { "type": "string" },
-              "certificateNumber": { "type": "string" },
-              "skhunYear": { "type": "string" },
-              "skhunNumber": { "type": "string" }
+              "schoolName": {
+                "type": "string"
+              },
+              "schoolAddress": {
+                "type": "string"
+              },
+              "certificateYear": {
+                "type": "string"
+              },
+              "certificateNumber": {
+                "type": "string"
+              },
+              "skhunYear": {
+                "type": "string"
+              },
+              "skhunNumber": {
+                "type": "string"
+              }
             }
           },
           "parents": {
             "type": "object",
             "properties": {
-              "fatherName": { "type": "string" },
-              "motherName": { "type": "string" },
-              "address": { "type": "string" },
-              "phone": { "type": "string" },
-              "fatherOccupation": { "type": "string" },
-              "motherOccupation": { "type": "string" }
+              "fatherName": {
+                "type": "string"
+              },
+              "motherName": {
+                "type": "string"
+              },
+              "address": {
+                "type": "string"
+              },
+              "phone": {
+                "type": "string"
+              },
+              "fatherOccupation": {
+                "type": "string"
+              },
+              "motherOccupation": {
+                "type": "string"
+              }
             }
           },
           "guardian": {
             "type": "object",
             "properties": {
-              "name": { "type": "string" },
-              "address": { "type": "string" },
-              "phone": { "type": "string" },
-              "occupation": { "type": "string" }
+              "name": {
+                "type": "string"
+              },
+              "address": {
+                "type": "string"
+              },
+              "phone": {
+                "type": "string"
+              },
+              "occupation": {
+                "type": "string"
+              }
             }
           }
         }
@@ -624,6 +892,11 @@
       "UpdateAccountRequest": {
         "type": "object",
         "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 150
+          },
           "status": {
             "type": "string",
             "enum": [
@@ -906,27 +1179,66 @@
           "subjectId"
         ],
         "properties": {
-          "classId": { "type": "string" },
-          "subjectId": { "type": "string" },
-          "academicYearId": { "type": "string" },
-          "semester": { "type": "string", "enum": ["ganjil", "genap"] },
+          "classId": {
+            "type": "string"
+          },
+          "subjectId": {
+            "type": "string"
+          },
+          "academicYearId": {
+            "type": "string"
+          },
+          "semester": {
+            "type": "string",
+            "enum": [
+              "ganjil",
+              "genap"
+            ]
+          },
           "weights": {
             "type": "object",
-            "required": ["tugas", "uts", "uas"],
+            "required": [
+              "tugas",
+              "uts",
+              "uas"
+            ],
             "properties": {
-              "tugas": { "type": "number", "minimum": 0, "maximum": 1, "example": 0.3 },
-              "uts": { "type": "number", "minimum": 0, "maximum": 1, "example": 0.35 },
-              "uas": { "type": "number", "minimum": 0, "maximum": 1, "example": 0.35 }
+              "tugas": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1,
+                "example": 0.3
+              },
+              "uts": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1,
+                "example": 0.35
+              },
+              "uas": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1,
+                "example": 0.35
+              }
             }
           },
           "descriptions": {
             "type": "array",
             "items": {
               "type": "object",
-              "required": ["studentId", "description"],
+              "required": [
+                "studentId",
+                "description"
+              ],
               "properties": {
-                "studentId": { "type": "string" },
-                "description": { "type": "string", "maxLength": 500 }
+                "studentId": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": "string",
+                  "maxLength": 500
+                }
               }
             }
           }
@@ -934,19 +1246,39 @@
       },
       "HomeroomValidateReportCardRequest": {
         "type": "object",
-        "required": ["classId"],
+        "required": [
+          "classId"
+        ],
         "properties": {
-          "classId": { "type": "string" },
-          "academicYearId": { "type": "string" },
-          "semester": { "type": "string", "enum": ["ganjil", "genap"] },
+          "classId": {
+            "type": "string"
+          },
+          "academicYearId": {
+            "type": "string"
+          },
+          "semester": {
+            "type": "string",
+            "enum": [
+              "ganjil",
+              "genap"
+            ]
+          },
           "studentNotes": {
             "type": "array",
             "items": {
               "type": "object",
-              "required": ["studentId", "homeroomNotes"],
+              "required": [
+                "studentId",
+                "homeroomNotes"
+              ],
               "properties": {
-                "studentId": { "type": "string" },
-                "homeroomNotes": { "type": "string", "maxLength": 1000 }
+                "studentId": {
+                  "type": "string"
+                },
+                "homeroomNotes": {
+                  "type": "string",
+                  "maxLength": 1000
+                }
               }
             }
           }
@@ -954,35 +1286,79 @@
       },
       "HomeroomForwardReportCardRequest": {
         "type": "object",
-        "required": ["classId"],
+        "required": [
+          "classId"
+        ],
         "properties": {
-          "classId": { "type": "string" },
-          "academicYearId": { "type": "string" },
-          "semester": { "type": "string", "enum": ["ganjil", "genap"] }
+          "classId": {
+            "type": "string"
+          },
+          "academicYearId": {
+            "type": "string"
+          },
+          "semester": {
+            "type": "string",
+            "enum": [
+              "ganjil",
+              "genap"
+            ]
+          }
         }
       },
       "PrintClassReportCardsRequest": {
         "type": "object",
         "properties": {
-          "academicYearId": { "type": "string" },
-          "semester": { "type": "string", "enum": ["ganjil", "genap"] },
-          "endorsementPlace": { "type": "string" },
-          "endorsementDate": { "type": "string" },
-          "principalTitle": { "type": "string" },
-          "principalName": { "type": "string" },
-          "principalNip": { "type": "string" },
-          "principalSignature": { "type": "string" }
+          "academicYearId": {
+            "type": "string"
+          },
+          "semester": {
+            "type": "string",
+            "enum": [
+              "ganjil",
+              "genap"
+            ]
+          },
+          "endorsementPlace": {
+            "type": "string"
+          },
+          "endorsementDate": {
+            "type": "string"
+          },
+          "principalTitle": {
+            "type": "string"
+          },
+          "principalName": {
+            "type": "string"
+          },
+          "principalNip": {
+            "type": "string"
+          },
+          "principalSignature": {
+            "type": "string"
+          }
         }
       },
       "ReportCardSettingsRequest": {
         "type": "object",
         "properties": {
-          "endorsementPlace": { "type": "string" },
-          "endorsementDate": { "type": "string" },
-          "principalTitle": { "type": "string" },
-          "principalName": { "type": "string" },
-          "principalNip": { "type": "string" },
-          "principalSignature": { "type": "string" }
+          "endorsementPlace": {
+            "type": "string"
+          },
+          "endorsementDate": {
+            "type": "string"
+          },
+          "principalTitle": {
+            "type": "string"
+          },
+          "principalName": {
+            "type": "string"
+          },
+          "principalNip": {
+            "type": "string"
+          },
+          "principalSignature": {
+            "type": "string"
+          }
         }
       },
       "CreateJournalRequest": {
@@ -1086,6 +1462,1193 @@
           "publishedAt": {
             "type": "string",
             "format": "date-time"
+          }
+        }
+      },
+      "AcademicYearDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "6b2e5bc6507a1a9b1bfe4fa9"
+          },
+          "year": {
+            "type": "string",
+            "example": "2026/2027"
+          },
+          "activeSemester": {
+            "type": "string",
+            "enum": [
+              "ganjil",
+              "genap"
+            ],
+            "example": "ganjil"
+          },
+          "isActive": {
+            "type": "boolean",
+            "example": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        }
+      },
+      "SubjectDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "6b2e5bc7507a1a9b1bfe4fb0"
+          },
+          "code": {
+            "type": "string",
+            "example": "MTK01"
+          },
+          "name": {
+            "type": "string",
+            "example": "Matematika"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        }
+      },
+      "TeacherDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "6b2e5bc7507a1a9b1bfe4fb6"
+          },
+          "userId": {
+            "type": "string",
+            "example": "6b2e5bc7507a1a9b1bfe4fb5"
+          },
+          "nip": {
+            "type": "string",
+            "nullable": true,
+            "example": "199001012020011001"
+          },
+          "email": {
+            "type": "string",
+            "nullable": true,
+            "example": "guru@sekolah.sch.id"
+          },
+          "identifier": {
+            "type": "string",
+            "nullable": true,
+            "example": "199001012020011001"
+          },
+          "status": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "active",
+              "inactive"
+            ],
+            "example": "active"
+          },
+          "name": {
+            "type": "string",
+            "example": "Budi Santoso"
+          },
+          "subjectIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "tanggal_lahir": {
+            "type": "string",
+            "example": "150590"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        }
+      },
+      "StudentDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "6b2e5bc9507a1a9b1bfe4fbe"
+          },
+          "userId": {
+            "type": "string",
+            "example": "6b2e5bc9507a1a9b1bfe4fbd"
+          },
+          "nisn": {
+            "type": "string",
+            "example": "9900112201"
+          },
+          "name": {
+            "type": "string",
+            "example": "Andi Pratama"
+          },
+          "gender": {
+            "type": "string",
+            "enum": [
+              "L",
+              "P"
+            ],
+            "example": "L"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "inactive"
+            ],
+            "example": "active"
+          },
+          "tanggal_lahir": {
+            "type": "string",
+            "example": "101008"
+          },
+          "birthPlace": {
+            "type": "string",
+            "nullable": true,
+            "example": "Jakarta"
+          },
+          "religion": {
+            "type": "string",
+            "nullable": true,
+            "example": "Islam"
+          },
+          "childOrder": {
+            "type": "integer",
+            "nullable": true,
+            "example": 1
+          },
+          "familyStatus": {
+            "type": "string",
+            "nullable": true,
+            "example": "Anak Kandung"
+          },
+          "address": {
+            "type": "string",
+            "nullable": true,
+            "example": "Jl. Merdeka No. 10"
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true,
+            "example": "081234567890"
+          },
+          "admission": {
+            "type": "object",
+            "nullable": true
+          },
+          "previousEducation": {
+            "type": "object",
+            "nullable": true
+          },
+          "parents": {
+            "type": "object",
+            "nullable": true
+          },
+          "guardian": {
+            "type": "object",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        }
+      },
+      "BulkImportResultDto": {
+        "type": "object",
+        "properties": {
+          "totalRows": {
+            "type": "integer",
+            "example": 2
+          },
+          "successCount": {
+            "type": "integer",
+            "example": 1
+          },
+          "failedCount": {
+            "type": "integer",
+            "example": 1
+          },
+          "inserted": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "errors": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "row": {
+                  "type": "integer",
+                  "example": 3
+                },
+                "identifier": {
+                  "type": "string",
+                  "nullable": true,
+                  "example": "9900112202"
+                },
+                "message": {
+                  "type": "string",
+                  "example": "Data sudah terdaftar."
+                }
+              }
+            }
+          }
+        }
+      },
+      "ClassDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "6b2e5bc9507a1a9b1bfe4fc5"
+          },
+          "name": {
+            "type": "string",
+            "example": "X IPA 1"
+          },
+          "grade": {
+            "type": "string",
+            "example": "10"
+          },
+          "major": {
+            "type": "string",
+            "nullable": true,
+            "example": "IPA"
+          },
+          "academicYearId": {
+            "type": "string",
+            "example": "6b2e5bc6507a1a9b1bfe4fa9"
+          },
+          "homeroomTeacherId": {
+            "type": "string",
+            "nullable": true,
+            "example": "6b2e5bc7507a1a9b1bfe4fb6"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        }
+      },
+      "ClassStudentDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "6b2e5bc9507a1a9b1bfe4fbe"
+          },
+          "userId": {
+            "type": "string",
+            "description": "Disertakan untuk admin; dihilangkan untuk teacher",
+            "example": "6b2e5bc9507a1a9b1bfe4fbd"
+          },
+          "nisn": {
+            "type": "string",
+            "example": "9900112201"
+          },
+          "name": {
+            "type": "string",
+            "example": "Andi Pratama"
+          },
+          "gender": {
+            "type": "string",
+            "enum": [
+              "L",
+              "P"
+            ],
+            "example": "L"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "inactive"
+            ],
+            "example": "active"
+          },
+          "tanggal_lahir": {
+            "type": "string",
+            "description": "Disertakan untuk admin; dihilangkan untuk teacher",
+            "example": "101008"
+          }
+        }
+      },
+      "AccountDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "6b2e5bc9507a1a9b1bfe4fbd"
+          },
+          "identifier": {
+            "type": "string",
+            "example": "9900112201"
+          },
+          "name": {
+            "type": "string",
+            "nullable": true,
+            "example": "Andi Pratama"
+          },
+          "email": {
+            "type": "string",
+            "nullable": true,
+            "example": null
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "admin",
+              "principal",
+              "teacher",
+              "student"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "inactive"
+            ]
+          },
+          "mustSetPassword": {
+            "type": "boolean",
+            "example": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        }
+      },
+      "InvoiceDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "6b2e5bc9507a1a9b1bfe4ff0"
+          },
+          "schoolId": {
+            "type": "string",
+            "example": "6b2d16687d43627f2158a4fe"
+          },
+          "invoiceNumber": {
+            "type": "string",
+            "example": "INV-2026-001"
+          },
+          "amount": {
+            "type": "number",
+            "example": 1500000
+          },
+          "status": {
+            "type": "string",
+            "example": "paid"
+          }
+        }
+      },
+      "ScheduleDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "6b2e5bce507a1a9b1bfe4fda"
+          },
+          "academicYearId": {
+            "type": "string"
+          },
+          "semester": {
+            "type": "string",
+            "enum": [
+              "ganjil",
+              "genap"
+            ]
+          },
+          "classId": {
+            "type": "string"
+          },
+          "subjectId": {
+            "type": "string"
+          },
+          "teacherId": {
+            "type": "string"
+          },
+          "day": {
+            "type": "string",
+            "enum": [
+              "senin",
+              "selasa",
+              "rabu",
+              "kamis",
+              "jumat",
+              "sabtu"
+            ]
+          },
+          "startTime": {
+            "type": "string",
+            "example": "07:30"
+          },
+          "endTime": {
+            "type": "string",
+            "example": "09:30"
+          },
+          "academicYear": {
+            "type": "object",
+            "nullable": true,
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "year": {
+                "type": "string",
+                "example": "2026/2027"
+              },
+              "activeSemester": {
+                "type": "string",
+                "enum": [
+                  "ganjil",
+                  "genap"
+                ]
+              }
+            }
+          },
+          "class": {
+            "type": "object",
+            "nullable": true,
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string",
+                "example": "X IPA 1"
+              },
+              "grade": {
+                "type": "string",
+                "example": "10"
+              },
+              "major": {
+                "type": "string",
+                "nullable": true,
+                "example": "IPA"
+              }
+            }
+          },
+          "subject": {
+            "type": "object",
+            "nullable": true,
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string",
+                "example": "MTK01"
+              },
+              "name": {
+                "type": "string",
+                "example": "Matematika"
+              }
+            }
+          },
+          "teacher": {
+            "type": "object",
+            "nullable": true,
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "nip": {
+                "type": "string",
+                "nullable": true
+              },
+              "name": {
+                "type": "string",
+                "example": "Budi Santoso"
+              }
+            }
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        }
+      },
+      "AttendanceDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "6b2e5bcff50e4545b932a3ad"
+          },
+          "studentId": {
+            "type": "string"
+          },
+          "classId": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string",
+            "example": "2026-12-25"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "hadir",
+              "izin",
+              "sakit",
+              "alpa"
+            ]
+          },
+          "recordedBy": {
+            "type": "string"
+          },
+          "student": {
+            "type": "object",
+            "nullable": true,
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "nisn": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            }
+          },
+          "class": {
+            "type": "object",
+            "nullable": true,
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "grade": {
+                "type": "string"
+              },
+              "major": {
+                "type": "string",
+                "nullable": true
+              }
+            }
+          },
+          "recordedByUser": {
+            "type": "object",
+            "nullable": true,
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string",
+                "nullable": true
+              },
+              "identifier": {
+                "type": "string"
+              },
+              "role": {
+                "type": "string"
+              }
+            }
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        }
+      },
+      "GradeDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "6b2e5bcf507a1a9b1bfe4fe1"
+          },
+          "studentId": {
+            "type": "string"
+          },
+          "subjectId": {
+            "type": "string"
+          },
+          "academicYearId": {
+            "type": "string"
+          },
+          "semester": {
+            "type": "string",
+            "enum": [
+              "ganjil",
+              "genap"
+            ]
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "tugas",
+              "uts",
+              "uas"
+            ]
+          },
+          "score": {
+            "type": "number",
+            "example": 92
+          },
+          "student": {
+            "type": "object",
+            "nullable": true,
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "nisn": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            }
+          },
+          "subject": {
+            "type": "object",
+            "nullable": true,
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            }
+          },
+          "academicYear": {
+            "type": "object",
+            "nullable": true,
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "year": {
+                "type": "string"
+              },
+              "activeSemester": {
+                "type": "string"
+              }
+            }
+          },
+          "class": {
+            "type": "object",
+            "nullable": true,
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "grade": {
+                "type": "string"
+              },
+              "major": {
+                "type": "string",
+                "nullable": true
+              }
+            }
+          },
+          "teacher": {
+            "type": "object",
+            "nullable": true,
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "nip": {
+                "type": "string",
+                "nullable": true
+              },
+              "name": {
+                "type": "string"
+              }
+            }
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        }
+      },
+      "ReportCardSettingsDto": {
+        "type": "object",
+        "properties": {
+          "endorsementPlace": {
+            "type": "string",
+            "nullable": true,
+            "example": "Jakarta"
+          },
+          "endorsementDate": {
+            "type": "string",
+            "nullable": true,
+            "example": "20 Desember 2026"
+          },
+          "principalTitle": {
+            "type": "string",
+            "example": "Kepala Sekolah"
+          },
+          "principalName": {
+            "type": "string",
+            "nullable": true,
+            "example": "Drs. H. Ahmad"
+          },
+          "principalNip": {
+            "type": "string",
+            "nullable": true,
+            "example": "196801011995011001"
+          },
+          "principalSignature": {
+            "type": "string",
+            "nullable": true
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        }
+      },
+      "ReportCardDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "6b2e5bd2507a1a9b1bfe4ff2"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "validated",
+              "forwarded_to_tu",
+              "published"
+            ]
+          },
+          "semester": {
+            "type": "string",
+            "enum": [
+              "ganjil",
+              "genap"
+            ]
+          },
+          "averageScore": {
+            "type": "number",
+            "example": 87.65
+          },
+          "totalSubjects": {
+            "type": "integer",
+            "example": 1
+          },
+          "homeroomNotes": {
+            "type": "string",
+            "nullable": true
+          },
+          "printCount": {
+            "type": "integer",
+            "example": 0
+          },
+          "school": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string",
+                "example": "SMA TESTING"
+              }
+            }
+          },
+          "administration": {
+            "$ref": "#/components/schemas/ReportCardSettingsDto"
+          },
+          "academicYear": {
+            "type": "object",
+            "nullable": true,
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "year": {
+                "type": "string"
+              },
+              "activeSemester": {
+                "type": "string"
+              }
+            }
+          },
+          "class": {
+            "type": "object",
+            "nullable": true,
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "grade": {
+                "type": "string"
+              },
+              "major": {
+                "type": "string",
+                "nullable": true
+              }
+            }
+          },
+          "homeroomTeacher": {
+            "type": "object",
+            "nullable": true,
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "nip": {
+                "type": "string",
+                "nullable": true
+              },
+              "name": {
+                "type": "string"
+              }
+            }
+          },
+          "student": {
+            "$ref": "#/components/schemas/StudentDto"
+          },
+          "subjects": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "subjectId": {
+                  "type": "string"
+                },
+                "subjectCode": {
+                  "type": "string"
+                },
+                "subjectName": {
+                  "type": "string"
+                },
+                "teacherId": {
+                  "type": "string"
+                },
+                "teacherName": {
+                  "type": "string"
+                },
+                "tugasScore": {
+                  "type": "number",
+                  "nullable": true
+                },
+                "utsScore": {
+                  "type": "number",
+                  "nullable": true
+                },
+                "uasScore": {
+                  "type": "number",
+                  "nullable": true
+                },
+                "finalScore": {
+                  "type": "number"
+                },
+                "predicate": {
+                  "type": "string",
+                  "example": "B"
+                },
+                "description": {
+                  "type": "string",
+                  "nullable": true
+                }
+              }
+            }
+          },
+          "attendanceSummary": {
+            "type": "object",
+            "properties": {
+              "hadir": {
+                "type": "integer",
+                "example": 20
+              },
+              "izin": {
+                "type": "integer",
+                "example": 1
+              },
+              "sakit": {
+                "type": "integer",
+                "example": 0
+              },
+              "alpa": {
+                "type": "integer",
+                "example": 0
+              },
+              "total": {
+                "type": "integer",
+                "example": 21
+              }
+            }
+          },
+          "workflow": {
+            "type": "object",
+            "properties": {
+              "validatedAt": {
+                "type": "string",
+                "format": "date-time",
+                "nullable": true
+              },
+              "forwardedAt": {
+                "type": "string",
+                "format": "date-time",
+                "nullable": true
+              },
+              "printedAt": {
+                "type": "string",
+                "format": "date-time",
+                "nullable": true
+              },
+              "publishedAt": {
+                "type": "string",
+                "format": "date-time",
+                "nullable": true
+              }
+            }
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        }
+      },
+      "JournalDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "6b2e5bd0507a1a9b1bfe4fe7"
+          },
+          "teacherId": {
+            "type": "string"
+          },
+          "scheduleId": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string",
+            "example": "2026-12-25"
+          },
+          "topic": {
+            "type": "string",
+            "example": "Aljabar Linear"
+          },
+          "notes": {
+            "type": "string",
+            "nullable": true,
+            "example": "Latihan soal halaman 10-12."
+          },
+          "teacher": {
+            "type": "object",
+            "nullable": true,
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "nip": {
+                "type": "string",
+                "nullable": true
+              },
+              "name": {
+                "type": "string"
+              }
+            }
+          },
+          "schedule": {
+            "type": "object",
+            "nullable": true,
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "day": {
+                "type": "string"
+              },
+              "startTime": {
+                "type": "string"
+              },
+              "endTime": {
+                "type": "string"
+              },
+              "semester": {
+                "type": "string"
+              }
+            }
+          },
+          "class": {
+            "type": "object",
+            "nullable": true,
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "grade": {
+                "type": "string"
+              },
+              "major": {
+                "type": "string",
+                "nullable": true
+              }
+            }
+          },
+          "subject": {
+            "type": "object",
+            "nullable": true,
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            }
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        }
+      },
+      "AnnouncementDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "6b2e5bd3507a1a9b1bfe4ff5"
+          },
+          "title": {
+            "type": "string",
+            "example": "Info Libur Semester"
+          },
+          "content": {
+            "type": "string",
+            "example": "Kegiatan belajar mengajar libur mulai..."
+          },
+          "targetRoles": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "admin",
+                "principal",
+                "teacher",
+                "student"
+              ]
+            }
+          },
+          "createdBy": {
+            "type": "string"
+          },
+          "publishedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
           }
         }
       }
@@ -1212,6 +2775,10 @@
                         "refreshToken": {
                           "type": "string"
                         },
+                        "schoolName": {
+                          "type": "string",
+                          "example": "SMA TESTING"
+                        },
                         "user": {
                           "$ref": "#/components/schemas/UserSummary"
                         }
@@ -1257,7 +2824,34 @@
         },
         "responses": {
           "200": {
-            "description": "Token baru berhasil diterbitkan"
+            "description": "Token baru berhasil diterbitkan (merotasi refreshToken)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "accessToken": {
+                          "type": "string"
+                        },
+                        "refreshToken": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ValidationError"
           },
           "401": {
             "$ref": "#/components/responses/UnauthorizedError"
@@ -1288,7 +2882,32 @@
         },
         "responses": {
           "200": {
-            "description": "Logout berhasil"
+            "description": "Logout berhasil",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "loggedOut": {
+                          "type": "boolean",
+                          "example": true
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ValidationError"
           }
         }
       }
@@ -1321,13 +2940,164 @@
         },
         "responses": {
           "200": {
-            "description": "Password berhasil diubah"
+            "description": "Password berhasil diubah",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "changed": {
+                          "type": "boolean",
+                          "example": true
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
           },
           "400": {
             "$ref": "#/components/responses/ValidationError"
           },
           "401": {
             "$ref": "#/components/responses/UnauthorizedError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
+          }
+        }
+      }
+    },
+    "/api/v1/{schoolSlug}/auth/security-pin": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Atur atau ubah Security PIN rahasia untuk lupa password",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/SchoolSlug"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetSecurityPinRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Security PIN berhasil disimpan",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "configured": {
+                          "type": "boolean",
+                          "example": true
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
+          }
+        }
+      }
+    },
+    "/api/v1/{schoolSlug}/auth/forgot-password": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Reset password langsung dengan Security PIN rahasia (publik, semua role)",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/SchoolSlug"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ForgotPasswordRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Password berhasil direset",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "reset": {
+                          "type": "boolean",
+                          "example": true
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenError"
           }
         }
       }
@@ -1379,7 +3149,7 @@
         "tags": [
           "Academic Years"
         ],
-        "summary": "List tahun ajaran (admin)",
+        "summary": "List tahun ajaran (admin, atau teacher untuk tahun ajaran aktif)",
         "security": [
           {
             "bearerAuth": []
@@ -1401,11 +3171,47 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "isActive",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            }
           }
         ],
         "responses": {
           "200": {
-            "description": "Daftar tahun ajaran"
+            "description": "Daftar tahun ajaran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/AcademicYearDto"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/MetaPagination"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ValidationError"
           },
           "401": {
             "$ref": "#/components/responses/UnauthorizedError"
@@ -1442,7 +3248,23 @@
         },
         "responses": {
           "201": {
-            "description": "Tahun ajaran dibuat"
+            "description": "Tahun ajaran dibuat",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/AcademicYearDto"
+                    }
+                  }
+                }
+              }
+            }
           },
           "400": {
             "$ref": "#/components/responses/ValidationError"
@@ -1484,10 +3306,32 @@
         },
         "responses": {
           "200": {
-            "description": "Tahun ajaran diperbarui"
+            "description": "Tahun ajaran diperbarui",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/AcademicYearDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ValidationError"
           },
           "404": {
             "$ref": "#/components/responses/NotFoundError"
+          },
+          "409": {
+            "$ref": "#/components/responses/ConflictError"
           }
         }
       },
@@ -1522,6 +3366,9 @@
           },
           "404": {
             "$ref": "#/components/responses/NotFoundError"
+          },
+          "409": {
+            "$ref": "#/components/responses/ConflictError"
           }
         }
       }
@@ -1531,7 +3378,7 @@
         "tags": [
           "Subjects"
         ],
-        "summary": "List mata pelajaran (admin)",
+        "summary": "List mata pelajaran (admin, atau teacher untuk mapel yang diajar pada tahun ajaran aktif)",
         "security": [
           {
             "bearerAuth": []
@@ -1557,7 +3404,35 @@
         ],
         "responses": {
           "200": {
-            "description": "Daftar mata pelajaran"
+            "description": "Daftar mata pelajaran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/SubjectDto"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/MetaPagination"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
           }
         }
       },
@@ -1588,7 +3463,26 @@
         },
         "responses": {
           "201": {
-            "description": "Mata pelajaran dibuat"
+            "description": "Mata pelajaran dibuat",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/SubjectDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ValidationError"
           },
           "409": {
             "$ref": "#/components/responses/ConflictError"
@@ -1627,7 +3521,32 @@
         },
         "responses": {
           "200": {
-            "description": "Mata pelajaran diperbarui"
+            "description": "Mata pelajaran diperbarui",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/SubjectDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
+          },
+          "409": {
+            "$ref": "#/components/responses/ConflictError"
           }
         }
       },
@@ -1659,6 +3578,12 @@
                 }
               }
             }
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
+          },
+          "409": {
+            "$ref": "#/components/responses/ConflictError"
           }
         }
       }
@@ -1694,7 +3619,32 @@
         ],
         "responses": {
           "200": {
-            "description": "Daftar guru"
+            "description": "Daftar guru",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/TeacherDto"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/MetaPagination"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ValidationError"
           }
         }
       },
@@ -1725,7 +3675,26 @@
         },
         "responses": {
           "201": {
-            "description": "Guru & akun berhasil dibuat"
+            "description": "Guru & akun berhasil dibuat",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/TeacherDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ValidationError"
           },
           "409": {
             "$ref": "#/components/responses/ConflictError"
@@ -1735,53 +3704,159 @@
     },
     "/api/v1/{schoolSlug}/teachers/import/template": {
       "get": {
-        "tags": ["Teachers"],
+        "tags": [
+          "Teachers"
+        ],
         "summary": "Download template Excel (.xlsx) import guru (admin)",
-        "security": [{ "bearerAuth": [] }],
-        "parameters": [{ "$ref": "#/components/parameters/SchoolSlug" }],
-        "responses": { "200": { "description": "File template .xlsx" } }
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/SchoolSlug"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "File template .xlsx (`template_import_guru.xlsx`)",
+            "content": {
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/v1/{schoolSlug}/teachers/import": {
       "post": {
-        "tags": ["Teachers"],
+        "tags": [
+          "Teachers"
+        ],
         "summary": "Import data guru dari file Excel/CSV (admin)",
-        "security": [{ "bearerAuth": [] }],
-        "parameters": [{ "$ref": "#/components/parameters/SchoolSlug" }],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/SchoolSlug"
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
             "multipart/form-data": {
               "schema": {
                 "type": "object",
-                "required": ["file"],
-                "properties": { "file": { "type": "string", "format": "binary" } }
+                "required": [
+                  "file"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                }
               }
             }
           }
         },
-        "responses": { "200": { "description": "Hasil import guru (partial success)" } }
+        "responses": {
+          "200": {
+            "description": "Hasil import guru (partial success)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/BulkImportResultDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ValidationError"
+          }
+        }
       }
     },
     "/api/v1/{schoolSlug}/teachers/bulk": {
       "post": {
-        "tags": ["Teachers"],
+        "tags": [
+          "Teachers"
+        ],
         "summary": "Import massal data guru via JSON array (admin)",
-        "security": [{ "bearerAuth": [] }],
-        "parameters": [{ "$ref": "#/components/parameters/SchoolSlug" }],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/SchoolSlug"
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "type": "object",
-                "required": ["teachers"],
-                "properties": { "teachers": { "type": "array", "items": { "type": "object" } } }
+                "required": [
+                  "teachers"
+                ],
+                "properties": {
+                  "teachers": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 500,
+                    "items": {
+                      "type": "object"
+                    }
+                  }
+                }
               }
             }
           }
         },
-        "responses": { "200": { "description": "Hasil import guru (partial success)" } }
+        "responses": {
+          "200": {
+            "description": "Hasil import guru (partial success)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/BulkImportResultDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ValidationError"
+          }
+        }
       }
     },
     "/api/v1/{schoolSlug}/teachers/{id}": {
@@ -1805,7 +3880,23 @@
         ],
         "responses": {
           "200": {
-            "description": "Detail guru"
+            "description": "Detail guru",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/TeacherDto"
+                    }
+                  }
+                }
+              }
+            }
           },
           "404": {
             "$ref": "#/components/responses/NotFoundError"
@@ -1842,7 +3933,32 @@
         },
         "responses": {
           "200": {
-            "description": "Data guru diperbarui"
+            "description": "Data guru diperbarui",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/TeacherDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
+          },
+          "409": {
+            "$ref": "#/components/responses/ConflictError"
           }
         }
       },
@@ -1874,6 +3990,12 @@
                 }
               }
             }
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
+          },
+          "409": {
+            "$ref": "#/components/responses/ConflictError"
           }
         }
       }
@@ -1920,7 +4042,32 @@
         ],
         "responses": {
           "200": {
-            "description": "Daftar siswa"
+            "description": "Daftar siswa",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/StudentDto"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/MetaPagination"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ValidationError"
           }
         }
       },
@@ -1951,7 +4098,26 @@
         },
         "responses": {
           "201": {
-            "description": "Siswa & akun berhasil dibuat"
+            "description": "Siswa & akun berhasil dibuat",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/StudentDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ValidationError"
           },
           "409": {
             "$ref": "#/components/responses/ConflictError"
@@ -1961,53 +4127,159 @@
     },
     "/api/v1/{schoolSlug}/students/import/template": {
       "get": {
-        "tags": ["Students"],
+        "tags": [
+          "Students"
+        ],
         "summary": "Download template Excel (.xlsx) import siswa (admin)",
-        "security": [{ "bearerAuth": [] }],
-        "parameters": [{ "$ref": "#/components/parameters/SchoolSlug" }],
-        "responses": { "200": { "description": "File template .xlsx" } }
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/SchoolSlug"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "File template .xlsx (`template_import_siswa.xlsx`)",
+            "content": {
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/v1/{schoolSlug}/students/import": {
       "post": {
-        "tags": ["Students"],
+        "tags": [
+          "Students"
+        ],
         "summary": "Import data siswa dari file Excel/CSV (admin)",
-        "security": [{ "bearerAuth": [] }],
-        "parameters": [{ "$ref": "#/components/parameters/SchoolSlug" }],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/SchoolSlug"
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
             "multipart/form-data": {
               "schema": {
                 "type": "object",
-                "required": ["file"],
-                "properties": { "file": { "type": "string", "format": "binary" } }
+                "required": [
+                  "file"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                }
               }
             }
           }
         },
-        "responses": { "200": { "description": "Hasil import siswa (partial success)" } }
+        "responses": {
+          "200": {
+            "description": "Hasil import siswa (partial success)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/BulkImportResultDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ValidationError"
+          }
+        }
       }
     },
     "/api/v1/{schoolSlug}/students/bulk": {
       "post": {
-        "tags": ["Students"],
+        "tags": [
+          "Students"
+        ],
         "summary": "Import massal data siswa via JSON array (admin)",
-        "security": [{ "bearerAuth": [] }],
-        "parameters": [{ "$ref": "#/components/parameters/SchoolSlug" }],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/SchoolSlug"
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "type": "object",
-                "required": ["students"],
-                "properties": { "students": { "type": "array", "items": { "type": "object" } } }
+                "required": [
+                  "students"
+                ],
+                "properties": {
+                  "students": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 500,
+                    "items": {
+                      "type": "object"
+                    }
+                  }
+                }
               }
             }
           }
         },
-        "responses": { "200": { "description": "Hasil import siswa (partial success)" } }
+        "responses": {
+          "200": {
+            "description": "Hasil import siswa (partial success)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/BulkImportResultDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ValidationError"
+          }
+        }
       }
     },
     "/api/v1/{schoolSlug}/students/{id}": {
@@ -2031,7 +4303,23 @@
         ],
         "responses": {
           "200": {
-            "description": "Detail siswa"
+            "description": "Detail siswa",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/StudentDto"
+                    }
+                  }
+                }
+              }
+            }
           },
           "404": {
             "$ref": "#/components/responses/NotFoundError"
@@ -2068,7 +4356,32 @@
         },
         "responses": {
           "200": {
-            "description": "Data siswa diperbarui"
+            "description": "Data siswa diperbarui",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/StudentDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
+          },
+          "409": {
+            "$ref": "#/components/responses/ConflictError"
           }
         }
       },
@@ -2100,6 +4413,12 @@
                 }
               }
             }
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
+          },
+          "409": {
+            "$ref": "#/components/responses/ConflictError"
           }
         }
       }
@@ -2109,7 +4428,7 @@
         "tags": [
           "Classes"
         ],
-        "summary": "List kelas (admin)",
+        "summary": "List kelas (admin, atau teacher untuk kelas wali/yang diajar)",
         "security": [
           {
             "bearerAuth": []
@@ -2142,7 +4461,35 @@
         ],
         "responses": {
           "200": {
-            "description": "Daftar kelas"
+            "description": "Daftar kelas",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ClassDto"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/MetaPagination"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
           }
         }
       },
@@ -2173,7 +4520,32 @@
         },
         "responses": {
           "201": {
-            "description": "Kelas dibuat"
+            "description": "Kelas dibuat",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/ClassDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
+          },
+          "409": {
+            "$ref": "#/components/responses/ConflictError"
           }
         }
       }
@@ -2209,7 +4581,32 @@
         },
         "responses": {
           "200": {
-            "description": "Data kelas diperbarui"
+            "description": "Data kelas diperbarui",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/ClassDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
+          },
+          "409": {
+            "$ref": "#/components/responses/ConflictError"
           }
         }
       },
@@ -2233,7 +4630,17 @@
         ],
         "responses": {
           "200": {
-            "description": "Kelas dihapus"
+            "description": "Kelas dihapus",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeleteResult"
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
           },
           "409": {
             "$ref": "#/components/responses/ConflictError"
@@ -2272,7 +4679,29 @@
         },
         "responses": {
           "200": {
-            "description": "Wali kelas diperbarui"
+            "description": "Wali kelas diperbarui",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/ClassDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
+          },
+          "409": {
+            "$ref": "#/components/responses/ConflictError"
           }
         }
       }
@@ -2282,7 +4711,7 @@
         "tags": [
           "Classes"
         ],
-        "summary": "List siswa dalam kelas (admin)",
+        "summary": "List siswa dalam kelas (admin, atau teacher wali/yang mengajar kelas tersebut)",
         "security": [
           {
             "bearerAuth": []
@@ -2311,7 +4740,35 @@
         ],
         "responses": {
           "200": {
-            "description": "Daftar siswa dalam kelas"
+            "description": "Daftar siswa dalam kelas",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ClassStudentDto"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/MetaPagination"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
           }
         }
       },
@@ -2344,8 +4801,53 @@
           }
         },
         "responses": {
-          "200": {
-            "description": "Siswa didaftarkan ke kelas"
+          "201": {
+            "description": "Siswa didaftarkan ke kelas",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "classId": {
+                          "type": "string",
+                          "example": "6b2e5bc9507a1a9b1bfe4fc5"
+                        },
+                        "academicYearId": {
+                          "type": "string",
+                          "example": "6b2e5bc6507a1a9b1bfe4fa9"
+                        },
+                        "enrolledCount": {
+                          "type": "integer",
+                          "example": 1
+                        },
+                        "studentIds": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
+          },
+          "409": {
+            "$ref": "#/components/responses/ConflictError"
           }
         }
       }
@@ -2405,7 +4907,32 @@
         ],
         "responses": {
           "200": {
-            "description": "Daftar akun"
+            "description": "Daftar akun",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/AccountDto"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/MetaPagination"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ValidationError"
           }
         }
       }
@@ -2438,7 +4965,45 @@
         },
         "responses": {
           "200": {
-            "description": "Aksi massal berhasil"
+            "description": "Aksi massal berhasil",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "action": {
+                          "type": "string",
+                          "enum": [
+                            "activate",
+                            "deactivate",
+                            "revoke_tokens"
+                          ],
+                          "example": "activate"
+                        },
+                        "requestedCount": {
+                          "type": "integer",
+                          "example": 1
+                        },
+                        "affectedCount": {
+                          "type": "integer",
+                          "example": 1
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ValidationError"
           }
         }
       }
@@ -2474,7 +5039,32 @@
         },
         "responses": {
           "200": {
-            "description": "Akun diperbarui"
+            "description": "Akun diperbarui",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/AccountDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
+          },
+          "409": {
+            "$ref": "#/components/responses/ConflictError"
           }
         }
       }
@@ -2517,7 +5107,32 @@
         ],
         "responses": {
           "200": {
-            "description": "Daftar invois sekolah"
+            "description": "Daftar invois sekolah",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/InvoiceDto"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/MetaPagination"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ValidationError"
           }
         }
       }
@@ -2543,7 +5158,23 @@
         ],
         "responses": {
           "200": {
-            "description": "Detail invois"
+            "description": "Detail invois",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/InvoiceDto"
+                    }
+                  }
+                }
+              }
+            }
           },
           "404": {
             "$ref": "#/components/responses/NotFoundError"
@@ -2625,11 +5256,50 @@
                 "sabtu"
               ]
             }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "description": "Cari berdasarkan nama/tingkat/jurusan kelas, nama/kode mapel, atau nama/NIP guru",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
           "200": {
-            "description": "Daftar jadwal"
+            "description": "Daftar jadwal beserta objek relasi academicYear, class, subject, dan teacher",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ScheduleDto"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/MetaPagination"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
           }
         }
       },
@@ -2660,7 +5330,29 @@
         },
         "responses": {
           "201": {
-            "description": "Jadwal dibuat"
+            "description": "Jadwal dibuat (beserta objek relasi)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/ScheduleDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
           },
           "409": {
             "$ref": "#/components/responses/ConflictError"
@@ -2699,7 +5391,29 @@
         },
         "responses": {
           "200": {
-            "description": "Jadwal diperbarui"
+            "description": "Jadwal diperbarui (beserta objek relasi)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/ScheduleDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
           },
           "409": {
             "$ref": "#/components/responses/ConflictError"
@@ -2734,6 +5448,9 @@
                 }
               }
             }
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
           }
         }
       }
@@ -2809,11 +5526,50 @@
                 "alpa"
               ]
             }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "description": "Cari berdasarkan nama/NISN siswa atau nama/tingkat/jurusan kelas",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
           "200": {
-            "description": "Daftar absensi"
+            "description": "Daftar absensi beserta objek relasi student, class, dan recordedByUser",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/AttendanceDto"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/MetaPagination"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
           }
         }
       },
@@ -2844,10 +5600,54 @@
         },
         "responses": {
           "200": {
-            "description": "Absensi diproses"
+            "description": "Absensi diproses",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "classId": {
+                          "type": "string",
+                          "example": "6b2e5bc9507a1a9b1bfe4fc5"
+                        },
+                        "date": {
+                          "type": "string",
+                          "example": "2026-12-25"
+                        },
+                        "totalProcessed": {
+                          "type": "integer",
+                          "example": 1
+                        },
+                        "insertedCount": {
+                          "type": "integer",
+                          "example": 1
+                        },
+                        "updatedCount": {
+                          "type": "integer",
+                          "example": 0
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ValidationError"
           },
           "403": {
             "$ref": "#/components/responses/ForbiddenError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
           }
         }
       }
@@ -2883,10 +5683,32 @@
         },
         "responses": {
           "200": {
-            "description": "Status absensi diperbarui"
+            "description": "Status absensi diperbarui (beserta objek relasi student, class, recordedByUser)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/AttendanceDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ValidationError"
           },
           "403": {
             "$ref": "#/components/responses/ForbiddenError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
           }
         }
       }
@@ -2955,11 +5777,50 @@
                 "uas"
               ]
             }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "description": "Cari berdasarkan nama/NISN siswa, nama/kode mapel, atau nama/tingkat/jurusan kelas",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
           "200": {
-            "description": "Daftar nilai"
+            "description": "Daftar nilai beserta objek relasi student, subject, academicYear, class, dan teacher",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/GradeDto"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/MetaPagination"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
           }
         }
       },
@@ -2990,10 +5851,32 @@
         },
         "responses": {
           "201": {
-            "description": "Nilai ditambahkan"
+            "description": "Nilai ditambahkan (beserta objek relasi)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/GradeDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ValidationError"
           },
           "403": {
             "$ref": "#/components/responses/ForbiddenError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
           }
         }
       }
@@ -3029,7 +5912,32 @@
         },
         "responses": {
           "200": {
-            "description": "Nilai diperbarui"
+            "description": "Nilai diperbarui (beserta objek relasi)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/GradeDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
           }
         }
       },
@@ -3061,209 +5969,958 @@
                 }
               }
             }
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
           }
         }
       }
     },
     "/api/v1/{schoolSlug}/report-cards/submit-subject": {
       "post": {
-        "tags": ["Report Cards"],
+        "tags": [
+          "Report Cards"
+        ],
         "summary": "Kirim nilai mapel ke wali kelas (teacher pengampu)",
-        "security": [{ "bearerAuth": [] }],
-        "parameters": [{ "$ref": "#/components/parameters/SchoolSlug" }],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/SchoolSlug"
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
-              "schema": { "$ref": "#/components/schemas/SubmitReportCardSubjectRequest" }
+              "schema": {
+                "$ref": "#/components/schemas/SubmitReportCardSubjectRequest"
+              }
             }
           }
         },
         "responses": {
-          "200": { "description": "Nilai mapel berhasil dikirim ke wali kelas" },
-          "403": { "$ref": "#/components/responses/ForbiddenError" }
+          "200": {
+            "description": "Nilai mapel berhasil dikirim ke wali kelas",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string",
+                          "example": "submitted"
+                        },
+                        "academicYearId": {
+                          "type": "string"
+                        },
+                        "academicYear": {
+                          "type": "string",
+                          "example": "2026/2027"
+                        },
+                        "semester": {
+                          "type": "string",
+                          "enum": [
+                            "ganjil",
+                            "genap"
+                          ]
+                        },
+                        "class": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "grade": {
+                              "type": "string"
+                            },
+                            "major": {
+                              "type": "string",
+                              "nullable": true
+                            }
+                          }
+                        },
+                        "subject": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "code": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "teacher": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "weights": {
+                          "type": "object",
+                          "properties": {
+                            "tugas": {
+                              "type": "number"
+                            },
+                            "uts": {
+                              "type": "number"
+                            },
+                            "uas": {
+                              "type": "number"
+                            }
+                          }
+                        },
+                        "submittedAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "totalStudents": {
+                          "type": "integer"
+                        },
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "studentId": {
+                                "type": "string"
+                              },
+                              "studentName": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "nisn": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "tugasScore": {
+                                "type": "number",
+                                "nullable": true
+                              },
+                              "utsScore": {
+                                "type": "number",
+                                "nullable": true
+                              },
+                              "uasScore": {
+                                "type": "number",
+                                "nullable": true
+                              },
+                              "finalScore": {
+                                "type": "number"
+                              },
+                              "predicate": {
+                                "type": "string"
+                              },
+                              "description": {
+                                "type": "string",
+                                "nullable": true
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
+          },
+          "409": {
+            "$ref": "#/components/responses/ConflictError"
+          }
         }
       }
     },
     "/api/v1/{schoolSlug}/report-cards/homeroom/submissions": {
       "get": {
-        "tags": ["Report Cards"],
+        "tags": [
+          "Report Cards"
+        ],
         "summary": "Lihat status submission nilai mapel untuk kelas wali (teacher wali kelas)",
-        "security": [{ "bearerAuth": [] }],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "parameters": [
-          { "$ref": "#/components/parameters/SchoolSlug" },
-          { "name": "classId", "in": "query", "schema": { "type": "string" } },
-          { "name": "academicYearId", "in": "query", "schema": { "type": "string" } },
-          { "name": "semester", "in": "query", "schema": { "type": "string", "enum": ["ganjil", "genap"] } }
+          {
+            "$ref": "#/components/parameters/SchoolSlug"
+          },
+          {
+            "name": "classId",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "academicYearId",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "semester",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ganjil",
+                "genap"
+              ]
+            }
+          }
         ],
         "responses": {
-          "200": { "description": "Daftar status submission mapel per kelas" },
-          "403": { "$ref": "#/components/responses/ForbiddenError" }
+          "200": {
+            "description": "Daftar status submission mapel per kelas",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "class": {
+                          "type": "object",
+                          "nullable": true
+                        },
+                        "academicYearId": {
+                          "type": "string"
+                        },
+                        "academicYear": {
+                          "type": "string"
+                        },
+                        "semester": {
+                          "type": "string",
+                          "enum": [
+                            "ganjil",
+                            "genap"
+                          ]
+                        },
+                        "totalStudents": {
+                          "type": "integer"
+                        },
+                        "totalScheduledSubjects": {
+                          "type": "integer"
+                        },
+                        "totalSubmittedSubjects": {
+                          "type": "integer"
+                        },
+                        "subjects": {
+                          "type": "array",
+                          "items": {
+                            "type": "object"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
+          }
         }
       }
     },
     "/api/v1/{schoolSlug}/report-cards/homeroom/validate": {
       "post": {
-        "tags": ["Report Cards"],
+        "tags": [
+          "Report Cards"
+        ],
         "summary": "Validasi nilai mapel & rekap absensi oleh wali kelas (teacher wali kelas)",
-        "security": [{ "bearerAuth": [] }],
-        "parameters": [{ "$ref": "#/components/parameters/SchoolSlug" }],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/SchoolSlug"
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
-              "schema": { "$ref": "#/components/schemas/HomeroomValidateReportCardRequest" }
+              "schema": {
+                "$ref": "#/components/schemas/HomeroomValidateReportCardRequest"
+              }
             }
           }
         },
         "responses": {
-          "200": { "description": "E-Rapor kelas berhasil divalidasi" },
-          "403": { "$ref": "#/components/responses/ForbiddenError" }
+          "200": {
+            "description": "E-Rapor kelas berhasil divalidasi",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "class": {
+                          "type": "object"
+                        },
+                        "academicYearId": {
+                          "type": "string"
+                        },
+                        "academicYear": {
+                          "type": "string"
+                        },
+                        "semester": {
+                          "type": "string",
+                          "enum": [
+                            "ganjil",
+                            "genap"
+                          ]
+                        },
+                        "validatedSubjectsCount": {
+                          "type": "integer"
+                        },
+                        "validatedStudentsCount": {
+                          "type": "integer"
+                        },
+                        "validatedAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "status": {
+                          "type": "string",
+                          "example": "validated"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
+          },
+          "409": {
+            "$ref": "#/components/responses/ConflictError"
+          }
         }
       }
     },
     "/api/v1/{schoolSlug}/report-cards/homeroom/forward-to-tu": {
       "post": {
-        "tags": ["Report Cards"],
+        "tags": [
+          "Report Cards"
+        ],
         "summary": "Teruskan E-Rapor kelas yang sudah divalidasi ke TU (teacher wali kelas)",
-        "security": [{ "bearerAuth": [] }],
-        "parameters": [{ "$ref": "#/components/parameters/SchoolSlug" }],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/SchoolSlug"
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
-              "schema": { "$ref": "#/components/schemas/HomeroomForwardReportCardRequest" }
+              "schema": {
+                "$ref": "#/components/schemas/HomeroomForwardReportCardRequest"
+              }
             }
           }
         },
         "responses": {
-          "200": { "description": "E-Rapor kelas berhasil diteruskan ke TU" },
-          "403": { "$ref": "#/components/responses/ForbiddenError" }
+          "200": {
+            "description": "E-Rapor kelas berhasil diteruskan ke TU",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "class": {
+                          "type": "object"
+                        },
+                        "academicYearId": {
+                          "type": "string"
+                        },
+                        "academicYear": {
+                          "type": "string"
+                        },
+                        "semester": {
+                          "type": "string",
+                          "enum": [
+                            "ganjil",
+                            "genap"
+                          ]
+                        },
+                        "forwardedCount": {
+                          "type": "integer"
+                        },
+                        "forwardedAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "status": {
+                          "type": "string",
+                          "example": "forwarded_to_tu"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
+          },
+          "409": {
+            "$ref": "#/components/responses/ConflictError"
+          }
         }
       }
     },
     "/api/v1/{schoolSlug}/report-cards": {
       "get": {
-        "tags": ["Report Cards"],
+        "tags": [
+          "Report Cards"
+        ],
         "summary": "List E-Rapor (admin/TU, principal, teacher wali kelas)",
-        "security": [{ "bearerAuth": [] }],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "parameters": [
-          { "$ref": "#/components/parameters/SchoolSlug" },
-          { "$ref": "#/components/parameters/PageQuery" },
-          { "$ref": "#/components/parameters/LimitQuery" },
-          { "name": "classId", "in": "query", "schema": { "type": "string" } },
-          { "name": "academicYearId", "in": "query", "schema": { "type": "string" } },
-          { "name": "semester", "in": "query", "schema": { "type": "string", "enum": ["ganjil", "genap"] } },
-          { "name": "status", "in": "query", "schema": { "type": "string", "enum": ["validated", "forwarded_to_tu", "published"] } },
-          { "name": "studentId", "in": "query", "schema": { "type": "string" } },
-          { "name": "search", "in": "query", "schema": { "type": "string" } }
+          {
+            "$ref": "#/components/parameters/SchoolSlug"
+          },
+          {
+            "$ref": "#/components/parameters/PageQuery"
+          },
+          {
+            "$ref": "#/components/parameters/LimitQuery"
+          },
+          {
+            "name": "classId",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "academicYearId",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "semester",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ganjil",
+                "genap"
+              ]
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "validated",
+                "forwarded_to_tu",
+                "published"
+              ]
+            }
+          },
+          {
+            "name": "studentId",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
         ],
         "responses": {
-          "200": { "description": "Daftar E-Rapor" }
+          "200": {
+            "description": "Daftar E-Rapor",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ReportCardDto"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/MetaPagination"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenError"
+          }
         }
       }
     },
     "/api/v1/{schoolSlug}/report-cards/my": {
       "get": {
-        "tags": ["Report Cards"],
+        "tags": [
+          "Report Cards"
+        ],
         "summary": "Akses E-Rapor milik siswa yang sudah diterbitkan (student)",
-        "security": [{ "bearerAuth": [] }],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "parameters": [
-          { "$ref": "#/components/parameters/SchoolSlug" },
-          { "name": "academicYearId", "in": "query", "schema": { "type": "string" } },
-          { "name": "semester", "in": "query", "schema": { "type": "string", "enum": ["ganjil", "genap"] } }
+          {
+            "$ref": "#/components/parameters/SchoolSlug"
+          },
+          {
+            "name": "academicYearId",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "semester",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ganjil",
+                "genap"
+              ]
+            }
+          }
         ],
         "responses": {
-          "200": { "description": "Daftar E-Rapor siswa yang sudah berstatus published" }
+          "200": {
+            "description": "Daftar E-Rapor siswa yang sudah berstatus published",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ReportCardDto"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
+          }
         }
       }
     },
     "/api/v1/{schoolSlug}/report-cards/{id}": {
       "get": {
-        "tags": ["Report Cards"],
+        "tags": [
+          "Report Cards"
+        ],
         "summary": "Detail E-Rapor (admin, principal, teacher wali kelas, student)",
-        "security": [{ "bearerAuth": [] }],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "parameters": [
-          { "$ref": "#/components/parameters/SchoolSlug" },
-          { "$ref": "#/components/parameters/ResourceId" }
+          {
+            "$ref": "#/components/parameters/SchoolSlug"
+          },
+          {
+            "$ref": "#/components/parameters/ResourceId"
+          }
         ],
         "responses": {
-          "200": { "description": "Detail lengkap E-Rapor" },
-          "403": { "$ref": "#/components/responses/ForbiddenError" }
+          "200": {
+            "description": "Detail lengkap E-Rapor",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/ReportCardDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
+          }
         }
       }
     },
     "/api/v1/{schoolSlug}/report-cards/settings": {
       "get": {
-        "tags": ["Report Cards"],
+        "tags": [
+          "Report Cards"
+        ],
         "summary": "Ambil pengaturan administrasi pengesahan rapor (admin, principal, teacher)",
-        "security": [{ "bearerAuth": [] }],
-        "parameters": [{ "$ref": "#/components/parameters/SchoolSlug" }],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/SchoolSlug"
+          }
+        ],
         "responses": {
-          "200": { "description": "Pengaturan administrasi rapor sekolah" }
+          "200": {
+            "description": "Pengaturan administrasi rapor sekolah",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/ReportCardSettingsDto"
+                    }
+                  }
+                }
+              }
+            }
+          }
         }
       },
       "put": {
-        "tags": ["Report Cards"],
+        "tags": [
+          "Report Cards"
+        ],
         "summary": "Simpan pengaturan administrasi pengesahan rapor (admin, principal)",
-        "security": [{ "bearerAuth": [] }],
-        "parameters": [{ "$ref": "#/components/parameters/SchoolSlug" }],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/SchoolSlug"
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
-              "schema": { "$ref": "#/components/schemas/ReportCardSettingsRequest" }
+              "schema": {
+                "$ref": "#/components/schemas/ReportCardSettingsRequest"
+              }
             }
           }
         },
         "responses": {
-          "200": { "description": "Pengaturan rapor diperbarui" }
+          "200": {
+            "description": "Pengaturan rapor diperbarui",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/ReportCardSettingsDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ValidationError"
+          }
         }
       }
     },
     "/api/v1/{schoolSlug}/report-cards/{id}/print": {
       "post": {
-        "tags": ["Report Cards"],
+        "tags": [
+          "Report Cards"
+        ],
         "summary": "Cetak E-Rapor per siswa oleh wali kelas & terbitkan ke siswa (teacher wali kelas)",
-        "security": [{ "bearerAuth": [] }],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "parameters": [
-          { "$ref": "#/components/parameters/SchoolSlug" },
-          { "$ref": "#/components/parameters/ResourceId" }
+          {
+            "$ref": "#/components/parameters/SchoolSlug"
+          },
+          {
+            "$ref": "#/components/parameters/ResourceId"
+          }
         ],
         "requestBody": {
           "required": false,
           "content": {
             "application/json": {
-              "schema": { "$ref": "#/components/schemas/ReportCardSettingsRequest" }
+              "schema": {
+                "$ref": "#/components/schemas/ReportCardSettingsRequest"
+              }
             }
           }
         },
         "responses": {
-          "200": { "description": "Payload JSON E-Rapor siap cetak" },
-          "403": { "$ref": "#/components/responses/ForbiddenError" }
+          "200": {
+            "description": "Payload JSON E-Rapor siap cetak",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/ReportCardDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
+          }
         }
       }
     },
     "/api/v1/{schoolSlug}/report-cards/class/{classId}/print": {
       "post": {
-        "tags": ["Report Cards"],
+        "tags": [
+          "Report Cards"
+        ],
         "summary": "Cetak massal E-Rapor satu kelas oleh wali kelas & terbitkan ke siswa (teacher wali kelas)",
-        "security": [{ "bearerAuth": [] }],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "parameters": [
-          { "$ref": "#/components/parameters/SchoolSlug" },
-          { "name": "classId", "in": "path", "required": true, "schema": { "type": "string" } }
+          {
+            "$ref": "#/components/parameters/SchoolSlug"
+          },
+          {
+            "name": "classId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
         ],
         "requestBody": {
           "required": false,
           "content": {
             "application/json": {
-              "schema": { "$ref": "#/components/schemas/PrintClassReportCardsRequest" }
+              "schema": {
+                "$ref": "#/components/schemas/PrintClassReportCardsRequest"
+              }
             }
           }
         },
         "responses": {
-          "200": { "description": "Daftar payload JSON E-Rapor siap cetak untuk satu kelas" },
-          "403": { "$ref": "#/components/responses/ForbiddenError" }
+          "200": {
+            "description": "Daftar payload JSON E-Rapor siap cetak untuk satu kelas",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "class": {
+                          "type": "object"
+                        },
+                        "academicYearId": {
+                          "type": "string"
+                        },
+                        "academicYear": {
+                          "type": "string"
+                        },
+                        "semester": {
+                          "type": "string",
+                          "enum": [
+                            "ganjil",
+                            "genap"
+                          ]
+                        },
+                        "totalPrinted": {
+                          "type": "integer"
+                        },
+                        "printedAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/ReportCardDto"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
+          },
+          "409": {
+            "$ref": "#/components/responses/ConflictError"
+          }
         }
       }
     },
@@ -3322,11 +6979,50 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "description": "Cari berdasarkan topic, notes, nama/NIP guru, nama kelas, atau nama/kode mapel",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
           "200": {
-            "description": "Daftar jurnal"
+            "description": "Daftar jurnal beserta objek relasi teacher, schedule, class, dan subject",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/JournalDto"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/MetaPagination"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
           }
         }
       },
@@ -3357,7 +7053,32 @@
         },
         "responses": {
           "201": {
-            "description": "Jurnal dibuat"
+            "description": "Jurnal dibuat (beserta objek relasi)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/JournalDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
           },
           "409": {
             "$ref": "#/components/responses/ConflictError"
@@ -3396,7 +7117,32 @@
         },
         "responses": {
           "200": {
-            "description": "Jurnal diperbarui"
+            "description": "Jurnal diperbarui (beserta objek relasi)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/JournalDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
           }
         }
       },
@@ -3428,6 +7174,12 @@
                 }
               }
             }
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
           }
         }
       }
@@ -3476,7 +7228,32 @@
         ],
         "responses": {
           "200": {
-            "description": "Daftar pengumuman"
+            "description": "Daftar pengumuman",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/AnnouncementDto"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/MetaPagination"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ValidationError"
           }
         }
       },
@@ -3507,7 +7284,26 @@
         },
         "responses": {
           "201": {
-            "description": "Pengumuman dibuat"
+            "description": "Pengumuman dibuat",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/AnnouncementDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ValidationError"
           }
         }
       }
@@ -3543,7 +7339,29 @@
         },
         "responses": {
           "200": {
-            "description": "Pengumuman diperbarui"
+            "description": "Pengumuman diperbarui",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/AnnouncementDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
           }
         }
       },
@@ -3575,6 +7393,9 @@
                 }
               }
             }
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
           }
         }
       }
@@ -3605,7 +7426,131 @@
         ],
         "responses": {
           "200": {
-            "description": "Ringkasan dashboard"
+            "description": "Ringkasan dashboard",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "timezone": {
+                          "type": "string",
+                          "example": "Asia/Jakarta"
+                        },
+                        "date": {
+                          "type": "string",
+                          "example": "2026-12-25"
+                        },
+                        "activeAcademicYear": {
+                          "type": "object",
+                          "nullable": true,
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "year": {
+                              "type": "string"
+                            },
+                            "activeSemester": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "counts": {
+                          "type": "object",
+                          "properties": {
+                            "totalStudents": {
+                              "type": "integer"
+                            },
+                            "activeStudents": {
+                              "type": "integer"
+                            },
+                            "totalTeachers": {
+                              "type": "integer"
+                            },
+                            "totalClasses": {
+                              "type": "integer"
+                            },
+                            "totalSubjects": {
+                              "type": "integer"
+                            },
+                            "totalSchedules": {
+                              "type": "integer"
+                            },
+                            "totalAnnouncements": {
+                              "type": "integer"
+                            }
+                          }
+                        },
+                        "attendanceToday": {
+                          "type": "object",
+                          "properties": {
+                            "date": {
+                              "type": "string"
+                            },
+                            "hadir": {
+                              "type": "integer"
+                            },
+                            "izin": {
+                              "type": "integer"
+                            },
+                            "sakit": {
+                              "type": "integer"
+                            },
+                            "alpa": {
+                              "type": "integer"
+                            },
+                            "total": {
+                              "type": "integer"
+                            }
+                          }
+                        },
+                        "journalsToday": {
+                          "type": "integer"
+                        },
+                        "averageGrade": {
+                          "type": "number",
+                          "nullable": true
+                        },
+                        "recentAnnouncements": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "title": {
+                                "type": "string"
+                              },
+                              "targetRoles": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              },
+                              "publishedAt": {
+                                "type": "string",
+                                "format": "date-time"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ValidationError"
           },
           "403": {
             "$ref": "#/components/responses/ForbiddenError"
@@ -3631,10 +7576,137 @@
         ],
         "responses": {
           "200": {
-            "description": "Data portal siswa"
+            "description": "Data portal siswa",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "profile": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "nisn": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "gender": {
+                              "type": "string",
+                              "enum": [
+                                "L",
+                                "P"
+                              ]
+                            },
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "active",
+                                "inactive"
+                              ]
+                            }
+                          }
+                        },
+                        "academicYear": {
+                          "type": "object",
+                          "nullable": true,
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "year": {
+                              "type": "string"
+                            },
+                            "activeSemester": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "class": {
+                          "type": "object",
+                          "nullable": true,
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "grade": {
+                              "type": "string"
+                            },
+                            "major": {
+                              "type": "string",
+                              "nullable": true
+                            }
+                          }
+                        },
+                        "schedules": {
+                          "type": "array",
+                          "items": {
+                            "type": "object"
+                          }
+                        },
+                        "attendanceSummary": {
+                          "type": "object",
+                          "properties": {
+                            "hadir": {
+                              "type": "integer"
+                            },
+                            "izin": {
+                              "type": "integer"
+                            },
+                            "sakit": {
+                              "type": "integer"
+                            },
+                            "alpa": {
+                              "type": "integer"
+                            },
+                            "total": {
+                              "type": "integer"
+                            }
+                          }
+                        },
+                        "recentAttendances": {
+                          "type": "array",
+                          "items": {
+                            "type": "object"
+                          }
+                        },
+                        "grades": {
+                          "type": "array",
+                          "items": {
+                            "type": "object"
+                          }
+                        },
+                        "announcements": {
+                          "type": "array",
+                          "items": {
+                            "type": "object"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
           },
           "403": {
             "$ref": "#/components/responses/ForbiddenError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
           }
         }
       }
@@ -3698,7 +7770,97 @@
         ],
         "responses": {
           "200": {
-            "description": "Daftar jadwal publik"
+            "description": "Daftar jadwal publik",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "semester": {
+                            "type": "string",
+                            "enum": [
+                              "ganjil",
+                              "genap"
+                            ]
+                          },
+                          "day": {
+                            "type": "string",
+                            "enum": [
+                              "senin",
+                              "selasa",
+                              "rabu",
+                              "kamis",
+                              "jumat",
+                              "sabtu"
+                            ]
+                          },
+                          "startTime": {
+                            "type": "string",
+                            "example": "07:30"
+                          },
+                          "endTime": {
+                            "type": "string",
+                            "example": "09:30"
+                          },
+                          "class": {
+                            "type": "object",
+                            "nullable": true,
+                            "properties": {
+                              "name": {
+                                "type": "string"
+                              },
+                              "grade": {
+                                "type": "string"
+                              },
+                              "major": {
+                                "type": "string",
+                                "nullable": true
+                              }
+                            }
+                          },
+                          "subject": {
+                            "type": "object",
+                            "nullable": true,
+                            "properties": {
+                              "code": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              }
+                            }
+                          },
+                          "teacher": {
+                            "type": "object",
+                            "nullable": true,
+                            "properties": {
+                              "name": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/MetaPagination"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ValidationError"
           },
           "404": {
             "$ref": "#/components/responses/NotFoundError"
