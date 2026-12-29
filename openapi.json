@@ -485,6 +485,7 @@
             "properties": {
               "name": { "type": "string" },
               "address": { "type": "string" },
+              "phone": { "type": "string" },
               "occupation": { "type": "string" }
             }
           }
@@ -539,6 +540,7 @@
             "properties": {
               "name": { "type": "string" },
               "address": { "type": "string" },
+              "phone": { "type": "string" },
               "occupation": { "type": "string" }
             }
           }
