@@ -24,6 +24,13 @@ export const reportCardStatusSchema = z.enum([
   "forwarded_to_tu",
   "published",
 ]);
+export const reportCardModeSchema = z.enum(["semester", "promotion"]);
+export const promotionDecisionSchema = z.enum([
+  "naik_kelas",
+  "tinggal_kelas",
+  "lulus",
+  "tidak_lulus",
+]);
 
 export const submitSubjectGradesSchema = z.object({
   params: tenantParams,
@@ -80,7 +87,8 @@ export const homeroomValidateSchema = z.object({
         .array(
           z.object({
             studentId: objectIdStringSchema,
-            homeroomNotes: z.string().trim().max(1000),
+            homeroomNotes: z.string().trim().max(1000).optional(),
+            promotionDecision: promotionDecisionSchema.optional(),
           })
         )
         .optional(),
@@ -144,7 +152,10 @@ export const updateReportCardSettingsSchema = z.object({
   params: tenantParams,
   query: z.object({}).strict(),
   body: z
-    .object(administrationFields)
+    .object({
+      raporMode: reportCardModeSchema.optional(),
+      ...administrationFields,
+    })
     .strict()
     .refine((data) => Object.keys(data).length > 0, {
       message: "Minimal satu field pengaturan harus diisi.",
