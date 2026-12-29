@@ -552,19 +552,50 @@ Seluruh path di bawah relatif terhadap `/api/v1/:schoolSlug`.
     "name": "Andi Pratama",
     "gender": "L",
     "status": "active",
-    "tanggal_lahir": "101008"
+    "tanggal_lahir": "101008",
+    "birthPlace": "Jakarta",
+    "religion": "Islam",
+    "childOrder": 1,
+    "familyStatus": "Anak Kandung",
+    "address": "Jl. Merdeka No. 10",
+    "phone": "081234567890",
+    "admission": {
+      "className": "X IPA 1",
+      "acceptedDate": "2026-07-15",
+      "semester": "ganjil"
+    },
+    "previousEducation": {
+      "schoolName": "SMPN 1 Jakarta",
+      "schoolAddress": "Jl. Pendidikan No. 1",
+      "certificateYear": "2026",
+      "certificateNumber": "DN-01/SMP/00123",
+      "skhunYear": "2026",
+      "skhunNumber": "SKHUN-00123"
+    },
+    "parents": {
+      "fatherName": "Ahmad Santoso",
+      "motherName": "Siti Aminah",
+      "address": "Jl. Merdeka No. 10",
+      "phone": "081298765432",
+      "fatherOccupation": "Wiraswasta",
+      "motherOccupation": "Ibu Rumah Tangga"
+    },
+    "guardian": {
+      "name": "",
+      "address": "",
+      "occupation": ""
+    }
   }
   ```
-  - `gender`: `"L" | "P"`
-  - `status`: `"active" | "inactive"` (default `"active"`)
-  - `tanggal_lahir`: 6 digit `ddmmyy`
-- **Response `201`:** objek student (termasuk `id` dan `userId`).
+  - Field wajib: `nisn`, `name`, `gender` (`"L" | "P"`), `tanggal_lahir` (6 digit `ddmmyy`).
+  - Field opsional: `status` (default `"active"`), `birthPlace`, `religion`, `childOrder`, `familyStatus`, `address`, `phone`, `admission`, `previousEducation`, `parents`, `guardian`.
+- **Response `201`:** objek student lengkap (termasuk `id`, `userId`, dan seluruh field biodata).
 
 #### `GET /students/:id`
-- **Response `200`:** detail siswa.
+- **Response `200`:** detail siswa beserta biodata lengkap.
 
 #### `PATCH /students/:id`
-- **Body:** minimal 1 field dari `nisn`, `name`, `gender`, `status`, `tanggal_lahir`.
+- **Body:** minimal 1 field dari `nisn`, `name`, `gender`, `status`, `tanggal_lahir`, atau field biodata opsional (`birthPlace`, `religion`, `childOrder`, `familyStatus`, `address`, `phone`, `admission`, `previousEducation`, `parents`, `guardian`).
 
 #### `DELETE /students/:id`
 - **Response `200`:** `{ "success": true, "data": { "deleted": true, "id": "..." } }`
