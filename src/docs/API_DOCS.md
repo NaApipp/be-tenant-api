@@ -184,6 +184,13 @@
 |---|---|---|---|
 | `GET` | `/public/schedule` | Publik (tanpa login) | Query: `page`, `limit`, `academicYearId`, `semester`, `classId`, `day`. Default tahun ajaran & semester aktif. **Tidak memuat** data siswa, NIP, email, tanggal lahir, atau ID akun. |
 
+### 17. School Profile (`/school-profile`)
+| Method | Endpoint | Auth / Role | Query / Aturan Penting |
+|---|---|---|---|
+| `GET` | `/school-profile` | `super_service` | Mengambil data `school_profile` (termasuk `fotoProfile`, `visi`, `misi`) dari DB tenant sekolah `:schoolSlug`. |
+| `PUT` / `PATCH` | `/school-profile` | `super_service` | Simpan/perbarui `visi` (string) dan/atau `misi` (string atau array of string) pada collection `school_profile`. |
+| `POST` / `PUT` / `PATCH` | `/school-profile/foto` | `super_service` | Upload file gambar (`multipart/form-data`, field `fotoProfile` atau `file`, maks 2 MB, `.jpg`/`.jpeg`/`.png`/`.webp`), disimpan sebagai Base64 Data URL pada field `fotoProfile` di collection `school_profile`. |
+
 ---
 
 ## Catatan Error Code Umum
