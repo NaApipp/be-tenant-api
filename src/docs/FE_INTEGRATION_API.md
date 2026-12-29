@@ -136,7 +136,8 @@ Role yang tersedia: `admin`, `principal`, `teacher`, `student`, plus endpoint `P
 | **E-Rapor** | `GET /homeroom/submissions`, `POST /homeroom/validate`, `POST /homeroom/forward-to-tu` | ❌ | ❌ | ✅ (wali kelas) | ❌ | ❌ |
 | **E-Rapor** | `GET /report-cards`, `GET /report-cards/:id` | ✅ (all) | ✅ (all) | ✅ (wali kelas) | ✅ (`published`) | ❌ |
 | **E-Rapor** | `GET /report-cards/my` | ❌ | ❌ | ❌ | ✅ (`published`) | ❌ |
-| **E-Rapor** | `POST /report-cards/:id/print`, `POST /report-cards/class/:classId/print` | ✅ (TU) | ❌ | ❌ | ❌ | ❌ |
+| **E-Rapor** | `GET /report-cards/settings`, `PUT /report-cards/settings` | ✅ (`GET`/`PUT`) | ✅ (`GET`/`PUT`) | ✅ (`GET`) | ❌ | ❌ |
+| **E-Rapor** | `POST /report-cards/:id/print`, `POST /report-cards/class/:classId/print` | ❌ | ❌ | ✅ (wali kelas) | ❌ | ❌ |
 | **Journals** | `GET /journals` | ✅ (all) | ✅ (all) | ✅ (miliknya) | ❌ | ❌ |
 | **Journals** | `POST`, `PATCH`, `DELETE /journals` | ❌ | ❌ | ✅ (miliknya) | ❌ | ❌ |
 | **Announcements** | `GET /announcements` | ✅ (all) | ✅ (all) | ✅ (filtered) | ✅ (filtered) | ❌ |
@@ -813,7 +814,9 @@ Seluruh path di bawah relatif terhadap `/api/v1/:schoolSlug`.
 
 ### 6.11b E-Rapor (`/report-cards`)
 
-Flow E-Rapor: **Guru Mapel** (`submit-subject`) → **Wali Kelas** (`homeroom/validate` → `homeroom/forward-to-tu`) → **TU / `admin`** (`print` → status `published`) → **Siswa** (`GET /report-cards/my`).
+Flow E-Rapor: **Guru Mapel** (`submit-subject`) → **Wali Kelas** (`homeroom/validate` → langsung cetak `print` atau arsip `homeroom/forward-to-tu`) → **Siswa** (`GET /report-cards/my` setelah `published`).
+
+> **Biodata Siswa Lengkap:** Endpoint `POST/PATCH /students` mendukung field opsional biodata lengkap rapor (`birthPlace`, `religion`, `childOrder`, `familyStatus`, `address`, `phone`, `admission`, `previousEducation`, `parents`, `guardian`) yang otomatis ikut disertakan pada payload E-Rapor.
 
 #### `POST /report-cards/submit-subject` — Role: `teacher`
 Mengirim nilai mapel untuk satu kelas & semester ke wali kelas. Nilai `tugas`, `uts`, `uas` diambil otomatis dari `grades`, dihitung rata-rata berbobot (default `tugas: 0.3, uts: 0.35, uas: 0.35`) beserta predikat (`A`/`B`/`C`/`D`).
@@ -865,13 +868,20 @@ Mengirim nilai mapel untuk satu kelas & semester ke wali kelas. Nilai `tugas`, `
 #### `GET /report-cards/:id` — Role: `admin`, `principal`, `teacher`, `student`
 - Detail E-Rapor per ID. Siswa hanya dapat mengakses miliknya sendiri jika berstatus `published`.
 
-#### `POST /report-cards/:id/print` — Role: `admin` (TU)
-- Mencetak E-Rapor per siswa (hanya jika status `forwarded_to_tu` atau `published`).
-- Menambah `printCount`, mencatat `printedAt`, mengubah status menjadi `published` (sehingga otomatis bisa diakses siswa), dan mengembalikan payload JSON terstruktur siap cetak.
+#### `GET /report-cards/settings` — Role: `admin`, `principal`, `teacher`
+Mengambil pengaturan administrasi pengesahan rapor sekolah (`endorsementPlace`, `endorsementDate`, `principalTitle`, `principalName`, `principalNip`, `principalSignature`).
 
-#### `POST /report-cards/class/:classId/print` — Role: `admin` (TU)
-- **Body (opsional):** `{ "academicYearId?": "...", "semester?": "..." }`
-- Mencetak massal seluruh E-Rapor dalam satu kelas yang sudah berstatus `forwarded_to_tu` atau `published`.
+#### `PUT /report-cards/settings` — Role: `admin`, `principal`
+Menyimpan/memperbarui pengaturan administrasi pengesahan rapor sekolah.
+
+#### `POST /report-cards/:id/print` — Role: `teacher` (Wali Kelas)
+- Mencetak E-Rapor per siswa (khusus wali kelas dari siswa tersebut; dapat langsung dicetak setelah `validate`).
+- Body opsional: `{ endorsementPlace?, endorsementDate?, principalTitle?, principalName?, principalNip?, principalSignature? }` untuk override data pengesahan.
+- Menambah `printCount`, mencatat `printedAt`, mengubah status menjadi `published` (otomatis bisa diakses siswa), dan mengembalikan payload JSON terstruktur siap cetak lengkap dengan `student` (biodata poin 1–5) dan `administration` (poin 6).
+
+#### `POST /report-cards/class/:classId/print` — Role: `teacher` (Wali Kelas)
+- **Body (opsional):** `{ academicYearId?, semester?, endorsementPlace?, endorsementDate?, principalTitle?, principalName?, principalNip?, principalSignature? }`
+- Mencetak massal seluruh E-Rapor dalam kelas yang diampunya sebagai wali kelas.
 
 ---
 
