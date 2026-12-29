@@ -126,9 +126,40 @@ export const myReportCardsQuerySchema = z.object({
     .strict(),
 });
 
+const administrationFields = {
+  endorsementPlace: z.string().trim().max(100).optional(),
+  endorsementDate: z.string().trim().max(50).optional(),
+  principalTitle: z.string().trim().max(100).optional(),
+  principalName: z.string().trim().max(120).optional(),
+  principalNip: z.string().trim().max(50).optional(),
+  principalSignature: z.string().trim().max(500000).optional(),
+};
+
+export const getReportCardSettingsSchema = z.object({
+  params: tenantParams,
+  query: z.object({}).strict(),
+});
+
+export const updateReportCardSettingsSchema = z.object({
+  params: tenantParams,
+  query: z.object({}).strict(),
+  body: z
+    .object(administrationFields)
+    .strict()
+    .refine((data) => Object.keys(data).length > 0, {
+      message: "Minimal satu field pengaturan harus diisi.",
+    }),
+});
+
 export const reportCardIdSchema = z.object({
   params: idParams,
   query: z.object({}).strict(),
+});
+
+export const printReportCardSchema = z.object({
+  params: idParams,
+  query: z.object({}).strict(),
+  body: z.object(administrationFields).strict().optional(),
 });
 
 export const printClassReportCardsSchema = z.object({
@@ -138,6 +169,7 @@ export const printClassReportCardsSchema = z.object({
     .object({
       academicYearId: objectIdStringSchema.optional(),
       semester: semesterSchema.optional(),
+      ...administrationFields,
     })
     .strict()
     .optional(),
@@ -149,4 +181,6 @@ export type HomeroomValidateInput = z.infer<typeof homeroomValidateSchema>["body
 export type HomeroomForwardInput = z.infer<typeof homeroomForwardSchema>["body"];
 export type ListReportCardsQuery = z.infer<typeof listReportCardsSchema>["query"];
 export type MyReportCardsQuery = z.infer<typeof myReportCardsQuerySchema>["query"];
+export type UpdateReportCardSettingsInput = z.infer<typeof updateReportCardSettingsSchema>["body"];
+export type PrintReportCardInput = z.infer<typeof printReportCardSchema>["body"];
 export type PrintClassReportCardsInput = z.infer<typeof printClassReportCardsSchema>["body"];
