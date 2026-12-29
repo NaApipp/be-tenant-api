@@ -1,6 +1,7 @@
 import { Db, ObjectId, WithId } from "mongodb";
 import {
   GradeDoc,
+  PromotionDecision,
   ReportCardAttendanceSummary,
   ReportCardDoc,
   ReportCardGradeWeights,
@@ -263,6 +264,7 @@ async function enrichReportCards(
       averageScore: doc.averageScore,
       totalSubjects: doc.subjects.length,
       homeroomNotes: doc.homeroomNotes ?? null,
+      promotionDecision: doc.promotionDecision ?? null,
       printCount: doc.printCount ?? 0,
       school: school
         ? {
@@ -742,8 +744,14 @@ export async function validateHomeroomReportCards(
   }
 
   const notesByStudent = new Map<string, string>();
+  const promotionByStudent = new Map<string, PromotionDecision>();
   for (const n of input.studentNotes ?? []) {
-    notesByStudent.set(n.studentId, n.homeroomNotes);
+    if (n.homeroomNotes !== undefined) {
+      notesByStudent.set(n.studentId, n.homeroomNotes);
+    }
+    if (n.promotionDecision !== undefined) {
+      promotionByStudent.set(n.studentId, n.promotionDecision);
+    }
   }
 
   const now = new Date();
@@ -800,6 +808,7 @@ export async function validateHomeroomReportCards(
         total: 0,
       },
       homeroomNotes: notesByStudent.get(sidHex),
+      promotionDecision: promotionByStudent.get(sidHex),
       validatedBy: actorUserId,
       validatedAt: now,
       printCount: 0,
@@ -1044,6 +1053,7 @@ export async function getReportCardDetail(
 export async function getReportCardSettings(db: Db) {
   const settings = await findReportCardSettings(db);
   return {
+    raporMode: settings?.raporMode ?? "semester",
     ...formatAdministration(settings),
     updatedAt: settings?.updatedAt ?? null,
   };
@@ -1065,6 +1075,7 @@ export async function updateReportCardSettings(
   );
 
   return {
+    raporMode: updated.raporMode ?? "semester",
     ...formatAdministration(updated),
     updatedAt: updated.updatedAt ?? null,
   };
