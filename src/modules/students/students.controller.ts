@@ -2,6 +2,7 @@ import { Request, Response, NextFunction } from "express";
 import { AppError } from "../../utils/errors";
 import { sendSuccess } from "../../utils/response";
 import {
+  BulkCreateStudentsInput,
   CreateStudentInput,
   ListStudentsQuery,
   UpdateStudentInput,
@@ -98,6 +99,67 @@ export async function deleteController(
     const params = res.locals.validatedParams as { id: string };
     const result = await studentsService.removeStudent(db, userId, params.id);
     sendSuccess(res, result);
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function bulkCreateController(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const { db, userId } = getContext(res);
+    const body = req.body as BulkCreateStudentsInput;
+    const result = await studentsService.bulkImportStudentsFromJson(
+      db,
+      userId,
+      body.students
+    );
+    sendSuccess(res, result, 200);
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function importExcelController(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const { db, userId } = getContext(res);
+    if (!req.file) {
+      throw new AppError(400, "FILE_REQUIRED", "File Excel/CSV wajib diunggah pada field 'file'.");
+    }
+    const result = await studentsService.importStudentsFromExcel(
+      db,
+      userId,
+      req.file.buffer
+    );
+    sendSuccess(res, result, 200);
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function downloadTemplateController(
+  _req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const buffer = studentsService.generateStudentsExcelTemplate();
+    res.setHeader(
+      "Content-Type",
+      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    );
+    res.setHeader(
+      "Content-Disposition",
+      'attachment; filename="template_import_siswa.xlsx"'
+    );
+    res.status(200).send(buffer);
   } catch (err) {
     next(err);
   }
