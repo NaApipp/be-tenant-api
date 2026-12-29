@@ -51,6 +51,36 @@ export interface AuthTokenDoc {
   createdAt?: Date;
 }
 
+export interface StudentAdmissionInfo {
+  className?: string;
+  acceptedDate?: string;
+  semester?: Semester;
+}
+
+export interface StudentPreviousEducation {
+  schoolName?: string;
+  schoolAddress?: string;
+  certificateYear?: string;
+  certificateNumber?: string;
+  skhunYear?: string;
+  skhunNumber?: string;
+}
+
+export interface StudentParentsInfo {
+  fatherName?: string;
+  motherName?: string;
+  address?: string;
+  phone?: string;
+  fatherOccupation?: string;
+  motherOccupation?: string;
+}
+
+export interface StudentGuardianInfo {
+  name?: string;
+  address?: string;
+  occupation?: string;
+}
+
 export interface StudentDoc {
   _id?: ObjectId;
   userId: ObjectId;
@@ -59,6 +89,16 @@ export interface StudentDoc {
   gender: Gender;
   status: UserStatus;
   tanggal_lahir: string;
+  birthPlace?: string;
+  religion?: string;
+  childOrder?: number;
+  familyStatus?: string;
+  address?: string;
+  phone?: string;
+  admission?: StudentAdmissionInfo;
+  previousEducation?: StudentPreviousEducation;
+  parents?: StudentParentsInfo;
+  guardian?: StudentGuardianInfo;
   createdAt?: Date;
   updatedAt?: Date;
 }
@@ -257,6 +297,19 @@ export interface ReportCardDoc {
   updatedAt?: Date;
 }
 
+export interface ReportCardSettingsDoc {
+  _id?: ObjectId;
+  endorsementPlace?: string;
+  endorsementDate?: string;
+  principalTitle?: string;
+  principalName?: string;
+  principalNip?: string;
+  principalSignature?: string;
+  updatedBy?: ObjectId;
+  createdAt?: Date;
+  updatedAt?: Date;
+}
+
 export const ADMIN_COLLECTIONS = {
   schools: "schools",
   invoices: "invoices",
@@ -279,6 +332,7 @@ export const TENANT_COLLECTIONS = {
   auditLogs: "audit_logs",
   reportCardSubmissions: "report_card_submissions",
   reportCards: "report_cards",
+  reportCardSettings: "report_card_settings",
 } as const;
 
 export function getAdminCollections(adminDb: Db): {
@@ -311,5 +365,8 @@ export function getTenantCollections(db: Db) {
       TENANT_COLLECTIONS.reportCardSubmissions
     ),
     reportCards: db.collection<ReportCardDoc>(TENANT_COLLECTIONS.reportCards),
+    reportCardSettings: db.collection<ReportCardSettingsDoc>(
+      TENANT_COLLECTIONS.reportCardSettings
+    ),
   };
 }
