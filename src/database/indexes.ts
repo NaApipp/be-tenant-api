@@ -114,5 +114,29 @@ export async function ensureTenantIndexes(db: Db): Promise<void> {
 
     // audit_logs
     c.auditLogs.createIndex({ userId: 1, createdAt: -1 }, { name: "idx_audit_logs_user_date" }),
+
+    // report_card_submissions
+    c.reportCardSubmissions.createIndex(
+      { academicYearId: 1, semester: 1, classId: 1, subjectId: 1 },
+      { unique: true, name: "uniq_report_card_submissions_term_class_subject" }
+    ),
+    c.reportCardSubmissions.createIndex(
+      { classId: 1, academicYearId: 1, semester: 1, status: 1 },
+      { name: "idx_report_card_submissions_class_term_status" }
+    ),
+
+    // report_cards
+    c.reportCards.createIndex(
+      { studentId: 1, academicYearId: 1, semester: 1 },
+      { unique: true, name: "uniq_report_cards_student_term" }
+    ),
+    c.reportCards.createIndex(
+      { classId: 1, academicYearId: 1, semester: 1, status: 1 },
+      { name: "idx_report_cards_class_term_status" }
+    ),
+    c.reportCards.createIndex(
+      { status: 1, updatedAt: -1 },
+      { name: "idx_report_cards_status_updated" }
+    ),
   ]);
 }
