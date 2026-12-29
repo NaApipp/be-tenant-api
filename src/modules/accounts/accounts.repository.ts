@@ -113,6 +113,23 @@ export async function revokeTokensForUsers(db: Db, userIds: ObjectId[]): Promise
   return result.deletedCount;
 }
 
+export async function findDefaultDobPasswordByUserId(
+  db: Db,
+  userId: ObjectId,
+  role: UserRole
+): Promise<string | null> {
+  const { teachers, students } = getTenantCollections(db);
+  if (role === "teacher") {
+    const teacher = await teachers.findOne({ userId }, { projection: { tanggal_lahir: 1 } });
+    return teacher?.tanggal_lahir ?? null;
+  }
+  if (role === "student") {
+    const student = await students.findOne({ userId }, { projection: { tanggal_lahir: 1 } });
+    return student?.tanggal_lahir ?? null;
+  }
+  return null;
+}
+
 export async function createAuditLog(
   db: Db,
   userId: ObjectId,

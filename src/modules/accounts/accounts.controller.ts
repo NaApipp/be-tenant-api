@@ -4,6 +4,7 @@ import { sendSuccess } from "../../utils/response";
 import {
   BulkAccountsInput,
   ListAccountsQuery,
+  ResetAccountPasswordInput,
   UpdateAccountInput,
 } from "./accounts.schema";
 import * as accountsService from "./accounts.service";
@@ -66,6 +67,26 @@ export async function bulkController(
       db,
       userId,
       req.body as BulkAccountsInput
+    );
+    sendSuccess(res, result);
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function resetPasswordController(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const { db, userId } = getContext(res);
+    const params = res.locals.validatedParams as { id: string };
+    const result = await accountsService.resetAccountPassword(
+      db,
+      userId,
+      params.id,
+      (req.body ?? {}) as ResetAccountPasswordInput
     );
     sendSuccess(res, result);
   } catch (err) {

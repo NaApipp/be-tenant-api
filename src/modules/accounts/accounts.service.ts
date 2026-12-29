@@ -8,6 +8,7 @@ import {
   createAuditLog,
   findAccountByEmail,
   findAccountById,
+  findDefaultDobPasswordByUserId,
   listAccounts,
   revokeTokensForUsers,
   syncStudentStatusByUserId,
@@ -16,6 +17,7 @@ import {
 import {
   BulkAccountsInput,
   ListAccountsQuery,
+  ResetAccountPasswordInput,
   UpdateAccountInput,
 } from "./accounts.schema";
 
@@ -157,5 +159,57 @@ export async function bulkActionAccounts(
     action: input.action,
     requestedCount: uniqueIds.length,
     affectedCount: affected,
+  };
+}
+
+export async function resetAccountPassword(
+  db: Db,
+  actorUserIdHex: string,
+  idParam: string,
+  input: ResetAccountPasswordInput
+) {
+  const id = parseObjectId(idParam, "id");
+  const existing = await findAccountById(db, id);
+  if (!existing) {
+    throw new AppError(404, "ACCOUNT_NOT_FOUND", "Akun tidak ditemukan.");
+  }
+
+  let targetPassword = input.newPassword;
+  let resetToDefault = false;
+
+  if (!targetPassword) {
+    const defaultDob = await findDefaultDobPasswordByUserId(db, id, existing.role);
+    if (!defaultDob) {
+      throw new AppError(
+        400,
+        "PASSWORD_REQUIRED",
+        "Akun ini tidak memiliki tanggal lahir default. Wajib mengisi newPassword (6 digit ddmmyy)."
+      );
+    }
+    targetPassword = defaultDob;
+    resetToDefault = true;
+  }
+
+  const passwordHash = await hashPassword(targetPassword);
+  const updated = await updateAccountById(db, id, {
+    passwordHash,
+    mustSetPassword: input.mustSetPassword ?? true,
+  });
+  if (!updated) {
+    throw new AppError(404, "ACCOUNT_NOT_FOUND", "Akun tidak ditemukan.");
+  }
+
+  await revokeTokensForUsers(db, [id]);
+
+  await createAuditLog(
+    db,
+    new ObjectId(actorUserIdHex),
+    "account.reset_password",
+    `user:${id.toHexString()}`
+  );
+
+  return {
+    ...formatAccount(updated),
+    resetToDefault,
   };
 }
