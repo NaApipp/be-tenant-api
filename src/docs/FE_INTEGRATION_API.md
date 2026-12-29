@@ -523,6 +523,18 @@ Seluruh path di bawah relatif terhadap `/api/v1/:schoolSlug`.
 #### `DELETE /teachers/:id`
 - **Response `200`:** `{ "success": true, "data": { "deleted": true, "id": "..." } }`
 
+#### `GET /teachers/import/template`
+- Mengunduh file `.xlsx` template import guru (`nip`, `email`, `name`, `tanggal_lahir`, `subjects`).
+
+#### `POST /teachers/import`
+- Upload file `.xlsx`, `.xls`, atau `.csv` (`multipart/form-data` dengan field `file`, maks 4 MB / 500 baris).
+- Kolom `subjects` dapat diisi kode atau nama mata pelajaran dipisahkan koma (misal `"MTK01, FIS01"`), otomatis dicocokkan ke `subjectIds`.
+- **Response `200` (Partial Success):** `{ totalRows, successCount, failedCount, inserted, errors: [{ row, identifier, message }] }`.
+
+#### `POST /teachers/bulk`
+- **Body:** `{ "teachers": [...] }` (maks 500 item; mendukung `subjectIds` maupun `subjects` berupa array kode/nama mapel).
+- **Response `200`:** format sama dengan `/teachers/import`.
+
 ---
 
 ### 6.5 Students (`/students`) — Role: `admin`
@@ -556,6 +568,18 @@ Seluruh path di bawah relatif terhadap `/api/v1/:schoolSlug`.
 
 #### `DELETE /students/:id`
 - **Response `200`:** `{ "success": true, "data": { "deleted": true, "id": "..." } }`
+
+#### `GET /students/import/template`
+- Mengunduh file `.xlsx` template import siswa beserta seluruh kolom biodata lengkap rapor.
+
+#### `POST /students/import`
+- Upload file `.xlsx`, `.xls`, atau `.csv` (`multipart/form-data` dengan field `file`, maks 4 MB / 500 baris).
+- Mendukung `tanggal_lahir` format `ddmmyy`, `YYYY-MM-DD`, maupun `DD/MM/YYYY`.
+- **Response `200` (Partial Success):** `{ totalRows, successCount, failedCount, inserted, errors: [{ row, identifier, message }] }`.
+
+#### `POST /students/bulk`
+- **Body:** `{ "students": [...] }` (maks 500 item).
+- **Response `200`:** format sama dengan `/students/import`.
 
 ---
 
