@@ -79,6 +79,9 @@
 |---|---|---|---|
 | `GET` | `/teachers` | `admin` | List guru |
 | `POST` | `/teachers` | `admin` | Tambah guru |
+| `GET` | `/teachers/import/template` | `admin` | Download template Excel (`.xlsx`) import guru |
+| `POST` | `/teachers/import` | `admin` | Upload Excel/CSV (`multipart/form-data`, field `file`), partial success, maks 500 baris |
+| `POST` | `/teachers/bulk` | `admin` | Import massal via JSON `{ teachers: [...] }`, partial success, maks 500 baris |
 | `GET` | `/teachers/:id` | `admin` | Detail guru |
 | `PATCH` | `/teachers/:id` | `admin` | Ubah data guru |
 | `DELETE` | `/teachers/:id` | `admin` | Hapus guru |
@@ -87,7 +90,10 @@
 | Method | Endpoint | Auth / Role | Keterangan |
 |---|---|---|---|
 | `GET` | `/students` | `admin` | List siswa |
-| `POST` | `/students` | `admin` | Tambah siswa |
+| `POST` | `/students` | `admin` | Tambah siswa (mendukung biodata lengkap opsional) |
+| `GET` | `/students/import/template` | `admin` | Download template Excel (`.xlsx`) import siswa |
+| `POST` | `/students/import` | `admin` | Upload Excel/CSV (`multipart/form-data`, field `file`), partial success, maks 500 baris |
+| `POST` | `/students/bulk` | `admin` | Import massal via JSON `{ students: [...] }`, partial success, maks 500 baris |
 | `GET` | `/students/:id` | `admin` | Detail siswa |
 | `PATCH` | `/students/:id` | `admin` | Ubah data siswa |
 | `DELETE` | `/students/:id` | `admin` | Hapus siswa |
