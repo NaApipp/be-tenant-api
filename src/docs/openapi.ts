@@ -25,10 +25,6 @@ export const openApiSpec = {
   tags: [
     { name: "Health", description: "Pengecekan status layanan API" },
     { name: "Auth", description: "Autentikasi tenant, refresh token, logout, dan ganti password awal" },
-    {
-      name: "Super Service Auth",
-      description: "Autentikasi non-tenant untuk user vendor_admin dengan role super_service",
-    },
     { name: "Academic Years", description: "Manajemen tahun ajaran & semester aktif (admin)" },
     { name: "Subjects", description: "Manajemen mata pelajaran (admin)" },
     { name: "Teachers", description: "Manajemen data guru & akun guru (admin)" },
@@ -39,12 +35,12 @@ export const openApiSpec = {
     { name: "Schedules", description: "Manajemen & daftar jadwal pelajaran" },
     { name: "Attendances", description: "Absensi harian siswa per kelas" },
     { name: "Grades", description: "Nilai siswa (tugas, UTS, UAS)" },
+    { name: "Report Cards", description: "E-Rapor (submit guru mapel, validasi wali kelas, teruskan ke TU, cetak, dan akses siswa)" },
     { name: "Journals", description: "Jurnal mengajar guru" },
     { name: "Announcements", description: "Pengumuman sekolah berbasis target role" },
     { name: "Principal", description: "Ringkasan dashboard kepala sekolah" },
     { name: "Student Portal", description: "Portal agregat siswa (self-service)" },
     { name: "Public", description: "Endpoint publik tanpa autentikasi" },
-    { name: "School Profile", description: "Manajemen fotoProfile sekolah pada collection school_profile (khusus role super_service)" },
   ],
   components: {
     securitySchemes: {
@@ -193,41 +189,6 @@ export const openApiSpec = {
           newPassword: { type: "string", pattern: "^\\d{6}$", example: "150591" },
         },
       },
-      SuperServiceLoginRequest: {
-        type: "object",
-        description: "Minimal salah satu dari username atau email wajib diisi bersama password",
-        required: ["password"],
-        properties: {
-          username: { type: "string", example: "super_admin" },
-          email: { type: "string", format: "email", example: "super@vendor.id" },
-          password: { type: "string", example: "rahasia123" },
-        },
-      },
-      SuperServiceChangePasswordRequest: {
-        type: "object",
-        required: ["oldPassword", "newPassword"],
-        properties: {
-          oldPassword: { type: "string", example: "rahasia123" },
-          newPassword: { type: "string", minLength: 6, maxLength: 100, example: "passwordBaru123" },
-        },
-      },
-      SuperServiceUserSummary: {
-        type: "object",
-        properties: {
-          _id: { type: "string", example: "6b2e5bc6507a1a9b1bfe4fa9" },
-          username: { type: "string", example: "super_admin" },
-          email: { type: "string", nullable: true, example: "super@vendor.id" },
-          fullName: { type: "string", nullable: true, example: "Super Service Admin" },
-          role: { type: "string", enum: ["super_service"], example: "super_service" },
-        },
-      },
-      SuperServiceMessageResponse: {
-        type: "object",
-        properties: {
-          success: { type: "boolean", example: true },
-          message: { type: "string" },
-        },
-      },
       CreateAcademicYearRequest: {
         type: "object",
         required: ["year"],
@@ -291,6 +252,51 @@ export const openApiSpec = {
           gender: { type: "string", enum: ["L", "P"] },
           status: { type: "string", enum: ["active", "inactive"], default: "active" },
           tanggal_lahir: { type: "string", pattern: "^\\d{6}$", example: "101008" },
+          birthPlace: { type: "string", example: "Jakarta" },
+          religion: { type: "string", example: "Islam" },
+          childOrder: { type: "integer", minimum: 1, maximum: 30, example: 1 },
+          familyStatus: { type: "string", example: "Anak Kandung" },
+          address: { type: "string", example: "Jl. Merdeka No. 10" },
+          phone: { type: "string", example: "081234567890" },
+          admission: {
+            type: "object",
+            properties: {
+              className: { type: "string", example: "X IPA 1" },
+              acceptedDate: { type: "string", example: "2026-07-15" },
+              semester: { type: "string", enum: ["ganjil", "genap"] },
+            },
+          },
+          previousEducation: {
+            type: "object",
+            properties: {
+              schoolName: { type: "string", example: "SMPN 1 Jakarta" },
+              schoolAddress: { type: "string", example: "Jl. Pendidikan No. 1" },
+              certificateYear: { type: "string", example: "2026" },
+              certificateNumber: { type: "string", example: "DN-01/SMP/00123" },
+              skhunYear: { type: "string", example: "2026" },
+              skhunNumber: { type: "string", example: "SKHUN-00123" },
+            },
+          },
+          parents: {
+            type: "object",
+            properties: {
+              fatherName: { type: "string", example: "Ahmad Santoso" },
+              motherName: { type: "string", example: "Siti Aminah" },
+              address: { type: "string", example: "Jl. Merdeka No. 10" },
+              phone: { type: "string", example: "081298765432" },
+              fatherOccupation: { type: "string", example: "Wiraswasta" },
+              motherOccupation: { type: "string", example: "Ibu Rumah Tangga" },
+            },
+          },
+          guardian: {
+            type: "object",
+            properties: {
+              name: { type: "string" },
+              address: { type: "string" },
+              phone: { type: "string" },
+              occupation: { type: "string" },
+            },
+          },
         },
       },
       UpdateStudentRequest: {
@@ -301,6 +307,51 @@ export const openApiSpec = {
           gender: { type: "string", enum: ["L", "P"] },
           status: { type: "string", enum: ["active", "inactive"] },
           tanggal_lahir: { type: "string", pattern: "^\\d{6}$" },
+          birthPlace: { type: "string" },
+          religion: { type: "string" },
+          childOrder: { type: "integer", minimum: 1, maximum: 30 },
+          familyStatus: { type: "string" },
+          address: { type: "string" },
+          phone: { type: "string" },
+          admission: {
+            type: "object",
+            properties: {
+              className: { type: "string" },
+              acceptedDate: { type: "string" },
+              semester: { type: "string", enum: ["ganjil", "genap"] },
+            },
+          },
+          previousEducation: {
+            type: "object",
+            properties: {
+              schoolName: { type: "string" },
+              schoolAddress: { type: "string" },
+              certificateYear: { type: "string" },
+              certificateNumber: { type: "string" },
+              skhunYear: { type: "string" },
+              skhunNumber: { type: "string" },
+            },
+          },
+          parents: {
+            type: "object",
+            properties: {
+              fatherName: { type: "string" },
+              motherName: { type: "string" },
+              address: { type: "string" },
+              phone: { type: "string" },
+              fatherOccupation: { type: "string" },
+              motherOccupation: { type: "string" },
+            },
+          },
+          guardian: {
+            type: "object",
+            properties: {
+              name: { type: "string" },
+              address: { type: "string" },
+              phone: { type: "string" },
+              occupation: { type: "string" },
+            },
+          },
         },
       },
       CreateClassRequest: {
@@ -437,6 +488,89 @@ export const openApiSpec = {
         properties: {
           type: { type: "string", enum: ["tugas", "uts", "uas"] },
           score: { type: "number", minimum: 0, maximum: 100 },
+        },
+      },
+      SubmitReportCardSubjectRequest: {
+        type: "object",
+        required: ["classId", "subjectId"],
+        properties: {
+          classId: { type: "string" },
+          subjectId: { type: "string" },
+          academicYearId: { type: "string" },
+          semester: { type: "string", enum: ["ganjil", "genap"] },
+          weights: {
+            type: "object",
+            required: ["tugas", "uts", "uas"],
+            properties: {
+              tugas: { type: "number", minimum: 0, maximum: 1, example: 0.3 },
+              uts: { type: "number", minimum: 0, maximum: 1, example: 0.35 },
+              uas: { type: "number", minimum: 0, maximum: 1, example: 0.35 },
+            },
+          },
+          descriptions: {
+            type: "array",
+            items: {
+              type: "object",
+              required: ["studentId", "description"],
+              properties: {
+                studentId: { type: "string" },
+                description: { type: "string", maxLength: 500 },
+              },
+            },
+          },
+        },
+      },
+      HomeroomValidateReportCardRequest: {
+        type: "object",
+        required: ["classId"],
+        properties: {
+          classId: { type: "string" },
+          academicYearId: { type: "string" },
+          semester: { type: "string", enum: ["ganjil", "genap"] },
+          studentNotes: {
+            type: "array",
+            items: {
+              type: "object",
+              required: ["studentId", "homeroomNotes"],
+              properties: {
+                studentId: { type: "string" },
+                homeroomNotes: { type: "string", maxLength: 1000 },
+              },
+            },
+          },
+        },
+      },
+      HomeroomForwardReportCardRequest: {
+        type: "object",
+        required: ["classId"],
+        properties: {
+          classId: { type: "string" },
+          academicYearId: { type: "string" },
+          semester: { type: "string", enum: ["ganjil", "genap"] },
+        },
+      },
+      PrintClassReportCardsRequest: {
+        type: "object",
+        properties: {
+          academicYearId: { type: "string" },
+          semester: { type: "string", enum: ["ganjil", "genap"] },
+          endorsementPlace: { type: "string" },
+          endorsementDate: { type: "string" },
+          principalTitle: { type: "string" },
+          principalName: { type: "string" },
+          principalNip: { type: "string" },
+          principalSignature: { type: "string" },
+        },
+      },
+      ReportCardSettingsRequest: {
+        type: "object",
+        properties: {
+          endorsementPlace: { type: "string" },
+          endorsementDate: { type: "string" },
+          principalTitle: { type: "string" },
+          principalName: { type: "string" },
+          principalNip: { type: "string" },
+          principalSignature: { type: "string" },
         },
       },
       CreateJournalRequest: {
@@ -682,136 +816,6 @@ export const openApiSpec = {
       },
     },
 
-    // 1b. Super Service Auth (Non-Tenant, DB Admin: vendor_admin)
-    "/api/v1/super-service/auth/login": {
-      post: {
-        tags: ["Super Service Auth"],
-        summary: "Login user vendor_admin (khusus role super_service)",
-        description:
-          "Autentikasi global (non-tenant) menggunakan collection `vendor_admin` pada `DB_DASHBOARD_ADMIN`. Hanya user dengan `role: \"super_service\"` yang diizinkan login.",
-        requestBody: {
-          required: true,
-          content: {
-            "application/json": {
-              schema: { $ref: "#/components/schemas/SuperServiceLoginRequest" },
-            },
-          },
-        },
-        responses: {
-          "200": {
-            description: "Login berhasil",
-            content: {
-              "application/json": {
-                schema: {
-                  type: "object",
-                  properties: {
-                    success: { type: "boolean", example: true },
-                    message: { type: "string", example: "Login berhasil" },
-                    user: { $ref: "#/components/schemas/SuperServiceUserSummary" },
-                    token: { type: "string" },
-                  },
-                },
-              },
-            },
-          },
-          "400": {
-            description: "Validasi input gagal",
-            content: {
-              "application/json": {
-                schema: { $ref: "#/components/schemas/SuperServiceMessageResponse" },
-              },
-            },
-          },
-          "401": {
-            description: "Username / email atau password salah",
-            content: {
-              "application/json": {
-                schema: { $ref: "#/components/schemas/SuperServiceMessageResponse" },
-              },
-            },
-          },
-          "403": {
-            description: "Akses ditolak karena role bukan super_service",
-            content: {
-              "application/json": {
-                schema: { $ref: "#/components/schemas/SuperServiceMessageResponse" },
-              },
-            },
-          },
-        },
-      },
-    },
-    "/api/v1/super-service/auth/logout": {
-      post: {
-        tags: ["Super Service Auth"],
-        summary: "Logout user super_service",
-        responses: {
-          "200": {
-            description: "Logout berhasil",
-            content: {
-              "application/json": {
-                schema: { $ref: "#/components/schemas/SuperServiceMessageResponse" },
-              },
-            },
-          },
-        },
-      },
-    },
-    "/api/v1/super-service/auth/me": {
-      get: {
-        tags: ["Super Service Auth"],
-        summary: "Profil user super_service yang sedang login",
-        security: [{ bearerAuth: [] }],
-        responses: {
-          "200": {
-            description: "Profil user super_service aktif",
-            content: {
-              "application/json": {
-                schema: {
-                  type: "object",
-                  properties: {
-                    success: { type: "boolean", example: true },
-                    user: { $ref: "#/components/schemas/SuperServiceUserSummary" },
-                  },
-                },
-              },
-            },
-          },
-          "401": { description: "Token tidak ditemukan atau tidak valid" },
-          "403": { description: "Akses ditolak (role bukan super_service)" },
-        },
-      },
-    },
-    "/api/v1/super-service/auth/change-password": {
-      post: {
-        tags: ["Super Service Auth"],
-        summary: "Ubah password user super_service",
-        security: [{ bearerAuth: [] }],
-        requestBody: {
-          required: true,
-          content: {
-            "application/json": {
-              schema: { $ref: "#/components/schemas/SuperServiceChangePasswordRequest" },
-            },
-          },
-        },
-        responses: {
-          "200": {
-            description: "Password berhasil diubah",
-            content: {
-              "application/json": {
-                schema: { $ref: "#/components/schemas/SuperServiceMessageResponse" },
-              },
-            },
-          },
-          "400": { description: "Validasi gagal atau password lama salah" },
-          "401": { description: "Token tidak ditemukan atau tidak valid" },
-          "403": { description: "Akses ditolak (role bukan super_service)" },
-          "404": { description: "User tidak ditemukan" },
-        },
-      },
-    },
-
     // 2. Academic Years
     "/api/v1/{schoolSlug}/academic-years": {
       get: {
@@ -935,6 +939,57 @@ export const openApiSpec = {
         responses: { "201": { description: "Guru & akun berhasil dibuat" }, "409": { $ref: "#/components/responses/ConflictError" } },
       },
     },
+    "/api/v1/{schoolSlug}/teachers/import/template": {
+      get: {
+        tags: ["Teachers"],
+        summary: "Download template Excel (.xlsx) import guru (admin)",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ $ref: "#/components/parameters/SchoolSlug" }],
+        responses: { "200": { description: "File template .xlsx" } },
+      },
+    },
+    "/api/v1/{schoolSlug}/teachers/import": {
+      post: {
+        tags: ["Teachers"],
+        summary: "Import data guru dari file Excel/CSV (admin)",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ $ref: "#/components/parameters/SchoolSlug" }],
+        requestBody: {
+          required: true,
+          content: {
+            "multipart/form-data": {
+              schema: {
+                type: "object",
+                required: ["file"],
+                properties: { file: { type: "string", format: "binary" } },
+              },
+            },
+          },
+        },
+        responses: { "200": { description: "Hasil import guru (partial success)" } },
+      },
+    },
+    "/api/v1/{schoolSlug}/teachers/bulk": {
+      post: {
+        tags: ["Teachers"],
+        summary: "Import massal data guru via JSON array (admin)",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ $ref: "#/components/parameters/SchoolSlug" }],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["teachers"],
+                properties: { teachers: { type: "array", items: { type: "object" } } },
+              },
+            },
+          },
+        },
+        responses: { "200": { description: "Hasil import guru (partial success)" } },
+      },
+    },
     "/api/v1/{schoolSlug}/teachers/{id}": {
       get: {
         tags: ["Teachers"],
@@ -988,6 +1043,57 @@ export const openApiSpec = {
           content: { "application/json": { schema: { $ref: "#/components/schemas/CreateStudentRequest" } } },
         },
         responses: { "201": { description: "Siswa & akun berhasil dibuat" }, "409": { $ref: "#/components/responses/ConflictError" } },
+      },
+    },
+    "/api/v1/{schoolSlug}/students/import/template": {
+      get: {
+        tags: ["Students"],
+        summary: "Download template Excel (.xlsx) import siswa (admin)",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ $ref: "#/components/parameters/SchoolSlug" }],
+        responses: { "200": { description: "File template .xlsx" } },
+      },
+    },
+    "/api/v1/{schoolSlug}/students/import": {
+      post: {
+        tags: ["Students"],
+        summary: "Import data siswa dari file Excel/CSV (admin)",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ $ref: "#/components/parameters/SchoolSlug" }],
+        requestBody: {
+          required: true,
+          content: {
+            "multipart/form-data": {
+              schema: {
+                type: "object",
+                required: ["file"],
+                properties: { file: { type: "string", format: "binary" } },
+              },
+            },
+          },
+        },
+        responses: { "200": { description: "Hasil import siswa (partial success)" } },
+      },
+    },
+    "/api/v1/{schoolSlug}/students/bulk": {
+      post: {
+        tags: ["Students"],
+        summary: "Import massal data siswa via JSON array (admin)",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ $ref: "#/components/parameters/SchoolSlug" }],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["students"],
+                properties: { students: { type: "array", items: { type: "object" } } },
+              },
+            },
+          },
+        },
+        responses: { "200": { description: "Hasil import siswa (partial success)" } },
       },
     },
     "/api/v1/{schoolSlug}/students/{id}": {
@@ -1329,6 +1435,151 @@ export const openApiSpec = {
       },
     },
 
+    // 11b. Report Cards (E-Rapor)
+    "/api/v1/{schoolSlug}/report-cards/submit-subject": {
+      post: {
+        tags: ["Report Cards"],
+        summary: "Kirim nilai mapel ke wali kelas (teacher pengampu)",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ $ref: "#/components/parameters/SchoolSlug" }],
+        requestBody: {
+          required: true,
+          content: { "application/json": { schema: { $ref: "#/components/schemas/SubmitReportCardSubjectRequest" } } },
+        },
+        responses: { "200": { description: "Nilai mapel berhasil dikirim ke wali kelas" }, "403": { $ref: "#/components/responses/ForbiddenError" } },
+      },
+    },
+    "/api/v1/{schoolSlug}/report-cards/homeroom/submissions": {
+      get: {
+        tags: ["Report Cards"],
+        summary: "Lihat status submission nilai mapel untuk kelas wali (teacher wali kelas)",
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { $ref: "#/components/parameters/SchoolSlug" },
+          { name: "classId", in: "query", schema: { type: "string" } },
+          { name: "academicYearId", in: "query", schema: { type: "string" } },
+          { name: "semester", in: "query", schema: { type: "string", enum: ["ganjil", "genap"] } },
+        ],
+        responses: { "200": { description: "Daftar status submission mapel per kelas" }, "403": { $ref: "#/components/responses/ForbiddenError" } },
+      },
+    },
+    "/api/v1/{schoolSlug}/report-cards/homeroom/validate": {
+      post: {
+        tags: ["Report Cards"],
+        summary: "Validasi nilai mapel & rekap absensi oleh wali kelas (teacher wali kelas)",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ $ref: "#/components/parameters/SchoolSlug" }],
+        requestBody: {
+          required: true,
+          content: { "application/json": { schema: { $ref: "#/components/schemas/HomeroomValidateReportCardRequest" } } },
+        },
+        responses: { "200": { description: "E-Rapor kelas berhasil divalidasi" }, "403": { $ref: "#/components/responses/ForbiddenError" } },
+      },
+    },
+    "/api/v1/{schoolSlug}/report-cards/homeroom/forward-to-tu": {
+      post: {
+        tags: ["Report Cards"],
+        summary: "Teruskan E-Rapor kelas yang sudah divalidasi ke TU (teacher wali kelas)",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ $ref: "#/components/parameters/SchoolSlug" }],
+        requestBody: {
+          required: true,
+          content: { "application/json": { schema: { $ref: "#/components/schemas/HomeroomForwardReportCardRequest" } } },
+        },
+        responses: { "200": { description: "E-Rapor kelas berhasil diteruskan ke TU" }, "403": { $ref: "#/components/responses/ForbiddenError" } },
+      },
+    },
+    "/api/v1/{schoolSlug}/report-cards": {
+      get: {
+        tags: ["Report Cards"],
+        summary: "List E-Rapor (admin/TU, principal, teacher wali kelas)",
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { $ref: "#/components/parameters/SchoolSlug" },
+          { $ref: "#/components/parameters/PageQuery" },
+          { $ref: "#/components/parameters/LimitQuery" },
+          { name: "classId", in: "query", schema: { type: "string" } },
+          { name: "academicYearId", in: "query", schema: { type: "string" } },
+          { name: "semester", in: "query", schema: { type: "string", enum: ["ganjil", "genap"] } },
+          { name: "status", in: "query", schema: { type: "string", enum: ["validated", "forwarded_to_tu", "published"] } },
+          { name: "studentId", in: "query", schema: { type: "string" } },
+          { name: "search", in: "query", schema: { type: "string" } },
+        ],
+        responses: { "200": { description: "Daftar E-Rapor" } },
+      },
+    },
+    "/api/v1/{schoolSlug}/report-cards/my": {
+      get: {
+        tags: ["Report Cards"],
+        summary: "Akses E-Rapor milik siswa yang sudah diterbitkan (student)",
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { $ref: "#/components/parameters/SchoolSlug" },
+          { name: "academicYearId", in: "query", schema: { type: "string" } },
+          { name: "semester", in: "query", schema: { type: "string", enum: ["ganjil", "genap"] } },
+        ],
+        responses: { "200": { description: "Daftar E-Rapor siswa yang sudah berstatus published" } },
+      },
+    },
+    "/api/v1/{schoolSlug}/report-cards/{id}": {
+      get: {
+        tags: ["Report Cards"],
+        summary: "Detail E-Rapor (admin, principal, teacher wali kelas, student)",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ $ref: "#/components/parameters/SchoolSlug" }, { $ref: "#/components/parameters/ResourceId" }],
+        responses: { "200": { description: "Detail lengkap E-Rapor" }, "403": { $ref: "#/components/responses/ForbiddenError" } },
+      },
+    },
+    "/api/v1/{schoolSlug}/report-cards/settings": {
+      get: {
+        tags: ["Report Cards"],
+        summary: "Ambil pengaturan administrasi pengesahan rapor (admin, principal, teacher)",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ $ref: "#/components/parameters/SchoolSlug" }],
+        responses: { "200": { description: "Pengaturan administrasi rapor sekolah" } },
+      },
+      put: {
+        tags: ["Report Cards"],
+        summary: "Simpan pengaturan administrasi pengesahan rapor (admin, principal)",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ $ref: "#/components/parameters/SchoolSlug" }],
+        requestBody: {
+          required: true,
+          content: { "application/json": { schema: { $ref: "#/components/schemas/ReportCardSettingsRequest" } } },
+        },
+        responses: { "200": { description: "Pengaturan rapor diperbarui" } },
+      },
+    },
+    "/api/v1/{schoolSlug}/report-cards/{id}/print": {
+      post: {
+        tags: ["Report Cards"],
+        summary: "Cetak E-Rapor per siswa oleh wali kelas & terbitkan ke siswa (teacher wali kelas)",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ $ref: "#/components/parameters/SchoolSlug" }, { $ref: "#/components/parameters/ResourceId" }],
+        requestBody: {
+          required: false,
+          content: { "application/json": { schema: { $ref: "#/components/schemas/ReportCardSettingsRequest" } } },
+        },
+        responses: { "200": { description: "Payload JSON E-Rapor siap cetak" }, "403": { $ref: "#/components/responses/ForbiddenError" } },
+      },
+    },
+    "/api/v1/{schoolSlug}/report-cards/class/{classId}/print": {
+      post: {
+        tags: ["Report Cards"],
+        summary: "Cetak massal E-Rapor satu kelas oleh wali kelas & terbitkan ke siswa (teacher wali kelas)",
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { $ref: "#/components/parameters/SchoolSlug" },
+          { name: "classId", in: "path", required: true, schema: { type: "string" } },
+        ],
+        requestBody: {
+          required: false,
+          content: { "application/json": { schema: { $ref: "#/components/schemas/PrintClassReportCardsRequest" } } },
+        },
+        responses: { "200": { description: "Daftar payload JSON E-Rapor siap cetak untuk satu kelas" }, "403": { $ref: "#/components/responses/ForbiddenError" } },
+      },
+    },
+
     // 12. Journals
     "/api/v1/{schoolSlug}/journals": {
       get: {
@@ -1469,152 +1720,6 @@ export const openApiSpec = {
           { name: "day", in: "query", schema: { type: "string", enum: ["senin", "selasa", "rabu", "kamis", "jumat", "sabtu"] } },
         ],
         responses: { "200": { description: "Daftar jadwal publik" }, "404": { $ref: "#/components/responses/NotFoundError" } },
-      },
-    },
-
-    // 17. School Profile (super_service)
-    "/api/v1/{schoolSlug}/school-profile": {
-      get: {
-        tags: ["School Profile"],
-        summary: "Ambil data school_profile termasuk fotoProfile, visi, dan misi (khusus super_service)",
-        security: [{ bearerAuth: [] }],
-        parameters: [{ $ref: "#/components/parameters/SchoolSlug" }],
-        responses: {
-          "200": { description: "Data profil sekolah beserta fotoProfile, visi, dan misi" },
-          "403": { $ref: "#/components/responses/ForbiddenError" },
-        },
-      },
-      put: {
-        tags: ["School Profile"],
-        summary: "Simpan atau perbarui visi & misi sekolah (khusus super_service)",
-        security: [{ bearerAuth: [] }],
-        parameters: [{ $ref: "#/components/parameters/SchoolSlug" }],
-        requestBody: {
-          required: true,
-          content: {
-            "application/json": {
-              schema: {
-                type: "object",
-                properties: {
-                  visi: { type: "string" },
-                  misi: {
-                    oneOf: [
-                      { type: "string" },
-                      { type: "array", items: { type: "string" } },
-                    ],
-                  },
-                },
-              },
-            },
-          },
-        },
-        responses: {
-          "200": { description: "visi & misi sekolah berhasil diperbarui" },
-          "403": { $ref: "#/components/responses/ForbiddenError" },
-        },
-      },
-      patch: {
-        tags: ["School Profile"],
-        summary: "Perbarui sebagian visi & misi sekolah (khusus super_service)",
-        security: [{ bearerAuth: [] }],
-        parameters: [{ $ref: "#/components/parameters/SchoolSlug" }],
-        requestBody: {
-          required: true,
-          content: {
-            "application/json": {
-              schema: {
-                type: "object",
-                properties: {
-                  visi: { type: "string" },
-                  misi: {
-                    oneOf: [
-                      { type: "string" },
-                      { type: "array", items: { type: "string" } },
-                    ],
-                  },
-                },
-              },
-            },
-          },
-        },
-        responses: {
-          "200": { description: "visi & misi sekolah berhasil diperbarui" },
-          "403": { $ref: "#/components/responses/ForbiddenError" },
-        },
-      },
-    },
-    "/api/v1/{schoolSlug}/school-profile/foto": {
-      post: {
-        tags: ["School Profile"],
-        summary: "Upload atau perbarui fotoProfile sekolah (khusus super_service)",
-        security: [{ bearerAuth: [] }],
-        parameters: [{ $ref: "#/components/parameters/SchoolSlug" }],
-        requestBody: {
-          required: true,
-          content: {
-            "multipart/form-data": {
-              schema: {
-                type: "object",
-                required: ["fotoProfile"],
-                properties: {
-                  fotoProfile: { type: "string", format: "binary", description: "File gambar (.jpg, .jpeg, .png, .webp), maks 2 MB" },
-                },
-              },
-            },
-          },
-        },
-        responses: {
-          "200": { description: "fotoProfile berhasil disimpan sebagai Base64 Data URL di school_profile" },
-          "403": { $ref: "#/components/responses/ForbiddenError" },
-        },
-      },
-      put: {
-        tags: ["School Profile"],
-        summary: "Upload atau perbarui fotoProfile sekolah (PUT, khusus super_service)",
-        security: [{ bearerAuth: [] }],
-        parameters: [{ $ref: "#/components/parameters/SchoolSlug" }],
-        requestBody: {
-          required: true,
-          content: {
-            "multipart/form-data": {
-              schema: {
-                type: "object",
-                required: ["fotoProfile"],
-                properties: {
-                  fotoProfile: { type: "string", format: "binary" },
-                },
-              },
-            },
-          },
-        },
-        responses: {
-          "200": { description: "fotoProfile berhasil disimpan" },
-          "403": { $ref: "#/components/responses/ForbiddenError" },
-        },
-      },
-      patch: {
-        tags: ["School Profile"],
-        summary: "Perbarui fotoProfile sekolah (PATCH, khusus super_service)",
-        security: [{ bearerAuth: [] }],
-        parameters: [{ $ref: "#/components/parameters/SchoolSlug" }],
-        requestBody: {
-          required: true,
-          content: {
-            "multipart/form-data": {
-              schema: {
-                type: "object",
-                required: ["fotoProfile"],
-                properties: {
-                  fotoProfile: { type: "string", format: "binary" },
-                },
-              },
-            },
-          },
-        },
-        responses: {
-          "200": { description: "fotoProfile berhasil disimpan" },
-          "403": { $ref: "#/components/responses/ForbiddenError" },
-        },
       },
     },
   },
