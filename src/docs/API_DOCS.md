@@ -1,10 +1,11 @@
 # API Documentation — Multi-Tenant School Platform (SIMS)
 
 > **Status:** `READY`  
-> **Terakhir diperbarui:** 2026-12-27  
+> **Terakhir diperbarui:** 2026-12-29  
 > **Base Path:** `/api/v1/:schoolSlug`  
 > **Timezone:** `Asia/Jakarta`  
-> **Format Tanggal / Jam:** `YYYY-MM-DD` / `HH:mm`
+> **Format Tanggal / Jam:** `YYYY-MM-DD` / `HH:mm`  
+> **Detail Request & Response JSON:** Lihat [FE_INTEGRATION_API.md](./FE_INTEGRATION_API.md) untuk contoh lengkap payload request, query params, response, dan error code setiap endpoint.
 
 ---
 
@@ -55,13 +56,15 @@
 | `POST` | `/auth/login` | Publik | Login user tenant, mengembalikan access & refresh token |
 | `POST` | `/auth/refresh` | Publik | Memperbarui access token dengan refresh token |
 | `POST` | `/auth/logout` | Publik | Revoke refresh token |
+| `POST` | `/auth/forgot-password` | Publik | Reset password menggunakan `securityPin` |
 | `POST` | `/auth/first-login-change` | Login (semua role) | Ganti password pertama kali (`mustSetPassword`) |
+| `POST` | `/auth/security-pin` | Login (semua role) | Atur / perbarui `securityPin` untuk lupa password |
 | `GET` | `/auth/me` | Login (semua role) | Informasi user yang sedang login |
 
 ### 2. Academic Years (`/academic-years`)
 | Method | Endpoint | Auth / Role | Keterangan |
 |---|---|---|---|
-| `GET` | `/academic-years` | `admin` | List tahun ajaran |
+| `GET` | `/academic-years` | `admin`, `teacher` | List tahun ajaran (`teacher` default hanya tahun ajaran aktif) |
 | `POST` | `/academic-years` | `admin` | Tambah tahun ajaran |
 | `PATCH` | `/academic-years/:id` | `admin` | Ubah tahun ajaran / semester aktif |
 | `DELETE` | `/academic-years/:id` | `admin` | Hapus tahun ajaran |
@@ -69,7 +72,7 @@
 ### 3. Subjects (`/subjects`)
 | Method | Endpoint | Auth / Role | Keterangan |
 |---|---|---|---|
-| `GET` | `/subjects` | `admin` | List mata pelajaran |
+| `GET` | `/subjects` | `admin`, `teacher` | List mata pelajaran (`teacher` hanya mapel yang diajar di tahun aktif) |
 | `POST` | `/subjects` | `admin` | Tambah mata pelajaran |
 | `PATCH` | `/subjects/:id` | `admin` | Ubah mata pelajaran |
 | `DELETE` | `/subjects/:id` | `admin` | Hapus mata pelajaran |
