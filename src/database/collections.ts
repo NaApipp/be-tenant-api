@@ -175,6 +175,17 @@ export interface AuditLogDoc {
   createdAt: Date;
 }
 
+export interface SchoolProfileDoc {
+  _id?: ObjectId;
+  fotoProfile?: string;
+  visi?: string;
+  misi?: string | string[];
+  updatedBy?: string;
+  createdAt?: Date;
+  updatedAt?: Date;
+  [key: string]: unknown;
+}
+
 export const ADMIN_COLLECTIONS = {
   schools: "schools",
   invoices: "invoices",
@@ -195,6 +206,7 @@ export const TENANT_COLLECTIONS = {
   journals: "journals",
   announcements: "announcements",
   auditLogs: "audit_logs",
+  schoolProfile: "school_profile",
 } as const;
 
 export function getAdminCollections(adminDb: Db): {
@@ -223,5 +235,6 @@ export function getTenantCollections(db: Db) {
     journals: db.collection<JournalDoc>(TENANT_COLLECTIONS.journals),
     announcements: db.collection<AnnouncementDoc>(TENANT_COLLECTIONS.announcements),
     auditLogs: db.collection<AuditLogDoc>(TENANT_COLLECTIONS.auditLogs),
+    schoolProfile: db.collection<SchoolProfileDoc>(TENANT_COLLECTIONS.schoolProfile),
   };
 }
