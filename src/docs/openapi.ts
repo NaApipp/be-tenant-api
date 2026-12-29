@@ -293,6 +293,7 @@ export const openApiSpec = {
             properties: {
               name: { type: "string" },
               address: { type: "string" },
+              phone: { type: "string" },
               occupation: { type: "string" },
             },
           },
@@ -347,6 +348,7 @@ export const openApiSpec = {
             properties: {
               name: { type: "string" },
               address: { type: "string" },
+              phone: { type: "string" },
               occupation: { type: "string" },
             },
           },
