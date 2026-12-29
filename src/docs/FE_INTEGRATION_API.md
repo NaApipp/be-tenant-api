@@ -115,9 +115,10 @@ Role yang tersedia: `admin`, `principal`, `teacher`, `student`, plus endpoint `P
 
 | Modul | Endpoint | `admin` | `principal` | `teacher` | `student` | Publik |
 |---|---| :---: | :---: | :---: | :---: | :---: |
-| **Auth** | `POST /auth/login`, `/refresh`, `/logout` | ✅ | ✅ | ✅ | ✅ | ✅ |
-| **Auth** | `POST /auth/first-login-change`, `GET /auth/me` | ✅ | ✅ | ✅ | ✅ | ❌ |
-| **Academic Years** | `GET`, `POST`, `PATCH`, `DELETE /academic-years` | ✅ | ❌ | ❌ | ❌ | ❌ |
+| **Auth** | `POST /auth/login`, `/refresh`, `/logout`, `/forgot-password` | ✅ | ✅ | ✅ | ✅ | ✅ |
+| **Auth** | `POST /auth/first-login-change`, `/security-pin`, `GET /auth/me` | ✅ | ✅ | ✅ | ✅ | ❌ |
+| **Academic Years** | `GET /academic-years` | ✅ | ❌ | ✅ (aktif) | ❌ | ❌ |
+| **Academic Years** | `POST`, `PATCH`, `DELETE /academic-years` | ✅ | ❌ | ❌ | ❌ | ❌ |
 | **Subjects** | `GET /subjects` | ✅ | ❌ | ✅ (yg diajar) | ❌ | ❌ |
 | **Subjects** | `POST`, `PATCH`, `DELETE /subjects` | ✅ | ❌ | ❌ | ❌ | ❌ |
 | **Teachers** | `GET`, `POST`, `GET /:id`, `PATCH`, `DELETE /teachers` | ✅ | ❌ | ❌ | ❌ | ❌ |
@@ -295,15 +296,16 @@ Seluruh path di bawah relatif terhadap `/api/v1/:schoolSlug`.
 ### 6.1 Auth (`/auth`)
 
 #### `POST /auth/login` (Publik)
-- **Body:**
+- **Path Params:** `schoolSlug` (string, min 1)
+- **Request Body** (`.strict()`):
   ```json
   {
     "identifier": "admin_testing",
     "password": "010190"
   }
   ```
-  - `identifier`: string (1–150 karakter)
-  - `password`: string 6 digit angka (`ddmmyy`)
+  - `identifier`: string wajib, 1–150 karakter (`identifier` / `email` / `nip` / `nisn`).
+  - `password`: string wajib, 6 digit angka (`ddmmyy`).
 - **Response `200`:**
   ```json
   {
@@ -311,6 +313,7 @@ Seluruh path di bawah relatif terhadap `/api/v1/:schoolSlug`.
     "data": {
       "accessToken": "<jwt>",
       "refreshToken": "<refresh-token>",
+      "schoolName": "SMA TESTING",
       "user": {
         "id": "6b2e5bc5507a1a9b1bfe4fa5",
         "identifier": "admin_testing",
@@ -318,14 +321,23 @@ Seluruh path di bawah relatif terhadap `/api/v1/:schoolSlug`.
         "role": "admin",
         "status": "active",
         "mustSetPassword": false,
-        "schoolId": "6b2d16687d43627f2158a4fe",
-        "schoolName": "SMA TESTING"
+        "hasSecurityPin": true,
+        "profile": {
+          "name": "Admin Sekolah"
+        }
       }
     }
   }
   ```
+  > Bentuk `user.profile` menyesuaikan role:
+  > - `student`: `{ id, nisn, name, gender, status, tanggal_lahir }`
+  > - `teacher`: `{ id, nip, name, subjectIds, tanggal_lahir }`
+  > - `admin` / `principal`: `{ name }`
+- **Error:** `400 VALIDATION_ERROR`, `401 INVALID_CREDENTIALS`, `403 ACCOUNT_INACTIVE`
 
 #### `GET /auth/me` (Login: semua role)
+- **Header:** `Authorization: Bearer <accessToken>`
+- **Path Params:** `schoolSlug`
 - **Response `200`:**
   ```json
   {
@@ -337,6 +349,7 @@ Seluruh path di bawah relatif terhadap `/api/v1/:schoolSlug`.
       "role": "admin",
       "status": "active",
       "mustSetPassword": false,
+      "hasSecurityPin": true,
       "schoolName": "SMA TESTING",
       "profile": {
         "name": "Admin Sekolah"
@@ -351,7 +364,7 @@ Seluruh path di bawah relatif terhadap `/api/v1/:schoolSlug`.
     "nip": "198501012010011001",
     "name": "Budi Santoso",
     "subjectIds": ["6b2e5bc5507a1a9b1bfe4fc0"],
-    "tanggal_lahir": "1985-01-01",
+    "tanggal_lahir": "010185",
     "isHomeroomTeacher": true,
     "homeroomClass": {
       "id": "6b2e5bc5507a1a9b1bfe4fd2",
@@ -365,33 +378,48 @@ Seluruh path di bawah relatif terhadap `/api/v1/:schoolSlug`.
   }
   ```
   Jika guru tidak menjadi wali kelas pada tahun ajaran aktif (atau belum ada tahun ajaran aktif), maka `isHomeroomTeacher: false` dan `homeroomClass: null`.
+- **Error:** `401 UNAUTHORIZED` / `INVALID_TOKEN`, `403 TENANT_MISMATCH`, `404 USER_NOT_FOUND`
 
 #### `POST /auth/refresh` (Publik)
-- **Body:** `{ "refreshToken": "<refresh-token>" }`
-- **Response `200`:**
+- **Request Body** (`.strict()`):
+  ```json
+  {
+    "refreshToken": "<refresh-token>"
+  }
+  ```
+- **Response `200`** (merotasi refresh token):
   ```json
   {
     "success": true,
     "data": {
-      "accessToken": "<new-jwt>"
+      "accessToken": "<new-jwt>",
+      "refreshToken": "<new-refresh-token>"
     }
   }
   ```
+- **Error:** `400 VALIDATION_ERROR`, `401 INVALID_REFRESH_TOKEN`, `401 ACCOUNT_INACTIVE`
 
 #### `POST /auth/logout` (Publik)
-- **Body:** `{ "refreshToken": "<refresh-token>" }`
+- **Request Body** (`.strict()`):
+  ```json
+  {
+    "refreshToken": "<refresh-token>"
+  }
+  ```
 - **Response `200`:**
   ```json
   {
     "success": true,
     "data": {
-      "message": "Logout berhasil."
+      "loggedOut": true
     }
   }
   ```
+- **Error:** `400 VALIDATION_ERROR`
 
 #### `POST /auth/first-login-change` (Login: semua role)
-- **Body:**
+- **Header:** `Authorization: Bearer <accessToken>`
+- **Request Body** (`.strict()`):
   ```json
   {
     "currentPassword": "150590",
@@ -404,17 +432,66 @@ Seluruh path di bawah relatif terhadap `/api/v1/:schoolSlug`.
   {
     "success": true,
     "data": {
-      "message": "Password berhasil diubah."
+      "changed": true
     }
   }
   ```
+- **Error:** `400 VALIDATION_ERROR`, `401 INVALID_CREDENTIALS`, `404 USER_NOT_FOUND`
+
+#### `POST /auth/security-pin` (Login: semua role)
+- **Header:** `Authorization: Bearer <accessToken>`
+- **Request Body** (`.strict()`):
+  ```json
+  {
+    "currentPassword": "150591",
+    "securityPin": "123456"
+  }
+  ```
+  - `currentPassword`: string wajib, 6 digit angka (`ddmmyy`).
+  - `securityPin`: string wajib, 4–32 karakter (untuk reset password via `/auth/forgot-password`).
+- **Response `200`:**
+  ```json
+  {
+    "success": true,
+    "data": {
+      "configured": true
+    }
+  }
+  ```
+- **Error:** `400 VALIDATION_ERROR`, `401 INVALID_CREDENTIALS`, `403 ACCOUNT_INACTIVE`, `404 USER_NOT_FOUND`
+
+#### `POST /auth/forgot-password` (Publik)
+- **Request Body** (`.strict()`):
+  ```json
+  {
+    "identifier": "admin_testing",
+    "securityPin": "123456",
+    "newPassword": "010191"
+  }
+  ```
+  - `identifier`: string wajib, 1–150 karakter.
+  - `securityPin`: string wajib, 4–32 karakter.
+  - `newPassword`: string wajib, 6 digit angka (`ddmmyy`).
+- **Response `200`:**
+  ```json
+  {
+    "success": true,
+    "data": {
+      "reset": true
+    }
+  }
+  ```
+- **Error:** `400 VALIDATION_ERROR`, `400 SECURITY_PIN_NOT_SET`, `401 INVALID_CREDENTIALS`, `403 ACCOUNT_INACTIVE`
 
 ---
 
-### 6.2 Academic Years (`/academic-years`) — Role: `admin`
+### 6.2 Academic Years (`/academic-years`)
 
-#### `GET /academic-years`
-- **Query:** `page`, `limit`, `search` (opsional)
+#### `GET /academic-years` — Role: `admin`, `teacher`
+- **Query Params** (`.strict()`):
+  - `page` (number, min 1, default `1`), `limit` (number, 1–100, default `20`)
+  - `search` (string, opsional, max 100)
+  - `isActive` (`"true" | "false"`, opsional; untuk `teacher` jika dikosongkan otomatis difilter `isActive: true`)
 - **Response `200`:**
   ```json
   {
@@ -432,46 +509,161 @@ Seluruh path di bawah relatif terhadap `/api/v1/:schoolSlug`.
     "meta": { "page": 1, "limit": 20, "total": 1 }
   }
   ```
+- **Error:** `400 VALIDATION_ERROR`, `401 UNAUTHORIZED`, `403 FORBIDDEN`
 
-#### `POST /academic-years`
-- **Body:**
-  - `year`: string format `YYYY/YYYY` (wajib, contoh `"2026/2027"`)
-  - `activeSemester`: `"ganjil" | "genap"` (default `"ganjil"`)
-  - `isActive`: boolean (default `false`; jika `true`, tahun ajaran lain otomatis dinonaktifkan)
-- **Response `201`:** objek academic year.
+#### `POST /academic-years` — Role: `admin`
+- **Request Body** (`.strict()`):
+  ```json
+  {
+    "year": "2026/2027",
+    "activeSemester": "ganjil",
+    "isActive": true
+  }
+  ```
+  - `year`: string wajib format `YYYY/YYYY`
+  - `activeSemester`: `"ganjil" | "genap"` (opsional, default `"ganjil"`)
+  - `isActive`: boolean (opsional, default `false`; jika `true`, tahun ajaran lain otomatis dinonaktifkan)
+- **Response `201`:**
+  ```json
+  {
+    "success": true,
+    "data": {
+      "id": "6b2e5bc6507a1a9b1bfe4fa9",
+      "year": "2026/2027",
+      "activeSemester": "ganjil",
+      "isActive": true,
+      "createdAt": "2026-12-25T12:04:22.400Z",
+      "updatedAt": "2026-12-25T12:04:22.400Z"
+    }
+  }
+  ```
+- **Error:** `400 VALIDATION_ERROR`, `409 ACADEMIC_YEAR_EXISTS`
 
-#### `PATCH /academic-years/:id`
-- **Body:** minimal 1 field dari `year`, `activeSemester`, `isActive`.
-- **Response `200`:** objek academic year terbaru.
+#### `PATCH /academic-years/:id` — Role: `admin`
+- **Path Params:** `id` (ObjectId 24 hex)
+- **Request Body** (`.strict()`, minimal 1 field):
+  ```json
+  {
+    "activeSemester": "genap",
+    "isActive": true
+  }
+  ```
+  - Field opsional: `year` (`YYYY/YYYY`), `activeSemester` (`"ganjil" | "genap"`), `isActive` (boolean).
+- **Response `200`:**
+  ```json
+  {
+    "success": true,
+    "data": {
+      "id": "6b2e5bc6507a1a9b1bfe4fa9",
+      "year": "2026/2027",
+      "activeSemester": "genap",
+      "isActive": true,
+      "createdAt": "2026-12-25T12:04:22.400Z",
+      "updatedAt": "2026-12-26T08:00:00.000Z"
+    }
+  }
+  ```
+- **Error:** `400 VALIDATION_ERROR` / `INVALID_OBJECT_ID`, `404 ACADEMIC_YEAR_NOT_FOUND`, `409 ACADEMIC_YEAR_EXISTS`
 
-#### `DELETE /academic-years/:id`
-- **Response `200`:** `{ "success": true, "data": { "deleted": true, "id": "..." } }`
+#### `DELETE /academic-years/:id` — Role: `admin`
+- **Path Params:** `id` (ObjectId 24 hex)
+- **Response `200`:**
+  ```json
+  {
+    "success": true,
+    "data": {
+      "deleted": true
+    }
+  }
+  ```
+- **Error:** `400 INVALID_OBJECT_ID`, `404 ACADEMIC_YEAR_NOT_FOUND`, `409 ACADEMIC_YEAR_ACTIVE` / `ACADEMIC_YEAR_IN_USE`
 
 ---
 
 ### 6.3 Subjects (`/subjects`)
 
 #### `GET /subjects` — Role: `admin`, `teacher`
-- **Query:** `page`, `limit`, `search`
+- **Query Params** (`.strict()`): `page` (default `1`), `limit` (1–100, default `20`), `search` (opsional, max 100)
 - **Aturan Role:** `teacher` hanya melihat mata pelajaran yang diajarnya pada tahun ajaran aktif (berdasarkan `schedules`).
+- **Response `200`:**
+  ```json
+  {
+    "success": true,
+    "data": [
+      {
+        "id": "6b2e5bc7507a1a9b1bfe4fb0",
+        "code": "MTK01",
+        "name": "Matematika",
+        "createdAt": "2026-12-25T12:05:00.000Z",
+        "updatedAt": "2026-12-25T12:05:00.000Z"
+      }
+    ],
+    "meta": { "page": 1, "limit": 20, "total": 1 }
+  }
+  ```
+- **Error:** `400 VALIDATION_ERROR`, `404 TEACHER_NOT_FOUND`
 
 #### `POST /subjects` — Role: `admin`
-- **Body:**
+- **Request Body** (`.strict()`):
   ```json
   {
     "code": "MTK01",
     "name": "Matematika"
   }
   ```
-  - `code`: string (1–20 karakter, otomatis uppercase di backend)
-  - `name`: string (1–100 karakter)
-- **Response `201`:** `{ "success": true, "data": { "id": "...", "code": "MTK01", "name": "Matematika", ... } }`
+  - `code`: string wajib (1–20 karakter, otomatis uppercase di backend)
+  - `name`: string wajib (1–100 karakter)
+- **Response `201`:**
+  ```json
+  {
+    "success": true,
+    "data": {
+      "id": "6b2e5bc7507a1a9b1bfe4fb0",
+      "code": "MTK01",
+      "name": "Matematika",
+      "createdAt": "2026-12-25T12:05:00.000Z",
+      "updatedAt": "2026-12-25T12:05:00.000Z"
+    }
+  }
+  ```
+- **Error:** `400 VALIDATION_ERROR`, `409 SUBJECT_EXISTS`
 
-#### `PATCH /subjects/:id`
-- **Body:** minimal 1 field dari `code`, `name`.
+#### `PATCH /subjects/:id` — Role: `admin`
+- **Path Params:** `id` (ObjectId 24 hex)
+- **Request Body** (`.strict()`, minimal 1 field):
+  ```json
+  {
+    "code": "MTK01",
+    "name": "Matematika Wajib"
+  }
+  ```
+- **Response `200`:**
+  ```json
+  {
+    "success": true,
+    "data": {
+      "id": "6b2e5bc7507a1a9b1bfe4fb0",
+      "code": "MTK01",
+      "name": "Matematika Wajib",
+      "createdAt": "2026-12-25T12:05:00.000Z",
+      "updatedAt": "2026-12-26T09:00:00.000Z"
+    }
+  }
+  ```
+- **Error:** `400 VALIDATION_ERROR` / `INVALID_OBJECT_ID`, `404 SUBJECT_NOT_FOUND`, `409 SUBJECT_EXISTS`
 
-#### `DELETE /subjects/:id`
-- **Response `200`:** `{ "success": true, "data": { "deleted": true, "id": "..." } }`
+#### `DELETE /subjects/:id` — Role: `admin`
+- **Path Params:** `id` (ObjectId 24 hex)
+- **Response `200`:**
+  ```json
+  {
+    "success": true,
+    "data": {
+      "deleted": true
+    }
+  }
+  ```
+- **Error:** `400 INVALID_OBJECT_ID`, `404 SUBJECT_NOT_FOUND`, `409 SUBJECT_IN_USE`
 
 ---
 
@@ -480,10 +672,33 @@ Seluruh path di bawah relatif terhadap `/api/v1/:schoolSlug`.
 > Membuat guru otomatis membuat akun login dengan `role: "teacher"`, `mustSetPassword: true`, dan password awal = `tanggal_lahir` (`ddmmyy`).
 
 #### `GET /teachers`
-- **Query:** `page`, `limit`, `search`
+- **Query Params** (`.strict()`): `page` (default `1`), `limit` (1–100, default `20`), `search` (opsional, max 100)
+- **Response `200`:**
+  ```json
+  {
+    "success": true,
+    "data": [
+      {
+        "id": "6b2e5bc7507a1a9b1bfe4fb6",
+        "userId": "6b2e5bc7507a1a9b1bfe4fb5",
+        "nip": "199001012020011001",
+        "email": "guru@sekolah.sch.id",
+        "identifier": "199001012020011001",
+        "status": "active",
+        "name": "Budi Santoso",
+        "subjectIds": ["6b2e5bc7507a1a9b1bfe4faf"],
+        "tanggal_lahir": "150590",
+        "createdAt": "2026-12-25T12:05:00.000Z",
+        "updatedAt": "2026-12-25T12:05:00.000Z"
+      }
+    ],
+    "meta": { "page": 1, "limit": 20, "total": 1 }
+  }
+  ```
+- **Error:** `400 VALIDATION_ERROR`
 
 #### `POST /teachers`
-- **Body:**
+- **Request Body** (`.strict()`):
   ```json
   {
     "nip": "199001012020011001",
@@ -493,9 +708,10 @@ Seluruh path di bawah relatif terhadap `/api/v1/:schoolSlug`.
     "tanggal_lahir": "150590"
   }
   ```
-  - Wajib minimal `nip` **atau** `email` untuk login.
-  - `subjectIds`: array ObjectId (default `[]`).
-  - `tanggal_lahir`: 6 digit `ddmmyy`.
+  - Wajib minimal `nip` (1–30 karakter) **atau** `email` (max 150 karakter, lowercase) untuk login.
+  - `name`: string wajib (1–120 karakter).
+  - `subjectIds`: array ObjectId (opsional, default `[]`).
+  - `tanggal_lahir`: string wajib 6 digit `ddmmyy`.
 - **Response `201`:**
   ```json
   {
@@ -505,35 +721,112 @@ Seluruh path di bawah relatif terhadap `/api/v1/:schoolSlug`.
       "userId": "6b2e5bc7507a1a9b1bfe4fb5",
       "nip": "199001012020011001",
       "email": "guru@sekolah.sch.id",
+      "identifier": "199001012020011001",
+      "status": "active",
       "name": "Budi Santoso",
       "subjectIds": ["6b2e5bc7507a1a9b1bfe4faf"],
       "tanggal_lahir": "150590",
-      "createdAt": "...",
-      "updatedAt": "..."
+      "createdAt": "2026-12-25T12:05:00.000Z",
+      "updatedAt": "2026-12-25T12:05:00.000Z"
     }
   }
   ```
+- **Error:** `400 VALIDATION_ERROR` / `INVALID_SUBJECT_IDS`, `409 NIP_EXISTS` / `ACCOUNT_EXISTS`
 
 #### `GET /teachers/:id`
-- **Response `200`:** detail guru.
+- **Path Params:** `id` (ObjectId 24 hex)
+- **Response `200`:** objek guru (sama seperti item `GET /teachers`).
+- **Error:** `400 INVALID_OBJECT_ID`, `404 TEACHER_NOT_FOUND`
 
 #### `PATCH /teachers/:id`
-- **Body:** minimal 1 field dari `nip` (nullable), `email` (nullable), `name`, `subjectIds`, `tanggal_lahir`.
+- **Path Params:** `id` (ObjectId 24 hex)
+- **Request Body** (`.strict()`, minimal 1 field):
+  ```json
+  {
+    "name": "Budi Santoso, S.Pd",
+    "subjectIds": ["6b2e5bc7507a1a9b1bfe4faf"]
+  }
+  ```
+  - Field opsional: `nip` (nullable), `email` (nullable), `name`, `subjectIds`, `tanggal_lahir` (`ddmmyy`).
+- **Response `200`:** objek guru terbaru.
+- **Error:** `400 VALIDATION_ERROR` / `INVALID_OBJECT_ID` / `MISSING_IDENTIFIER` / `INVALID_SUBJECT_IDS`, `404 TEACHER_NOT_FOUND` / `USER_NOT_FOUND`, `409 NIP_EXISTS`
 
 #### `DELETE /teachers/:id`
-- **Response `200`:** `{ "success": true, "data": { "deleted": true, "id": "..." } }`
+- **Path Params:** `id` (ObjectId 24 hex)
+- **Response `200`:**
+  ```json
+  {
+    "success": true,
+    "data": {
+      "deleted": true
+    }
+  }
+  ```
+- **Error:** `400 INVALID_OBJECT_ID`, `404 TEACHER_NOT_FOUND`, `409 TEACHER_IN_USE` (jika masih menjadi wali kelas)
 
 #### `GET /teachers/import/template`
-- Mengunduh file `.xlsx` template import guru (`nip`, `email`, `name`, `tanggal_lahir`, `subjects`).
+- **Response `200`:** file binary `.xlsx`
+  - `Content-Type`: `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`
+  - `Content-Disposition`: `attachment; filename="template_import_guru.xlsx"`
+  - Kolom sheet `Template_Guru`: `nip`, `email`, `name`, `tanggal_lahir`, `subjects`.
 
 #### `POST /teachers/import`
-- Upload file `.xlsx`, `.xls`, atau `.csv` (`multipart/form-data` dengan field `file`, maks 4 MB / 500 baris).
-- Kolom `subjects` dapat diisi kode atau nama mata pelajaran dipisahkan koma (misal `"MTK01, FIS01"`), otomatis dicocokkan ke `subjectIds`.
-- **Response `200` (Partial Success):** `{ totalRows, successCount, failedCount, inserted, errors: [{ row, identifier, message }] }`.
+- **Request (`multipart/form-data`):**
+  - `file`: file `.xlsx`, `.xls`, atau `.csv` (maks 4 MB, maks 500 baris).
+  - Kolom `subjects` dapat diisi kode atau nama mata pelajaran dipisahkan `,` / `;` / `|` (misal `"MTK01, FIS01"`), otomatis dicocokkan ke `subjectIds`.
+- **Response `200` (Partial Success):**
+  ```json
+  {
+    "success": true,
+    "data": {
+      "totalRows": 2,
+      "successCount": 1,
+      "failedCount": 1,
+      "inserted": [
+        {
+          "id": "6b2e5bc7507a1a9b1bfe4fb6",
+          "userId": "6b2e5bc7507a1a9b1bfe4fb5",
+          "nip": "199001012020011001",
+          "email": "guru@sekolah.sch.id",
+          "identifier": "199001012020011001",
+          "status": "active",
+          "name": "Budi Santoso",
+          "subjectIds": ["6b2e5bc7507a1a9b1bfe4faf"],
+          "tanggal_lahir": "150590",
+          "createdAt": "2026-12-25T12:05:00.000Z",
+          "updatedAt": "2026-12-25T12:05:00.000Z"
+        }
+      ],
+      "errors": [
+        {
+          "row": 3,
+          "identifier": "199001012020011002",
+          "message": "NIP sudah terdaftar."
+        }
+      ]
+    }
+  }
+  ```
+- **Error:** `400 INVALID_FILE_TYPE` / `FILE_TOO_LARGE` / `UPLOAD_ERROR` / `FILE_REQUIRED` / `INVALID_EXCEL_FILE` / `EMPTY_EXCEL_FILE` / `EMPTY_EXCEL_DATA` / `TOO_MANY_ROWS`
 
 #### `POST /teachers/bulk`
-- **Body:** `{ "teachers": [...] }` (maks 500 item; mendukung `subjectIds` maupun `subjects` berupa array kode/nama mapel).
-- **Response `200`:** format sama dengan `/teachers/import`.
+- **Request Body** (`.strict()`):
+  ```json
+  {
+    "teachers": [
+      {
+        "nip": "199001012020011001",
+        "email": "guru@sekolah.sch.id",
+        "name": "Budi Santoso",
+        "tanggal_lahir": "150590",
+        "subjects": ["MTK01"]
+      }
+    ]
+  }
+  ```
+  - `teachers`: array (min 1, max 500 item; mendukung `subjectIds` maupun `subjects` berupa kode/nama mapel).
+- **Response `200`:** format sama dengan `POST /teachers/import`.
+- **Error:** `400 VALIDATION_ERROR`
 
 ---
 
@@ -542,10 +835,59 @@ Seluruh path di bawah relatif terhadap `/api/v1/:schoolSlug`.
 > Membuat siswa otomatis membuat akun login dengan `role: "student"`, `identifier = nisn`, `mustSetPassword: true`, dan password awal = `tanggal_lahir` (`ddmmyy`).
 
 #### `GET /students`
-- **Query:** `page`, `limit`, `search`, `status` (`"active" | "inactive"`)
+- **Query Params** (`.strict()`): `page` (default `1`), `limit` (1–100, default `20`), `search` (opsional, max 100), `status` (`"active" | "inactive"`, opsional)
+- **Response `200`:**
+  ```json
+  {
+    "success": true,
+    "data": [
+      {
+        "id": "6b2e5bc9507a1a9b1bfe4fbe",
+        "userId": "6b2e5bc9507a1a9b1bfe4fbd",
+        "nisn": "9900112201",
+        "name": "Andi Pratama",
+        "gender": "L",
+        "status": "active",
+        "tanggal_lahir": "101008",
+        "birthPlace": "Jakarta",
+        "religion": "Islam",
+        "childOrder": 1,
+        "familyStatus": "Anak Kandung",
+        "address": "Jl. Merdeka No. 10",
+        "phone": "081234567890",
+        "admission": {
+          "className": "X IPA 1",
+          "acceptedDate": "2026-07-15",
+          "semester": "ganjil"
+        },
+        "previousEducation": {
+          "schoolName": "SMPN 1 Jakarta",
+          "schoolAddress": "Jl. Pendidikan No. 1",
+          "certificateYear": "2026",
+          "certificateNumber": "DN-01/SMP/00123",
+          "skhunYear": "2026",
+          "skhunNumber": "SKHUN-00123"
+        },
+        "parents": {
+          "fatherName": "Ahmad Santoso",
+          "motherName": "Siti Aminah",
+          "address": "Jl. Merdeka No. 10",
+          "phone": "081298765432",
+          "fatherOccupation": "Wiraswasta",
+          "motherOccupation": "Ibu Rumah Tangga"
+        },
+        "guardian": null,
+        "createdAt": "2026-12-25T12:05:00.000Z",
+        "updatedAt": "2026-12-25T12:05:00.000Z"
+      }
+    ],
+    "meta": { "page": 1, "limit": 20, "total": 1 }
+  }
+  ```
+- **Error:** `400 VALIDATION_ERROR`
 
 #### `POST /students`
-- **Body:**
+- **Request Body** (`.strict()`):
   ```json
   {
     "nisn": "9900112201",
@@ -588,41 +930,122 @@ Seluruh path di bawah relatif terhadap `/api/v1/:schoolSlug`.
     }
   }
   ```
-  - Field wajib: `nisn`, `name`, `gender` (`"L" | "P"`), `tanggal_lahir` (6 digit `ddmmyy`).
-  - Field opsional: `status` (default `"active"`), `birthPlace`, `religion`, `childOrder`, `familyStatus`, `address`, `phone`, `admission`, `previousEducation`, `parents`, `guardian`.
-- **Response `201`:** objek student lengkap (termasuk `id`, `userId`, dan seluruh field biodata).
+  - Field wajib: `nisn` (1–20 karakter), `name` (1–120 karakter), `gender` (`"L" | "P"`), `tanggal_lahir` (6 digit `ddmmyy`).
+  - Field opsional: `status` (default `"active"`), `birthPlace`, `religion`, `childOrder` (1–30), `familyStatus`, `address`, `phone`, `admission`, `previousEducation`, `parents`, `guardian`.
+- **Response `201`:** objek student lengkap (sama seperti item `GET /students`).
+- **Error:** `400 VALIDATION_ERROR`, `409 NISN_EXISTS` / `ACCOUNT_EXISTS`
 
 #### `GET /students/:id`
+- **Path Params:** `id` (ObjectId 24 hex)
 - **Response `200`:** detail siswa beserta biodata lengkap.
+- **Error:** `400 INVALID_OBJECT_ID`, `404 STUDENT_NOT_FOUND`
 
 #### `PATCH /students/:id`
-- **Body:** minimal 1 field dari `nisn`, `name`, `gender`, `status`, `tanggal_lahir`, atau field biodata opsional (`birthPlace`, `religion`, `childOrder`, `familyStatus`, `address`, `phone`, `admission`, `previousEducation`, `parents`, `guardian`).
+- **Path Params:** `id` (ObjectId 24 hex)
+- **Request Body** (`.strict()`, minimal 1 field):
+  ```json
+  {
+    "name": "Andi Pratama Putra",
+    "status": "active",
+    "phone": "081234567899"
+  }
+  ```
+  - Field opsional: semua field pada `POST /students` (`nisn`, `name`, `gender`, `status`, `tanggal_lahir`, serta biodata opsional).
+- **Response `200`:** objek student terbaru.
+- **Error:** `400 VALIDATION_ERROR` / `INVALID_OBJECT_ID`, `404 STUDENT_NOT_FOUND`, `409 NISN_EXISTS` / `ACCOUNT_EXISTS`
 
 #### `DELETE /students/:id`
-- **Response `200`:** `{ "success": true, "data": { "deleted": true, "id": "..." } }`
+- **Path Params:** `id` (ObjectId 24 hex)
+- **Response `200`:**
+  ```json
+  {
+    "success": true,
+    "data": {
+      "deleted": true
+    }
+  }
+  ```
+- **Error:** `400 INVALID_OBJECT_ID`, `404 STUDENT_NOT_FOUND`, `409 STUDENT_IN_USE` (jika siswa masih terdaftar di `enrollments`)
 
 #### `GET /students/import/template`
-- Mengunduh file `.xlsx` template import siswa beserta seluruh kolom biodata lengkap rapor.
+- **Response `200`:** file binary `.xlsx`
+  - `Content-Type`: `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`
+  - `Content-Disposition`: `attachment; filename="template_import_siswa.xlsx"`
+  - Sheet `Template_Siswa` berisi 30 kolom biodata siswa (identitas, penerimaan, pendidikan sebelumnya, orang tua, dan wali).
 
 #### `POST /students/import`
-- Upload file `.xlsx`, `.xls`, atau `.csv` (`multipart/form-data` dengan field `file`, maks 4 MB / 500 baris).
-- Mendukung `tanggal_lahir` format `ddmmyy`, `YYYY-MM-DD`, maupun `DD/MM/YYYY`.
-- **Response `200` (Partial Success):** `{ totalRows, successCount, failedCount, inserted, errors: [{ row, identifier, message }] }`.
+- **Request (`multipart/form-data`):**
+  - `file`: file `.xlsx`, `.xls`, atau `.csv` (maks 4 MB, maks 500 baris).
+  - Mendukung `tanggal_lahir` format `ddmmyy`, `YYYY-MM-DD`, maupun `DD/MM/YYYY`, serta `gender` (`L`/`LAKI-LAKI`/`M` → `L`, `P`/`PEREMPUAN`/`F` → `P`).
+- **Response `200` (Partial Success):**
+  ```json
+  {
+    "success": true,
+    "data": {
+      "totalRows": 2,
+      "successCount": 1,
+      "failedCount": 1,
+      "inserted": [ /* array StudentDto */ ],
+      "errors": [
+        {
+          "row": 3,
+          "identifier": "9900112202",
+          "message": "NISN sudah terdaftar."
+        }
+      ]
+    }
+  }
+  ```
+- **Error:** `400 INVALID_FILE_TYPE` / `FILE_TOO_LARGE` / `UPLOAD_ERROR` / `FILE_REQUIRED` / `INVALID_EXCEL_FILE` / `EMPTY_EXCEL_FILE` / `EMPTY_EXCEL_DATA` / `TOO_MANY_ROWS`
 
 #### `POST /students/bulk`
-- **Body:** `{ "students": [...] }` (maks 500 item).
-- **Response `200`:** format sama dengan `/students/import`.
+- **Request Body** (`.strict()`):
+  ```json
+  {
+    "students": [
+      {
+        "nisn": "9900112201",
+        "name": "Andi Pratama",
+        "gender": "L",
+        "tanggal_lahir": "101008"
+      }
+    ]
+  }
+  ```
+  - `students`: array (min 1, max 500 item).
+- **Response `200`:** format sama dengan `POST /students/import`.
+- **Error:** `400 VALIDATION_ERROR`
 
 ---
 
 ### 6.6 Classes (`/classes`)
 
 #### `GET /classes` — Role: `admin`, `teacher`
-- **Query:** `page`, `limit`, `search`, `academicYearId`
-- **Aturan Role:** `teacher` hanya melihat kelas yang ia walikan (`homeroomTeacherId`) atau kelas yang ia ajar sesuai jadwal (`schedules`).
+- **Query Params** (`.strict()`): `page` (default `1`), `limit` (1–100, default `20`), `search` (opsional, max 100), `academicYearId` (ObjectId, opsional)
+- **Aturan Role:** `teacher` hanya melihat kelas yang ia walikan (`homeroomTeacherId`) atau kelas yang ia ajar sesuai jadwal (`schedules`). Jika `teacher` tidak mengirim `academicYearId`, otomatis memakai tahun ajaran aktif.
+- **Response `200`:**
+  ```json
+  {
+    "success": true,
+    "data": [
+      {
+        "id": "6b2e5bc9507a1a9b1bfe4fc5",
+        "name": "X IPA 1",
+        "grade": "10",
+        "major": "IPA",
+        "academicYearId": "6b2e5bc6507a1a9b1bfe4fa9",
+        "homeroomTeacherId": "6b2e5bc7507a1a9b1bfe4fb6",
+        "createdAt": "2026-12-25T12:05:00.000Z",
+        "updatedAt": "2026-12-25T12:05:00.000Z"
+      }
+    ],
+    "meta": { "page": 1, "limit": 20, "total": 1 }
+  }
+  ```
+- **Error:** `400 VALIDATION_ERROR`, `404 TEACHER_NOT_FOUND`
 
 #### `POST /classes` — Role: `admin`
-- **Body:**
+- **Request Body** (`.strict()`):
   ```json
   {
     "name": "X IPA 1",
@@ -632,32 +1055,83 @@ Seluruh path di bawah relatif terhadap `/api/v1/:schoolSlug`.
     "homeroomTeacherId": null
   }
   ```
-  - `major` & `homeroomTeacherId` opsional.
+  - `name` (1–60), `grade` (1–20), `academicYearId` (ObjectId) wajib; `major` (max 60) & `homeroomTeacherId` (nullable ObjectId) opsional.
+- **Response `201`:** objek kelas (sama seperti item `GET /classes`).
+- **Error:** `400 VALIDATION_ERROR`, `404 ACADEMIC_YEAR_NOT_FOUND` / `TEACHER_NOT_FOUND`, `409 HOMEROOM_TEACHER_CONFLICT`
 
-#### `PATCH /classes/:id`
-- **Body:** minimal 1 field dari `name`, `grade`, `major` (nullable), `academicYearId`.
+#### `PATCH /classes/:id` — Role: `admin`
+- **Path Params:** `id` (ObjectId 24 hex)
+- **Request Body** (`.strict()`, minimal 1 field):
+  ```json
+  {
+    "name": "X IPA 1 Unggulan",
+    "major": "IPA"
+  }
+  ```
+  - Field opsional: `name`, `grade`, `major` (nullable), `academicYearId`.
+- **Response `200`:** objek kelas terbaru.
+- **Error:** `400 VALIDATION_ERROR` / `INVALID_OBJECT_ID`, `404 CLASS_NOT_FOUND` / `ACADEMIC_YEAR_NOT_FOUND`, `409 CLASS_IN_USE` / `HOMEROOM_TEACHER_CONFLICT`
 
-#### `DELETE /classes/:id`
-- Ditolak jika masih ada siswa terdaftar (`enrollments`) di kelas tersebut.
+#### `DELETE /classes/:id` — Role: `admin`
+- **Path Params:** `id` (ObjectId 24 hex)
+- **Response `200`:**
+  ```json
+  {
+    "success": true,
+    "data": {
+      "deleted": true
+    }
+  }
+  ```
+- **Error:** `400 INVALID_OBJECT_ID`, `404 CLASS_NOT_FOUND`, `409 CLASS_IN_USE` (jika masih ada siswa terdaftar)
 
-#### `PUT /classes/:id/homeroom`
-- **Body:** `{ "homeroomTeacherId": "<teacherId>" }` atau `{ "homeroomTeacherId": null }` untuk menghapus wali kelas.
-- **Catatan:** 1 guru hanya dapat menjadi wali kelas untuk maksimal 1 kelas dalam 1 tahun ajaran yang sama (jika sudah menjadi wali kelas lain pada tahun ajaran tersebut, mengembalikan `409 HOMEROOM_TEACHER_CONFLICT`).
+#### `PUT /classes/:id/homeroom` — Role: `admin`
+- **Path Params:** `id` (ObjectId 24 hex)
+- **Request Body** (`.strict()`):
+  ```json
+  {
+    "homeroomTeacherId": "6b2e5bc7507a1a9b1bfe4fb6"
+  }
+  ```
+  > Isi `"homeroomTeacherId": null` untuk melepas wali kelas. 1 guru maksimal menjadi wali kelas untuk 1 kelas dalam 1 tahun ajaran yang sama.
+- **Response `200`:** objek kelas terbaru.
+- **Error:** `400 VALIDATION_ERROR` / `INVALID_OBJECT_ID`, `404 CLASS_NOT_FOUND` / `TEACHER_NOT_FOUND`, `409 HOMEROOM_TEACHER_CONFLICT`
 
 #### `GET /classes/:id/students` — Role: `admin`, `teacher`
-- **Query:** `page`, `limit`, `search`
+- **Path Params:** `id` (ObjectId 24 hex)
+- **Query Params** (`.strict()`): `page` (default `1`), `limit` (1–100, default `20`), `search` (opsional, max 100)
 - **Aturan Role:** `teacher` hanya dapat mengakses kelas yang ia walikan atau ia ajar (`403 FORBIDDEN` jika bukan).
-- **Response `200`:** list siswa yang terdaftar di kelas tersebut beserta `meta`.
+- **Response `200`:**
+  ```json
+  {
+    "success": true,
+    "data": [
+      {
+        "id": "6b2e5bc9507a1a9b1bfe4fbe",
+        "userId": "6b2e5bc9507a1a9b1bfe4fbd",
+        "nisn": "9900112201",
+        "name": "Andi Pratama",
+        "gender": "L",
+        "status": "active",
+        "tanggal_lahir": "101008"
+      }
+    ],
+    "meta": { "page": 1, "limit": 20, "total": 1 }
+  }
+  ```
+  > Untuk role `teacher`, field `userId` dan `tanggal_lahir` tidak disertakan.
+- **Error:** `400 VALIDATION_ERROR` / `INVALID_OBJECT_ID`, `403 FORBIDDEN`, `404 CLASS_NOT_FOUND` / `TEACHER_NOT_FOUND`
 
-#### `POST /classes/:id/students`
-- **Body:**
+#### `POST /classes/:id/students` — Role: `admin`
+- **Path Params:** `id` (ObjectId 24 hex)
+- **Request Body** (`.strict()`):
   ```json
   {
     "studentIds": ["6b2e5bc9507a1a9b1bfe4fbe"]
   }
   ```
   - Min 1, max 100 `studentId` per request.
-- **Response `200` / `201`:**
+- **Response `201`:**
   ```json
   {
     "success": true,
@@ -665,75 +1139,162 @@ Seluruh path di bawah relatif terhadap `/api/v1/:schoolSlug`.
       "classId": "6b2e5bc9507a1a9b1bfe4fc5",
       "academicYearId": "6b2e5bc6507a1a9b1bfe4fa9",
       "enrolledCount": 1,
-      "alreadyEnrolledCount": 0
+      "studentIds": ["6b2e5bc9507a1a9b1bfe4fbe"]
     }
   }
   ```
+- **Error:** `400 VALIDATION_ERROR` / `INVALID_OBJECT_ID` / `INVALID_STUDENT_IDS`, `404 CLASS_NOT_FOUND`, `409 STUDENT_ALREADY_ENROLLED`
 
 ---
 
 ### 6.7 Accounts (`/accounts`) — Role: `admin`
 
 #### `GET /accounts`
-- **Query:** `page`, `limit`, `search`, `role` (`admin|principal|teacher|student`), `status` (`active|inactive`)
+- **Query Params** (`.strict()`): `page` (default `1`), `limit` (1–100, default `20`), `search` (opsional, max 100), `role` (`admin|principal|teacher|student`), `status` (`active|inactive`)
+- **Response `200`:**
+  ```json
+  {
+    "success": true,
+    "data": [
+      {
+        "id": "6b2e5bc9507a1a9b1bfe4fbd",
+        "identifier": "9900112201",
+        "name": "Andi Pratama",
+        "email": null,
+        "role": "student",
+        "status": "active",
+        "mustSetPassword": true,
+        "createdAt": "2026-12-25T12:05:00.000Z",
+        "updatedAt": "2026-12-25T12:05:00.000Z"
+      }
+    ],
+    "meta": { "page": 1, "limit": 20, "total": 1 }
+  }
+  ```
+- **Error:** `400 VALIDATION_ERROR`
 
 #### `PATCH /accounts/:id`
-- **Body:** minimal 1 field dari `status`, `role`, `email` (nullable), `password` (6 digit `ddmmyy`), `mustSetPassword` (boolean).
+- **Path Params:** `id` (ObjectId 24 hex)
+- **Request Body** (`.strict()`, minimal 1 field):
+  ```json
+  {
+    "status": "inactive",
+    "mustSetPassword": true
+  }
+  ```
+  - Field opsional: `name` (1–150), `status` (`active|inactive`), `role` (`admin|principal|teacher|student`), `email` (nullable), `password` (6 digit `ddmmyy`), `mustSetPassword` (boolean).
+- **Response `200`:** objek akun terbaru (sama seperti item `GET /accounts`).
+- **Error:** `400 VALIDATION_ERROR` / `INVALID_OBJECT_ID` / `CANNOT_DEACTIVATE_SELF`, `404 ACCOUNT_NOT_FOUND`, `409 EMAIL_EXISTS`
 
 #### `POST /accounts/bulk`
-- **Body:**
+- **Request Body** (`.strict()`):
   ```json
   {
     "ids": ["6b2e5bc9507a1a9b1bfe4fbd"],
     "action": "activate"
   }
   ```
-  - `action`: `"activate" | "deactivate" | "revoke_tokens"` (min 1, max 100 IDs).
+  - `ids`: array string ObjectId 24 hex (wajib, min 1, max 100).
+  - `action`: `"activate" | "deactivate" | "revoke_tokens"` (wajib).
+- **Response `200`:**
+  ```json
+  {
+    "success": true,
+    "data": {
+      "action": "activate",
+      "requestedCount": 1,
+      "affectedCount": 1
+    }
+  }
+  ```
+- **Error:** `400 VALIDATION_ERROR` / `CANNOT_DEACTIVATE_SELF`
 
 ---
 
 ### 6.8 Invoices (`/invoices`) — Role: `admin` (Read-Only)
 
 #### `GET /invoices`
-- **Query:** `page`, `limit`, `search`, `status`
-- **Response `200`:** list invoice sekolah dari DB admin beserta `meta`.
+- **Query Params** (`.strict()`): `page` (default `1`), `limit` (1–100, default `20`), `search` (opsional, max 100), `status` (opsional, max 50)
+- **Response `200`:**
+  ```json
+  {
+    "success": true,
+    "data": [
+      {
+        "id": "6b2e5bc9507a1a9b1bfe4ff0",
+        "schoolId": "6b2d16687d43627f2158a4fe",
+        "invoiceNumber": "INV-2026-001",
+        "amount": 1500000,
+        "status": "paid"
+      }
+    ],
+    "meta": { "page": 1, "limit": 20, "total": 1 }
+  }
+  ```
+- **Error:** `400 VALIDATION_ERROR`
 
 #### `GET /invoices/:id`
-- **Response `200`:** detail satu invoice milik sekolah tersebut (`404` jika tidak ada atau milik sekolah lain).
+- **Path Params:** `id` (ObjectId 24 hex)
+- **Response `200`:**
+  ```json
+  {
+    "success": true,
+    "data": {
+      "id": "6b2e5bc9507a1a9b1bfe4ff0",
+      "schoolId": "6b2d16687d43627f2158a4fe",
+      "invoiceNumber": "INV-2026-001",
+      "amount": 1500000,
+      "status": "paid"
+    }
+  }
+  ```
+- **Error:** `400 INVALID_OBJECT_ID`, `404 INVOICE_NOT_FOUND`
 
 ---
 
 ### 6.9 Schedules (`/schedules`)
 
 #### `GET /schedules` — Role: `admin`, `principal`, `teacher`, `student`
-- **Query:** `page`, `limit`, `academicYearId`, `semester` (`ganjil|genap`), `classId`, `subjectId`, `teacherId`, `day` (`senin|selasa|rabu|kamis|jumat|sabtu`), `search`
-- **Pencarian (`search`):** Mencari berdasarkan nama/tingkat/jurusan kelas, nama/kode mapel, serta nama/NIP guru.
+- **Query Params** (`.strict()`):
+  - `page` (default `1`), `limit` (1–100, default `20`)
+  - `academicYearId` (ObjectId, opsional)
+  - `semester` (`"ganjil" | "genap"`, opsional)
+  - `classId`, `subjectId`, `teacherId` (ObjectId, opsional; untuk `teacher`, `teacherId` otomatis dipaksa ke ID dirinya)
+  - `day` (`"senin" | "selasa" | "rabu" | "kamis" | "jumat" | "sabtu"`, opsional)
+  - `search` (string, opsional, max 100 — mencari nama/tingkat/jurusan kelas, nama/kode mapel, serta nama/NIP guru)
 - **Aturan Role:**
   - `teacher` otomatis hanya melihat jadwal miliknya sendiri.
   - `student` otomatis hanya melihat jadwal kelasnya (berdasarkan `enrollments`).
-- **Response `200`:** Setiap item menyertakan ID asli dan objek relasi (`academicYear`, `class`, `subject`, `teacher`):
+- **Response `200`:**
   ```json
   {
-    "id": "6b2e5bce507a1a9b1bfe4fda",
-    "academicYearId": "6b2e5bc6507a1a9b1bfe4fa9",
-    "semester": "ganjil",
-    "classId": "6b2e5bc9507a1a9b1bfe4fc5",
-    "subjectId": "6b2e5bc7507a1a9b1bfe4faf",
-    "teacherId": "6b2e5bc7507a1a9b1bfe4fb6",
-    "day": "senin",
-    "startTime": "07:30",
-    "endTime": "09:30",
-    "academicYear": { "id": "...", "year": "2026/2027", "activeSemester": "ganjil" },
-    "class": { "id": "...", "name": "X Testing 1", "grade": "10", "major": "IPA" },
-    "subject": { "id": "...", "code": "TST01", "name": "Matematika" },
-    "teacher": { "id": "...", "nip": "19900101TESTING01", "name": "Guru Testing" },
-    "createdAt": "2026-12-25T12:04:30.186Z",
-    "updatedAt": "2026-12-25T12:04:30.780Z"
+    "success": true,
+    "data": [
+      {
+        "id": "6b2e5bce507a1a9b1bfe4fda",
+        "academicYearId": "6b2e5bc6507a1a9b1bfe4fa9",
+        "semester": "ganjil",
+        "classId": "6b2e5bc9507a1a9b1bfe4fc5",
+        "subjectId": "6b2e5bc7507a1a9b1bfe4faf",
+        "teacherId": "6b2e5bc7507a1a9b1bfe4fb6",
+        "day": "senin",
+        "startTime": "07:30",
+        "endTime": "09:30",
+        "academicYear": { "id": "...", "year": "2026/2027", "activeSemester": "ganjil" },
+        "class": { "id": "...", "name": "X Testing 1", "grade": "10", "major": "IPA" },
+        "subject": { "id": "...", "code": "TST01", "name": "Matematika" },
+        "teacher": { "id": "...", "nip": "19900101TESTING01", "name": "Guru Testing" },
+        "createdAt": "2026-12-25T12:04:30.186Z",
+        "updatedAt": "2026-12-25T12:04:30.780Z"
+      }
+    ],
+    "meta": { "page": 1, "limit": 20, "total": 1 }
   }
   ```
+- **Error:** `400 VALIDATION_ERROR`, `403 FORBIDDEN`, `404 TEACHER_NOT_FOUND` / `STUDENT_NOT_FOUND`
 
 #### `POST /schedules` — Role: `admin`
-- **Body:**
+- **Request Body** (`.strict()`):
   ```json
   {
     "academicYearId": "6b2e5bc6507a1a9b1bfe4fa9",
@@ -746,46 +1307,101 @@ Seluruh path di bawah relatif terhadap `/api/v1/:schoolSlug`.
     "endTime": "09:00"
   }
   ```
-  - `endTime` harus lebih besar dari `startTime`.
+  - Semua field wajib; `startTime`/`endTime` format `HH:mm` dan `endTime > startTime`.
   - Mengembalikan `409 SCHEDULE_CONFLICT` jika bentrok kelas atau guru pada `academicYearId`, `semester`, dan `day` yang sama.
-  - **Response `201`:** objek jadwal lengkap dengan relasi (`academicYear`, `class`, `subject`, `teacher`).
+- **Response `201`:**
+  ```json
+  {
+    "success": true,
+    "data": {
+      "id": "6b2e5bce507a1a9b1bfe4fda",
+      "academicYearId": "6b2e5bc6507a1a9b1bfe4fa9",
+      "semester": "ganjil",
+      "classId": "6b2e5bc9507a1a9b1bfe4fc5",
+      "subjectId": "6b2e5bc7507a1a9b1bfe4faf",
+      "teacherId": "6b2e5bc7507a1a9b1bfe4fb6",
+      "day": "senin",
+      "startTime": "07:30",
+      "endTime": "09:00",
+      "academicYear": { "id": "...", "year": "2026/2027", "activeSemester": "ganjil" },
+      "class": { "id": "...", "name": "X Testing 1", "grade": "10", "major": "IPA" },
+      "subject": { "id": "...", "code": "TST01", "name": "Matematika" },
+      "teacher": { "id": "...", "nip": "19900101TESTING01", "name": "Guru Testing" },
+      "createdAt": "2026-12-25T12:04:30.186Z",
+      "updatedAt": "2026-12-25T12:04:30.186Z"
+    }
+  }
+  ```
+- **Error:** `400 VALIDATION_ERROR`, `404 ACADEMIC_YEAR_NOT_FOUND` / `CLASS_NOT_FOUND` / `SUBJECT_NOT_FOUND` / `TEACHER_NOT_FOUND`, `409 SCHEDULE_CONFLICT`
 
 #### `PATCH /schedules/:id` — Role: `admin`
-- **Body:** minimal 1 field dari field di atas; tetap mengecek bentrok `409`.
-- **Response `200`:** objek jadwal lengkap dengan relasi (`academicYear`, `class`, `subject`, `teacher`).
+- **Path Params:** `id` (ObjectId 24 hex)
+- **Request Body** (`.strict()`, minimal 1 field):
+  ```json
+  {
+    "day": "selasa",
+    "startTime": "08:00",
+    "endTime": "09:30"
+  }
+  ```
+  - Field opsional: `academicYearId`, `semester`, `classId`, `subjectId`, `teacherId`, `day`, `startTime`, `endTime`.
+- **Response `200`:** objek jadwal terbaru (sama seperti `POST /schedules`).
+- **Error:** `400 VALIDATION_ERROR` / `INVALID_OBJECT_ID` / `INVALID_TIME_RANGE`, `404 SCHEDULE_NOT_FOUND` / `*_NOT_FOUND`, `409 SCHEDULE_CONFLICT`
 
 #### `DELETE /schedules/:id` — Role: `admin`
+- **Path Params:** `id` (ObjectId 24 hex)
+- **Response `200`:**
+  ```json
+  {
+    "success": true,
+    "data": {
+      "deleted": true
+    }
+  }
+  ```
+- **Error:** `400 INVALID_OBJECT_ID`, `404 SCHEDULE_NOT_FOUND`
 
 ---
 
 ### 6.10 Attendances (`/attendances`)
 
 #### `GET /attendances` — Role: `admin`, `principal`, `teacher`, `student`
-- **Query:** `page`, `limit`, `classId`, `studentId`, `date` (`YYYY-MM-DD`), `startDate`, `endDate`, `status` (`hadir|izin|sakit|alpa`), `search`
-- **Pencarian (`search`):** Mencari berdasarkan nama/NISN siswa serta nama/tingkat/jurusan kelas.
+- **Query Params** (`.strict()`):
+  - `page` (default `1`), `limit` (1–100, default `20`)
+  - `classId`, `studentId` (ObjectId, opsional)
+  - `date`, `startDate`, `endDate` (`YYYY-MM-DD`, opsional)
+  - `status` (`"hadir" | "izin" | "sakit" | "alpa"`, opsional)
+  - `search` (string, opsional, max 100 — mencari nama/NISN siswa serta nama/tingkat/jurusan kelas)
 - **Aturan Role:**
   - `teacher`: hanya melihat absensi kelas yang ia walikan (`homeroomTeacherId`).
   - `student`: hanya melihat absensi miliknya sendiri.
-- **Response `200`:** Setiap item menyertakan ID asli dan objek relasi (`student`, `class`, `recordedByUser`):
+- **Response `200`:**
   ```json
   {
-    "id": "6b2e5bcff50e4545b932a3ad",
-    "studentId": "6b2e5bc9507a1a9b1bfe4fbe",
-    "classId": "6b2e5bc9507a1a9b1bfe4fc5",
-    "date": "2026-12-25",
-    "status": "hadir",
-    "recordedBy": "6b2e5bc7507a1a9b1bfe4fb5",
-    "student": { "id": "...", "nisn": "9900112201", "name": "Siswa Testing" },
-    "class": { "id": "...", "name": "X Testing 1", "grade": "10", "major": "IPA" },
-    "recordedByUser": { "id": "...", "name": null, "identifier": "19900101TESTING01", "role": "teacher" },
-    "createdAt": "2026-12-25T12:04:31.594Z",
-    "updatedAt": "2026-12-25T12:04:32.337Z"
+    "success": true,
+    "data": [
+      {
+        "id": "6b2e5bcff50e4545b932a3ad",
+        "studentId": "6b2e5bc9507a1a9b1bfe4fbe",
+        "classId": "6b2e5bc9507a1a9b1bfe4fc5",
+        "date": "2026-12-25",
+        "status": "hadir",
+        "recordedBy": "6b2e5bc7507a1a9b1bfe4fb5",
+        "student": { "id": "...", "nisn": "9900112201", "name": "Siswa Testing" },
+        "class": { "id": "...", "name": "X Testing 1", "grade": "10", "major": "IPA" },
+        "recordedByUser": { "id": "...", "name": null, "identifier": "19900101TESTING01", "role": "teacher" },
+        "createdAt": "2026-12-25T12:04:31.594Z",
+        "updatedAt": "2026-12-25T12:04:32.337Z"
+      }
+    ],
+    "meta": { "page": 1, "limit": 20, "total": 1 }
   }
   ```
+- **Error:** `400 VALIDATION_ERROR`, `403 FORBIDDEN`, `404 TEACHER_NOT_FOUND` / `STUDENT_NOT_FOUND`
 
 #### `POST /attendances` — Role: `teacher` (wali kelas), `admin`
 - Bersifat **bulk upsert** (unik per `studentId + date`).
-- **Body:**
+- **Request Body** (`.strict()`):
   ```json
   {
     "classId": "6b2e5bc9507a1a9b1bfe4fc5",
@@ -795,8 +1411,8 @@ Seluruh path di bawah relatif terhadap `/api/v1/:schoolSlug`.
     ]
   }
   ```
-  - `records`: min 1, max 200 item.
-- **Response `200` / `201`:**
+  - `records`: min 1, max 200 item; `status`: `"hadir" | "izin" | "sakit" | "alpa"`.
+- **Response `200`:**
   ```json
   {
     "success": true,
@@ -809,43 +1425,62 @@ Seluruh path di bawah relatif terhadap `/api/v1/:schoolSlug`.
     }
   }
   ```
+- **Error:** `400 VALIDATION_ERROR` / `INVALID_STUDENT_IDS`, `403 FORBIDDEN`, `404 CLASS_NOT_FOUND` / `TEACHER_NOT_FOUND`
 
 #### `PATCH /attendances/:id` — Role: `teacher` (wali kelas), `admin`
-- **Body:** `{ "status": "izin" }` (`hadir | izin | sakit | alpa`)
+- **Path Params:** `id` (ObjectId 24 hex)
+- **Request Body** (`.strict()`):
+  ```json
+  {
+    "status": "izin"
+  }
+  ```
 - **Response `200`:** objek attendance yang diperbarui lengkap dengan relasi (`student`, `class`, `recordedByUser`).
+- **Error:** `400 VALIDATION_ERROR` / `INVALID_OBJECT_ID`, `403 FORBIDDEN`, `404 ATTENDANCE_NOT_FOUND` / `TEACHER_NOT_FOUND`
 
 ---
 
 ### 6.11 Grades (`/grades`)
 
 #### `GET /grades` — Role: `admin`, `principal`, `teacher`, `student`
-- **Query:** `page`, `limit`, `studentId`, `subjectId`, `academicYearId`, `semester`, `type` (`tugas|uts|uas`), `search`
-- **Pencarian (`search`):** Mencari berdasarkan nama/NISN siswa, nama/kode mapel, serta nama/tingkat/jurusan kelas (via `enrollments`).
+- **Query Params** (`.strict()`):
+  - `page` (default `1`), `limit` (1–100, default `20`)
+  - `studentId`, `subjectId`, `academicYearId` (ObjectId, opsional)
+  - `semester` (`"ganjil" | "genap"`, opsional)
+  - `type` (`"tugas" | "uts" | "uas"`, opsional)
+  - `search` (string, opsional, max 100 — mencari nama/NISN siswa, nama/kode mapel, serta nama/tingkat/jurusan kelas via `enrollments`)
 - **Aturan Role:**
   - `teacher`: hanya nilai mapel & kelas yang ia ajar di jadwal.
   - `student`: hanya nilainya sendiri.
-- **Response `200`:** Setiap item menyertakan ID asli dan objek relasi (`student`, `subject`, `academicYear`, `class` dari `enrollments`, `teacher` dari `schedules`):
+- **Response `200`:**
   ```json
   {
-    "id": "6b2e5bcf507a1a9b1bfe4fe1",
-    "studentId": "6b2e5bc9507a1a9b1bfe4fbe",
-    "subjectId": "6b2e5bc7507a1a9b1bfe4faf",
-    "academicYearId": "6b2e5bc6507a1a9b1bfe4fa9",
-    "semester": "ganjil",
-    "type": "tugas",
-    "score": 92,
-    "student": { "id": "...", "nisn": "9900112201", "name": "Siswa Testing" },
-    "subject": { "id": "...", "code": "TST01", "name": "Matematika" },
-    "academicYear": { "id": "...", "year": "2026/2027", "activeSemester": "ganjil" },
-    "class": { "id": "...", "name": "X Testing 1", "grade": "10", "major": "IPA" },
-    "teacher": { "id": "...", "nip": "19900101TESTING01", "name": "Guru Testing" },
-    "createdAt": "2026-12-25T12:04:32.785Z",
-    "updatedAt": "2026-12-25T12:04:33.307Z"
+    "success": true,
+    "data": [
+      {
+        "id": "6b2e5bcf507a1a9b1bfe4fe1",
+        "studentId": "6b2e5bc9507a1a9b1bfe4fbe",
+        "subjectId": "6b2e5bc7507a1a9b1bfe4faf",
+        "academicYearId": "6b2e5bc6507a1a9b1bfe4fa9",
+        "semester": "ganjil",
+        "type": "tugas",
+        "score": 92,
+        "student": { "id": "...", "nisn": "9900112201", "name": "Siswa Testing" },
+        "subject": { "id": "...", "code": "TST01", "name": "Matematika" },
+        "academicYear": { "id": "...", "year": "2026/2027", "activeSemester": "ganjil" },
+        "class": { "id": "...", "name": "X Testing 1", "grade": "10", "major": "IPA" },
+        "teacher": { "id": "...", "nip": "19900101TESTING01", "name": "Guru Testing" },
+        "createdAt": "2026-12-25T12:04:32.785Z",
+        "updatedAt": "2026-12-25T12:04:33.307Z"
+      }
+    ],
+    "meta": { "page": 1, "limit": 20, "total": 1 }
   }
   ```
+- **Error:** `400 VALIDATION_ERROR`, `403 FORBIDDEN`, `404 TEACHER_NOT_FOUND` / `STUDENT_NOT_FOUND`
 
 #### `POST /grades` — Role: `teacher`
-- **Body:**
+- **Request Body** (`.strict()`):
   ```json
   {
     "studentId": "6b2e5bc9507a1a9b1bfe4fbe",
@@ -858,13 +1493,33 @@ Seluruh path di bawah relatif terhadap `/api/v1/:schoolSlug`.
   ```
   - `score`: angka `0` – `100`.
   - Guru hanya boleh menginput nilai untuk mapel & kelas yang sesuai jadwal mengajarnya (`403 FORBIDDEN` jika tidak).
-  - **Response `201`:** objek nilai lengkap dengan relasi (`student`, `subject`, `academicYear`, `class`, `teacher`).
+- **Response `201`:** objek nilai lengkap dengan relasi (`student`, `subject`, `academicYear`, `class`, `teacher`).
+- **Error:** `400 VALIDATION_ERROR`, `403 FORBIDDEN`, `404 TEACHER_NOT_FOUND` / `STUDENT_NOT_ENROLLED`
 
 #### `PATCH /grades/:id` — Role: `teacher`
-- **Body:** minimal 1 field dari `type`, `score`.
+- **Path Params:** `id` (ObjectId 24 hex)
+- **Request Body** (`.strict()`, minimal 1 field):
+  ```json
+  {
+    "type": "uts",
+    "score": 90
+  }
+  ```
 - **Response `200`:** objek nilai lengkap dengan relasi (`student`, `subject`, `academicYear`, `class`, `teacher`).
+- **Error:** `400 VALIDATION_ERROR` / `INVALID_OBJECT_ID`, `403 FORBIDDEN`, `404 GRADE_NOT_FOUND` / `TEACHER_NOT_FOUND` / `STUDENT_NOT_ENROLLED`
 
 #### `DELETE /grades/:id` — Role: `teacher`
+- **Path Params:** `id` (ObjectId 24 hex)
+- **Response `200`:**
+  ```json
+  {
+    "success": true,
+    "data": {
+      "deleted": true
+    }
+  }
+  ```
+- **Error:** `400 INVALID_OBJECT_ID`, `403 FORBIDDEN`, `404 GRADE_NOT_FOUND` / `TEACHER_NOT_FOUND` / `STUDENT_NOT_ENROLLED`
 
 ---
 
@@ -876,7 +1531,7 @@ Flow E-Rapor: **Guru Mapel** (`submit-subject`) → **Wali Kelas** (`homeroom/va
 
 #### `POST /report-cards/submit-subject` — Role: `teacher`
 Mengirim nilai mapel untuk satu kelas & semester ke wali kelas. Nilai `tugas`, `uts`, `uas` diambil otomatis dari `grades`, dihitung rata-rata berbobot (default `tugas: 0.3, uts: 0.35, uas: 0.35`) beserta predikat (`A`/`B`/`C`/`D`).
-- **Body:**
+- **Request Body** (`.strict()`):
   ```json
   {
     "classId": "6b2e5bc8507a1a9b1bfe4fb9",
@@ -889,14 +1544,88 @@ Mengirim nilai mapel untuk satu kelas & semester ke wali kelas. Nilai `tugas`, `
     ]
   }
   ```
-  *(Field `academicYearId`, `semester`, `weights`, dan `descriptions` bersifat opsional; jika tahun ajaran/semester dikosongkan, otomatis memakai tahun ajaran & semester aktif.)*
+  - `classId`, `subjectId`: ObjectId wajib.
+  - `academicYearId`, `semester` (`"ganjil" | "genap"`): opsional (default ke tahun ajaran & semester aktif).
+  - `weights`: opsional (`tugas`, `uts`, `uas` masing-masing `0..1` dengan total `> 0`; default `{ tugas: 0.3, uts: 0.35, uas: 0.35 }`).
+  - `descriptions`: opsional (`studentId`, `description` max 500 karakter).
+- **Response `200`:**
+  ```json
+  {
+    "success": true,
+    "data": {
+      "id": "6b2e5bd1507a1a9b1bfe4ff1",
+      "status": "submitted",
+      "academicYearId": "6b2e5bc6507a1a9b1bfe4fa9",
+      "academicYear": "2026/2027",
+      "semester": "ganjil",
+      "class": { "id": "6b2e5bc8507a1a9b1bfe4fb9", "name": "X IPA 1", "grade": "10", "major": "IPA" },
+      "subject": { "id": "6b2e5bc7507a1a9b1bfe4faf", "code": "MTK01", "name": "Matematika" },
+      "teacher": { "id": "6b2e5bc7507a1a9b1bfe4fb6", "name": "Budi Santoso" },
+      "weights": { "tugas": 0.3, "uts": 0.35, "uas": 0.35 },
+      "submittedAt": "2026-12-26T10:00:00.000Z",
+      "totalStudents": 1,
+      "items": [
+        {
+          "studentId": "6b2e5bc9507a1a9b1bfe4fbe",
+          "studentName": "Andi Pratama",
+          "nisn": "9900112201",
+          "tugasScore": 88,
+          "utsScore": 85,
+          "uasScore": 90,
+          "finalScore": 87.65,
+          "predicate": "B",
+          "description": "Sangat baik dalam pemecahan masalah."
+        }
+      ]
+    }
+  }
+  ```
+- **Error:** `400 VALIDATION_ERROR` / `INVALID_OBJECT_ID` / `ACTIVE_ACADEMIC_YEAR_NOT_FOUND` / `EMPTY_CLASS` / `MISSING_GRADES`, `403 FORBIDDEN` / `NOT_TEACHING_SUBJECT`, `404 ACADEMIC_YEAR_NOT_FOUND` / `CLASS_NOT_FOUND` / `SUBJECT_NOT_FOUND`, `409 REPORT_CARD_LOCKED`
 
 #### `GET /report-cards/homeroom/submissions` — Role: `teacher` (Wali Kelas)
-- **Query:** `classId?`, `academicYearId?`, `semester?`
-- Menampilkan daftar seluruh mata pelajaran terjadwal di kelas wali beserta status pengiriman guru mapel (`pending` / `submitted` / `validated`) dan rincian nilainya.
+- **Query Params** (`.strict()`): `classId` (ObjectId, opsional), `academicYearId` (ObjectId, opsional), `semester` (`"ganjil" | "genap"`, opsional)
+- **Response `200`:**
+  ```json
+  {
+    "success": true,
+    "data": {
+      "class": { "id": "6b2e5bc8507a1a9b1bfe4fb9", "name": "X IPA 1", "grade": "10", "major": "IPA" },
+      "academicYearId": "6b2e5bc6507a1a9b1bfe4fa9",
+      "academicYear": "2026/2027",
+      "semester": "ganjil",
+      "totalStudents": 30,
+      "totalScheduledSubjects": 10,
+      "totalSubmittedSubjects": 8,
+      "subjects": [
+        {
+          "subject": { "id": "...", "code": "MTK01", "name": "Matematika" },
+          "teacher": { "id": "...", "nip": "199001012020011001", "name": "Budi Santoso" },
+          "submissionStatus": "submitted",
+          "submissionId": "6b2e5bd1507a1a9b1bfe4ff1",
+          "submittedAt": "2026-12-26T10:00:00.000Z",
+          "validatedAt": null,
+          "items": [
+            {
+              "studentId": "6b2e5bc9507a1a9b1bfe4fbe",
+              "studentName": "Andi Pratama",
+              "nisn": "9900112201",
+              "tugasScore": 88,
+              "utsScore": 85,
+              "uasScore": 90,
+              "finalScore": 87.65,
+              "predicate": "B",
+              "description": "Sangat baik dalam pemecahan masalah."
+            }
+          ]
+        }
+      ]
+    }
+  }
+  ```
+- **Error:** `400 VALIDATION_ERROR` / `INVALID_OBJECT_ID` / `ACTIVE_ACADEMIC_YEAR_NOT_FOUND`, `403 FORBIDDEN` / `NOT_HOMEROOM_TEACHER`, `404 ACADEMIC_YEAR_NOT_FOUND` / `CLASS_NOT_FOUND`
 
 #### `POST /report-cards/homeroom/validate` — Role: `teacher` (Wali Kelas)
-- **Body:**
+- **Request Body** (`.strict()`):
   ```json
   {
     "classId": "6b2e5bc8507a1a9b1bfe4fb9",
@@ -907,66 +1636,218 @@ Mengirim nilai mapel untuk satu kelas & semester ke wali kelas. Nilai `tugas`, `
     ]
   }
   ```
-- Mengagregasi nilai semua mapel yang sudah disubmit + rekap absensi otomatis (`hadir`, `izin`, `sakit`, `alpa`) per siswa, dan menyimpan dokumen E-Rapor berstatus `validated`.
+  - `classId` wajib; `academicYearId`, `semester`, `studentNotes` (`homeroomNotes` max 1000 karakter) opsional.
+- **Response `200`:**
+  ```json
+  {
+    "success": true,
+    "data": {
+      "class": { "id": "6b2e5bc8507a1a9b1bfe4fb9", "name": "X IPA 1", "grade": "10", "major": "IPA" },
+      "academicYearId": "6b2e5bc6507a1a9b1bfe4fa9",
+      "academicYear": "2026/2027",
+      "semester": "ganjil",
+      "validatedSubjectsCount": 8,
+      "validatedStudentsCount": 30,
+      "validatedAt": "2026-12-26T11:00:00.000Z",
+      "status": "validated"
+    }
+  }
+  ```
+- **Error:** `400 VALIDATION_ERROR` / `INVALID_OBJECT_ID` / `ACTIVE_ACADEMIC_YEAR_NOT_FOUND` / `NO_SUBJECT_SUBMISSIONS` / `EMPTY_CLASS`, `403 FORBIDDEN` / `NOT_HOMEROOM_TEACHER`, `404 ACADEMIC_YEAR_NOT_FOUND` / `CLASS_NOT_FOUND`, `409 REPORT_CARD_LOCKED`
 
 #### `POST /report-cards/homeroom/forward-to-tu` — Role: `teacher` (Wali Kelas)
-- **Body:** `{ "classId": "...", "academicYearId?": "...", "semester?": "..." }`
-- Meneruskan E-Rapor kelas berstatus `validated` ke TU (`status` berubah menjadi `forwarded_to_tu`).
+- **Request Body** (`.strict()`):
+  ```json
+  {
+    "classId": "6b2e5bc8507a1a9b1bfe4fb9",
+    "academicYearId": "6b2e5bc6507a1a9b1bfe4fa9",
+    "semester": "ganjil"
+  }
+  ```
+  - `classId` wajib; `academicYearId` & `semester` opsional.
+- **Response `200`:**
+  ```json
+  {
+    "success": true,
+    "data": {
+      "class": { "id": "6b2e5bc8507a1a9b1bfe4fb9", "name": "X IPA 1", "grade": "10", "major": "IPA" },
+      "academicYearId": "6b2e5bc6507a1a9b1bfe4fa9",
+      "academicYear": "2026/2027",
+      "semester": "ganjil",
+      "forwardedCount": 30,
+      "forwardedAt": "2026-12-26T12:00:00.000Z",
+      "status": "forwarded_to_tu"
+    }
+  }
+  ```
+- **Error:** `400 VALIDATION_ERROR` / `INVALID_OBJECT_ID` / `ACTIVE_ACADEMIC_YEAR_NOT_FOUND` / `REPORT_CARDS_NOT_VALIDATED`, `403 FORBIDDEN` / `NOT_HOMEROOM_TEACHER`, `404 ACADEMIC_YEAR_NOT_FOUND` / `CLASS_NOT_FOUND`, `409 ALREADY_FORWARDED`
 
 #### `GET /report-cards` — Role: `admin` (TU), `principal`, `teacher`
-- **Query:** `page`, `limit`, `classId`, `academicYearId`, `semester`, `status` (`validated|forwarded_to_tu|published`), `studentId`, `search`
+- **Query Params** (`.strict()`):
+  - `page` (default `1`), `limit` (1–100, default `20`)
+  - `classId`, `academicYearId`, `studentId` (ObjectId, opsional)
+  - `semester` (`"ganjil" | "genap"`, opsional)
+  - `status` (`"validated" | "forwarded_to_tu" | "published"`, opsional)
+  - `search` (string, opsional, max 100)
 - `teacher` hanya melihat E-Rapor kelas yang diampunya sebagai wali kelas.
+- **Response `200`:**
+  ```json
+  {
+    "success": true,
+    "data": [
+      {
+        "id": "6b2e5bd2507a1a9b1bfe4ff2",
+        "status": "validated",
+        "semester": "ganjil",
+        "averageScore": 87.65,
+        "totalSubjects": 1,
+        "homeroomNotes": "Pertahankan prestasi belajarmu.",
+        "printCount": 0,
+        "administration": {
+          "endorsementPlace": "Jakarta",
+          "endorsementDate": "20 Desember 2026",
+          "principalTitle": "Kepala Sekolah",
+          "principalName": "Drs. H. Ahmad",
+          "principalNip": "196801011995011001",
+          "principalSignature": null
+        },
+        "academicYear": { "id": "...", "year": "2026/2027", "activeSemester": "ganjil" },
+        "class": { "id": "...", "name": "X IPA 1", "grade": "10", "major": "IPA" },
+        "homeroomTeacher": { "id": "...", "nip": "199001012020011001", "name": "Budi Santoso" },
+        "student": { "id": "...", "nisn": "9900112201", "name": "Andi Pratama", "gender": "L", "tanggal_lahir": "101008", "birthPlace": "Jakarta", "religion": "Islam", "childOrder": 1, "familyStatus": "Anak Kandung", "address": "Jl. Merdeka No. 10", "phone": "081234567890", "admission": {}, "previousEducation": {}, "parents": {}, "guardian": null },
+        "subjects": [
+          {
+            "subjectId": "...",
+            "subjectCode": "MTK01",
+            "subjectName": "Matematika",
+            "teacherId": "...",
+            "teacherName": "Budi Santoso",
+            "tugasScore": 88,
+            "utsScore": 85,
+            "uasScore": 90,
+            "finalScore": 87.65,
+            "predicate": "B",
+            "description": "Sangat baik dalam pemecahan masalah."
+          }
+        ],
+        "attendanceSummary": { "hadir": 20, "izin": 1, "sakit": 0, "alpa": 0, "total": 21 },
+        "workflow": { "validatedAt": "2026-12-26T11:00:00.000Z", "forwardedAt": null, "printedAt": null, "publishedAt": null },
+        "createdAt": "2026-12-26T11:00:00.000Z",
+        "updatedAt": "2026-12-26T11:00:00.000Z"
+      }
+    ],
+    "meta": { "page": 1, "limit": 20, "total": 1 }
+  }
+  ```
+- **Error:** `400 VALIDATION_ERROR` / `INVALID_OBJECT_ID`, `403 FORBIDDEN`
 
 #### `GET /report-cards/my` — Role: `student`
-- **Query:** `academicYearId?`, `semester?`
-- Mengembalikan daftar E-Rapor milik siswa yang sudah berstatus `published` (lengkap dengan data sekolah, kelas, wali kelas, nilai mapel, rata-rata, rekap absensi, dan catatan wali kelas).
+- **Query Params** (`.strict()`): `academicYearId` (ObjectId, opsional), `semester` (`"ganjil" | "genap"`, opsional)
+- **Response `200`:** `{ "success": true, "data": [ /* array EnrichedReportCard berstatus "published", disertai field "school": { "id", "name" } */ ] }`
+- **Error:** `400 VALIDATION_ERROR` / `INVALID_OBJECT_ID`, `404 STUDENT_NOT_FOUND`
 
 #### `GET /report-cards/:id` — Role: `admin`, `principal`, `teacher`, `student`
-- Detail E-Rapor per ID. Siswa hanya dapat mengakses miliknya sendiri jika berstatus `published`.
+- **Path Params:** `id` (ObjectId 24 hex)
+- **Response `200`:** `{ "success": true, "data": { /* EnrichedReportCard lengkap dengan "school": { "id", "name" } */ } }`
+- **Error:** `400 INVALID_OBJECT_ID`, `403 FORBIDDEN` / `REPORT_CARD_NOT_PUBLISHED`, `404 REPORT_CARD_NOT_FOUND`
 
 #### `GET /report-cards/settings` — Role: `admin`, `principal`, `teacher`
-Mengambil pengaturan administrasi pengesahan rapor sekolah (`endorsementPlace`, `endorsementDate`, `principalTitle`, `principalName`, `principalNip`, `principalSignature`).
+- **Response `200`:**
+  ```json
+  {
+    "success": true,
+    "data": {
+      "endorsementPlace": "Jakarta",
+      "endorsementDate": "20 Desember 2026",
+      "principalTitle": "Kepala Sekolah",
+      "principalName": "Drs. H. Ahmad",
+      "principalNip": "196801011995011001",
+      "principalSignature": null,
+      "updatedAt": "2026-12-26T09:00:00.000Z"
+    }
+  }
+  ```
 
 #### `PUT /report-cards/settings` — Role: `admin`, `principal`
-Menyimpan/memperbarui pengaturan administrasi pengesahan rapor sekolah.
+- **Request Body** (`.strict()`, minimal 1 field):
+  ```json
+  {
+    "endorsementPlace": "Jakarta",
+    "endorsementDate": "20 Desember 2026",
+    "principalTitle": "Kepala Sekolah",
+    "principalName": "Drs. H. Ahmad",
+    "principalNip": "196801011995011001",
+    "principalSignature": "data:image/png;base64,..."
+  }
+  ```
+- **Response `200`:** objek settings terbaru (sama seperti `GET /report-cards/settings`).
+- **Error:** `400 VALIDATION_ERROR`
 
 #### `POST /report-cards/:id/print` — Role: `teacher` (Wali Kelas)
-- Mencetak E-Rapor per siswa (khusus wali kelas dari siswa tersebut; dapat langsung dicetak setelah `validate`).
-- Body opsional: `{ endorsementPlace?, endorsementDate?, principalTitle?, principalName?, principalNip?, principalSignature? }` untuk override data pengesahan.
-- Menambah `printCount`, mencatat `printedAt`, mengubah status menjadi `published` (otomatis bisa diakses siswa), dan mengembalikan payload JSON terstruktur siap cetak lengkap dengan `student` (biodata poin 1–5) dan `administration` (poin 6).
+- **Path Params:** `id` (ObjectId 24 hex)
+- **Request Body** (opsional, `.strict()`): `{ endorsementPlace?, endorsementDate?, principalTitle?, principalName?, principalNip?, principalSignature? }` untuk override data pengesahan.
+- Menambah `printCount`, mencatat `printedAt`, mengubah status menjadi `published` (otomatis bisa diakses siswa).
+- **Response `200`:** `{ "success": true, "data": { /* EnrichedReportCard siap cetak lengkap dengan "school" & "administration" */ } }`
+- **Error:** `400 VALIDATION_ERROR` / `INVALID_OBJECT_ID`, `403 FORBIDDEN` / `NOT_HOMEROOM_TEACHER`, `404 REPORT_CARD_NOT_FOUND`
 
 #### `POST /report-cards/class/:classId/print` — Role: `teacher` (Wali Kelas)
-- **Body (opsional):** `{ academicYearId?, semester?, endorsementPlace?, endorsementDate?, principalTitle?, principalName?, principalNip?, principalSignature? }`
-- Mencetak massal seluruh E-Rapor dalam kelas yang diampunya sebagai wali kelas.
+- **Path Params:** `classId` (ObjectId 24 hex)
+- **Request Body** (opsional, `.strict()`): `{ academicYearId?, semester?, endorsementPlace?, endorsementDate?, principalTitle?, principalName?, principalNip?, principalSignature? }`
+- **Response `200`:**
+  ```json
+  {
+    "success": true,
+    "data": {
+      "class": { "id": "6b2e5bc8507a1a9b1bfe4fb9", "name": "X IPA 1", "grade": "10", "major": "IPA" },
+      "academicYearId": "6b2e5bc6507a1a9b1bfe4fa9",
+      "academicYear": "2026/2027",
+      "semester": "ganjil",
+      "totalPrinted": 30,
+      "printedAt": "2026-12-26T13:00:00.000Z",
+      "items": [ /* array EnrichedReportCard */ ]
+    }
+  }
+  ```
+- **Error:** `400 VALIDATION_ERROR` / `INVALID_OBJECT_ID` / `ACTIVE_ACADEMIC_YEAR_NOT_FOUND`, `403 FORBIDDEN` / `NOT_HOMEROOM_TEACHER`, `404 ACADEMIC_YEAR_NOT_FOUND` / `CLASS_NOT_FOUND`, `409 NO_PRINTABLE_REPORT_CARDS`
 
 ---
 
 ### 6.12 Journals (`/journals`)
 
 #### `GET /journals` — Role: `admin`, `principal`, `teacher`
-- **Query:** `page`, `limit`, `teacherId`, `scheduleId`, `date`, `startDate`, `endDate`, `search`
-- **Pencarian (`search`):** Mencari berdasarkan `topic`, `notes`, nama/NIP guru, serta nama kelas dan nama/kode mapel (via `schedules`).
+- **Query Params** (`.strict()`):
+  - `page` (default `1`), `limit` (1–100, default `20`)
+  - `teacherId`, `scheduleId` (ObjectId, opsional)
+  - `date`, `startDate`, `endDate` (`YYYY-MM-DD`, opsional)
+  - `search` (string, opsional, max 100 — mencari `topic`, `notes`, nama/NIP guru, nama kelas, serta nama/kode mapel)
 - **Aturan Role:** `teacher` hanya melihat jurnal miliknya sendiri.
-- **Response `200`:** Setiap item menyertakan ID asli dan objek relasi (`teacher`, `schedule`, `class`, `subject`):
+- **Response `200`:**
   ```json
   {
-    "id": "6b2e5bd0507a1a9b1bfe4fe7",
-    "teacherId": "6b2e5bc7507a1a9b1bfe4fb6",
-    "scheduleId": "6b2e5bce507a1a9b1bfe4fda",
-    "date": "2026-12-25",
-    "topic": "Aljabar Linear",
-    "notes": "Latihan soal halaman 10-12.",
-    "teacher": { "id": "...", "nip": "19900101TESTING01", "name": "Guru Testing" },
-    "schedule": { "id": "...", "day": "senin", "startTime": "07:30", "endTime": "09:30", "semester": "ganjil" },
-    "class": { "id": "...", "name": "X Testing 1", "grade": "10", "major": "IPA" },
-    "subject": { "id": "...", "code": "TST01", "name": "Matematika" },
-    "createdAt": "2026-12-25T12:04:33.760Z",
-    "updatedAt": "2026-12-25T12:04:34.236Z"
+    "success": true,
+    "data": [
+      {
+        "id": "6b2e5bd0507a1a9b1bfe4fe7",
+        "teacherId": "6b2e5bc7507a1a9b1bfe4fb6",
+        "scheduleId": "6b2e5bce507a1a9b1bfe4fda",
+        "date": "2026-12-25",
+        "topic": "Aljabar Linear",
+        "notes": "Latihan soal halaman 10-12.",
+        "teacher": { "id": "...", "nip": "19900101TESTING01", "name": "Guru Testing" },
+        "schedule": { "id": "...", "day": "senin", "startTime": "07:30", "endTime": "09:30", "semester": "ganjil" },
+        "class": { "id": "...", "name": "X Testing 1", "grade": "10", "major": "IPA" },
+        "subject": { "id": "...", "code": "TST01", "name": "Matematika" },
+        "createdAt": "2026-12-25T12:04:33.760Z",
+        "updatedAt": "2026-12-25T12:04:34.236Z"
+      }
+    ],
+    "meta": { "page": 1, "limit": 20, "total": 1 }
   }
   ```
+- **Error:** `400 VALIDATION_ERROR`, `403 FORBIDDEN`, `404 TEACHER_NOT_FOUND`
 
 #### `POST /journals` — Role: `teacher`
-- **Body:**
+- **Request Body** (`.strict()`):
   ```json
   {
     "scheduleId": "6b2e5bce507a1a9b1bfe4fda",
@@ -975,26 +1856,69 @@ Menyimpan/memperbarui pengaturan administrasi pengesahan rapor sekolah.
     "notes": "Latihan soal halaman 10-12."
   }
   ```
-  - `scheduleId` wajib milik guru yang login (`403 FORBIDDEN` jika bukan).
+  - `scheduleId` wajib milik guru yang login (`403 FORBIDDEN` jika bukan); `topic` (1–200), `notes` (opsional, max 2000).
   - Unik per `scheduleId + date` (`409 DUPLICATE_JOURNAL` jika sudah ada).
-  - **Response `201`:** objek jurnal lengkap dengan relasi (`teacher`, `schedule`, `class`, `subject`).
+- **Response `201`:** objek jurnal lengkap dengan relasi (`teacher`, `schedule`, `class`, `subject`).
+- **Error:** `400 VALIDATION_ERROR`, `403 FORBIDDEN`, `404 TEACHER_NOT_FOUND` / `SCHEDULE_NOT_FOUND`, `409 DUPLICATE_JOURNAL`
 
 #### `PATCH /journals/:id` — Role: `teacher`
-- **Body:** minimal 1 field dari `topic`, `notes` (nullable).
+- **Path Params:** `id` (ObjectId 24 hex)
+- **Request Body** (`.strict()`, minimal 1 field):
+  ```json
+  {
+    "topic": "Aljabar Linear Lanjutan",
+    "notes": null
+  }
+  ```
 - **Response `200`:** objek jurnal lengkap dengan relasi (`teacher`, `schedule`, `class`, `subject`).
+- **Error:** `400 VALIDATION_ERROR` / `INVALID_OBJECT_ID`, `403 FORBIDDEN`, `404 TEACHER_NOT_FOUND` / `JOURNAL_NOT_FOUND`
 
 #### `DELETE /journals/:id` — Role: `teacher`
+- **Path Params:** `id` (ObjectId 24 hex)
+- **Response `200`:**
+  ```json
+  {
+    "success": true,
+    "data": {
+      "deleted": true
+    }
+  }
+  ```
+- **Error:** `400 INVALID_OBJECT_ID`, `403 FORBIDDEN`, `404 TEACHER_NOT_FOUND` / `JOURNAL_NOT_FOUND`
 
 ---
 
 ### 6.13 Announcements (`/announcements`)
 
 #### `GET /announcements` — Role: `admin`, `principal`, `teacher`, `student`
-- **Query:** `page`, `limit`, `targetRole` (hanya efektif untuk `admin`/`principal`), `search`
+- **Query Params** (`.strict()`):
+  - `page` (default `1`), `limit` (1–100, default `20`)
+  - `targetRole` (`"admin" | "principal" | "teacher" | "student"`, hanya efektif untuk `admin`/`principal`)
+  - `search` (string, opsional, max 100 — mencari `title` atau `content`)
 - **Aturan Role:** `teacher` & `student` otomatis difilter berdasarkan `targetRoles`.
+- **Response `200`:**
+  ```json
+  {
+    "success": true,
+    "data": [
+      {
+        "id": "6b2e5bd3507a1a9b1bfe4ff5",
+        "title": "Info Libur Semester",
+        "content": "Kegiatan belajar mengajar libur mulai tanggal...",
+        "targetRoles": ["admin", "principal", "teacher", "student"],
+        "createdBy": "6b2e5bc5507a1a9b1bfe4fa5",
+        "publishedAt": "2026-12-25T01:00:00.000Z",
+        "createdAt": "2026-12-25T01:00:00.000Z",
+        "updatedAt": "2026-12-25T01:00:00.000Z"
+      }
+    ],
+    "meta": { "page": 1, "limit": 20, "total": 1 }
+  }
+  ```
+- **Error:** `400 VALIDATION_ERROR`
 
 #### `POST /announcements` — Role: `admin`, `principal`
-- **Body:**
+- **Request Body** (`.strict()`):
   ```json
   {
     "title": "Info Libur Semester",
@@ -1003,25 +1927,48 @@ Menyimpan/memperbarui pengaturan administrasi pengesahan rapor sekolah.
     "publishedAt": "2026-12-25T08:00:00+07:00"
   }
   ```
-  - `targetRoles`: array berisi 1–4 role (`admin | principal | teacher | student`).
-  - `publishedAt`: opsional, default waktu saat dibuat.
+  - `title` (1–200), `content` (1–5000), `targetRoles` (array 1–4 role: `admin | principal | teacher | student`).
+  - `publishedAt`: opsional ISO 8601 datetime dengan offset (default waktu saat dibuat).
+- **Response `201`:** objek pengumuman terbaru (sama seperti item `GET /announcements`).
+- **Error:** `400 VALIDATION_ERROR`
 
 #### `PATCH /announcements/:id` — Role: `admin`, `principal`
-- **Body:** minimal 1 field dari `title`, `content`, `targetRoles`, `publishedAt`.
+- **Path Params:** `id` (ObjectId 24 hex)
+- **Request Body** (`.strict()`, minimal 1 field):
+  ```json
+  {
+    "title": "Revisi Info Libur Semester",
+    "targetRoles": ["teacher", "student"]
+  }
+  ```
+- **Response `200`:** objek pengumuman terbaru.
+- **Error:** `400 VALIDATION_ERROR` / `INVALID_OBJECT_ID`, `404 ANNOUNCEMENT_NOT_FOUND`
 
 #### `DELETE /announcements/:id` — Role: `admin`, `principal`
+- **Path Params:** `id` (ObjectId 24 hex)
+- **Response `200`:**
+  ```json
+  {
+    "success": true,
+    "data": {
+      "deleted": true
+    }
+  }
+  ```
+- **Error:** `400 INVALID_OBJECT_ID`, `404 ANNOUNCEMENT_NOT_FOUND`
 
 ---
 
 ### 6.14 Principal Dashboard (`/principal`) — Role: `principal`
 
 #### `GET /principal/dashboard-summary`
-- **Query:** `date` (opsional `YYYY-MM-DD`, default hari ini zona `Asia/Jakarta`).
+- **Query Params** (`.strict()`): `date` (opsional `YYYY-MM-DD`, default hari ini zona `Asia/Jakarta`).
 - **Response `200`:**
   ```json
   {
     "success": true,
     "data": {
+      "timezone": "Asia/Jakarta",
       "date": "2026-12-25",
       "activeAcademicYear": {
         "id": "6b2e5bc6507a1a9b1bfe4fa9",
@@ -1029,26 +1976,36 @@ Menyimpan/memperbarui pengaturan administrasi pengesahan rapor sekolah.
         "activeSemester": "ganjil"
       },
       "counts": {
-        "students": 1,
-        "teachers": 1,
-        "classes": 1,
-        "subjects": 1,
-        "schedules": 1
+        "totalStudents": 120,
+        "activeStudents": 118,
+        "totalTeachers": 15,
+        "totalClasses": 6,
+        "totalSubjects": 12,
+        "totalSchedules": 48,
+        "totalAnnouncements": 5
       },
       "attendanceToday": {
         "date": "2026-12-25",
-        "total": 1,
-        "hadir": 0,
-        "izin": 1,
-        "sakit": 0,
-        "alpa": 0
+        "hadir": 110,
+        "izin": 5,
+        "sakit": 2,
+        "alpa": 1,
+        "total": 118
       },
-      "journalsToday": 1,
-      "averageGradeActiveSemester": 92,
-      "latestAnnouncements": []
+      "journalsToday": 12,
+      "averageGrade": 85.4,
+      "recentAnnouncements": [
+        {
+          "id": "6b2e5bd3507a1a9b1bfe4ff5",
+          "title": "Info Libur Semester",
+          "targetRoles": ["admin", "principal", "teacher", "student"],
+          "publishedAt": "2026-12-25T01:00:00.000Z"
+        }
+      ]
     }
   }
   ```
+- **Error:** `400 VALIDATION_ERROR`
 
 ---
 
@@ -1066,38 +2023,71 @@ Menyimpan/memperbarui pengaturan administrasi pengesahan rapor sekolah.
         "nisn": "9900112201",
         "name": "Siswa Testing",
         "gender": "L",
-        "status": "active",
-        "tanggal_lahir": "101008"
+        "status": "active"
       },
-      "activeAcademicYear": {
+      "academicYear": {
         "id": "6b2e5bc6507a1a9b1bfe4fa9",
         "year": "2026/2027",
         "activeSemester": "ganjil"
       },
-      "activeClass": {
+      "class": {
         "id": "6b2e5bc9507a1a9b1bfe4fc5",
         "name": "X IPA 1",
         "grade": "10",
-        "major": "IPA",
-        "homeroomTeacher": { "id": "...", "name": "..." }
+        "major": "IPA"
       },
-      "schedules": [],
-      "attendance": {
-        "summary": { "hadir": 0, "izin": 1, "sakit": 0, "alpa": 0, "total": 1 },
-        "history": []
+      "schedules": [
+        {
+          "id": "6b2e5bce507a1a9b1bfe4fda",
+          "day": "senin",
+          "startTime": "07:30",
+          "endTime": "09:30",
+          "subject": { "code": "MTK01", "name": "Matematika" },
+          "teacher": { "name": "Budi Santoso" }
+        }
+      ],
+      "attendanceSummary": {
+        "hadir": 20,
+        "izin": 1,
+        "sakit": 0,
+        "alpa": 0,
+        "total": 21
       },
-      "grades": [],
-      "announcements": []
+      "recentAttendances": [
+        {
+          "id": "6b2e5bcff50e4545b932a3ad",
+          "date": "2026-12-25",
+          "status": "hadir"
+        }
+      ],
+      "grades": [
+        {
+          "id": "6b2e5bcf507a1a9b1bfe4fe1",
+          "semester": "ganjil",
+          "type": "tugas",
+          "score": 92,
+          "subject": { "code": "MTK01", "name": "Matematika" }
+        }
+      ],
+      "announcements": [
+        {
+          "id": "6b2e5bd3507a1a9b1bfe4ff5",
+          "title": "Info Libur Semester",
+          "content": "Kegiatan belajar mengajar libur mulai tanggal...",
+          "publishedAt": "2026-12-25T01:00:00.000Z"
+        }
+      ]
     }
   }
   ```
+- **Error:** `401 UNAUTHORIZED`, `404 STUDENT_NOT_FOUND`
 
 ---
 
 ### 6.16 Public Schedule (`/public`) — Publik (Tanpa Login)
 
 #### `GET /public/schedule`
-- **Query:** `page`, `limit`, `academicYearId`, `semester`, `classId`, `day`
+- **Query Params** (`.strict()`): `page` (default `1`), `limit` (1–100, default `20`), `academicYearId` (ObjectId, opsional), `semester` (`"ganjil" | "genap"`, opsional), `classId` (ObjectId, opsional), `day` (`"senin" | "selasa" | "rabu" | "kamis" | "jumat" | "sabtu"`, opsional)
 - Default menggunakan tahun ajaran & semester aktif.
 - Tidak memuat data sensitif (siswa, NIP, email, tanggal lahir, atau ID akun).
 - **Response `200`:**
@@ -1106,20 +2096,19 @@ Menyimpan/memperbarui pengaturan administrasi pengesahan rapor sekolah.
     "success": true,
     "data": [
       {
-        "id": "6b2e5bce507a1a9b1bfe4fda",
-        "academicYearId": "6b2e5bc6507a1a9b1bfe4fa9",
         "semester": "ganjil",
         "day": "senin",
         "startTime": "07:30",
         "endTime": "09:30",
-        "class": { "id": "...", "name": "X IPA 1", "grade": "10", "major": "IPA" },
-        "subject": { "id": "...", "code": "MTK01", "name": "Matematika" },
-        "teacher": { "id": "...", "name": "Guru Testing" }
+        "class": { "name": "X IPA 1", "grade": "10", "major": "IPA" },
+        "subject": { "code": "MTK01", "name": "Matematika" },
+        "teacher": { "name": "Guru Testing" }
       }
     ],
     "meta": { "page": 1, "limit": 20, "total": 1 }
   }
   ```
+- **Error:** `400 VALIDATION_ERROR`
 
 ---
 
