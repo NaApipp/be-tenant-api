@@ -123,6 +123,20 @@ export const deleteStudentSchema = z.object({
   query: z.object({}).strict(),
 });
 
+export const bulkCreateStudentsSchema = z.object({
+  params: tenantParams,
+  query: z.object({}).strict(),
+  body: z
+    .object({
+      students: z
+        .array(z.record(z.string(), z.unknown()))
+        .min(1, "Minimal 1 data siswa.")
+        .max(500, "Maksimal 500 data siswa per batch."),
+    })
+    .strict(),
+});
+
 export type ListStudentsQuery = z.infer<typeof listStudentsSchema>["query"];
 export type CreateStudentInput = z.infer<typeof createStudentSchema>["body"];
 export type UpdateStudentInput = z.infer<typeof updateStudentSchema>["body"];
+export type BulkCreateStudentsInput = z.infer<typeof bulkCreateStudentsSchema>["body"];
