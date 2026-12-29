@@ -56,9 +56,9 @@
 | `POST` | `/auth/login` | Publik | Login user tenant, mengembalikan access & refresh token |
 | `POST` | `/auth/refresh` | Publik | Memperbarui access token dengan refresh token |
 | `POST` | `/auth/logout` | Publik | Revoke refresh token |
-| `POST` | `/auth/forgot-password` | Publik | Reset password menggunakan `securityPin` |
+| `POST` | `/auth/forgot-password` | Publik (`admin` only) | Reset password akun `admin` menggunakan `securityPin` (`403` untuk role lain) |
 | `POST` | `/auth/first-login-change` | Login (semua role) | Ganti password pertama kali (`mustSetPassword`) |
-| `POST` | `/auth/security-pin` | Login (semua role) | Atur / perbarui `securityPin` untuk lupa password |
+| `POST` | `/auth/security-pin` | `admin` | Atur / perbarui `securityPin` untuk lupa password akun `admin` |
 | `GET` | `/auth/me` | Login (semua role) | Informasi user yang sedang login |
 
 ### 2. Academic Years (`/academic-years`)
