@@ -78,6 +78,7 @@ export interface StudentParentsInfo {
 export interface StudentGuardianInfo {
   name?: string;
   address?: string;
+  phone?: string;
   occupation?: string;
 }
 
