@@ -143,6 +143,19 @@
 | `PATCH` | `/grades/:id` | `teacher` | Ubah `type` / `score` (khusus guru pengampu sesuai jadwal). |
 | `DELETE` | `/grades/:id` | `teacher` | Hapus nilai (khusus guru pengampu sesuai jadwal). |
 
+### 11b. E-Rapor (`/report-cards`)
+| Method | Endpoint | Auth / Role | Query / Aturan Penting |
+|---|---|---|---|
+| `POST` | `/report-cards/submit-subject` | `teacher` | Guru mapel kirim nilai mapel ke wali kelas (`classId`, `subjectId`, opsional `academicYearId`, `semester`, `weights`, `descriptions`). Menghitung otomatis nilai akhir & predikat dari `grades` (`tugas`, `uts`, `uas`). |
+| `GET` | `/report-cards/homeroom/submissions` | `teacher` (wali kelas) | Wali kelas melihat status pengiriman nilai tiap mapel terjadwal di kelasnya (`pending`, `submitted`, `validated`). Query: `classId`, `academicYearId`, `semester`. |
+| `POST` | `/report-cards/homeroom/validate` | `teacher` (wali kelas) | Wali kelas memvalidasi nilai mapel yang masuk (`classId`, opsional `academicYearId`, `semester`, `studentNotes`). Menghitung rekap absensi otomatis (`hadir`, `izin`, `sakit`, `alpa`) dan membuat E-Rapor berstatus `validated`. |
+| `POST` | `/report-cards/homeroom/forward-to-tu` | `teacher` (wali kelas) | Wali kelas meneruskan E-Rapor kelas berstatus `validated` ke TU (`forwarded_to_tu`). |
+| `GET` | `/report-cards` | `admin` (TU), `principal`, `teacher` | List E-Rapor. Query: `page`, `limit`, `classId`, `academicYearId`, `semester`, `status` (`validated`, `forwarded_to_tu`, `published`), `studentId`, `search`. `teacher` hanya melihat kelas wali-nya. |
+| `GET` | `/report-cards/my` | `student` | Siswa melihat daftar E-Rapor miliknya yang sudah berstatus `published`. Query: `academicYearId`, `semester`. |
+| `GET` | `/report-cards/:id` | `admin`, `principal`, `teacher`, `student` | Detail E-Rapor per ID (`student` hanya miliknya yang berstatus `published`; `teacher` hanya kelas wali-nya). |
+| `POST` | `/report-cards/:id/print` | `admin` (TU) | TU mencetak E-Rapor siswa (status `forwarded_to_tu` / `published`), menambah `printCount`, mengubah status ke `published`, dan mengembalikan JSON siap cetak. |
+| `POST` | `/report-cards/class/:classId/print` | `admin` (TU) | TU mencetak massal semua E-Rapor dalam satu kelas yang sudah `forwarded_to_tu` / `published`. Body opsional: `academicYearId`, `semester`. |
+
 ### 12. Journals (`/journals`)
 | Method | Endpoint | Auth / Role | Query / Aturan Penting |
 |---|---|---|---|
