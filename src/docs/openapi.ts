@@ -464,6 +464,23 @@ export const openApiSpec = {
         properties: {
           academicYearId: { type: "string" },
           semester: { type: "string", enum: ["ganjil", "genap"] },
+          endorsementPlace: { type: "string" },
+          endorsementDate: { type: "string" },
+          principalTitle: { type: "string" },
+          principalName: { type: "string" },
+          principalNip: { type: "string" },
+          principalSignature: { type: "string" },
+        },
+      },
+      ReportCardSettingsRequest: {
+        type: "object",
+        properties: {
+          endorsementPlace: { type: "string" },
+          endorsementDate: { type: "string" },
+          principalTitle: { type: "string" },
+          principalName: { type: "string" },
+          principalNip: { type: "string" },
+          principalSignature: { type: "string" },
         },
       },
       CreateJournalRequest: {
@@ -1321,19 +1338,43 @@ export const openApiSpec = {
         responses: { "200": { description: "Detail lengkap E-Rapor" }, "403": { $ref: "#/components/responses/ForbiddenError" } },
       },
     },
+    "/api/v1/{schoolSlug}/report-cards/settings": {
+      get: {
+        tags: ["Report Cards"],
+        summary: "Ambil pengaturan administrasi pengesahan rapor (admin, principal, teacher)",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ $ref: "#/components/parameters/SchoolSlug" }],
+        responses: { "200": { description: "Pengaturan administrasi rapor sekolah" } },
+      },
+      put: {
+        tags: ["Report Cards"],
+        summary: "Simpan pengaturan administrasi pengesahan rapor (admin, principal)",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ $ref: "#/components/parameters/SchoolSlug" }],
+        requestBody: {
+          required: true,
+          content: { "application/json": { schema: { $ref: "#/components/schemas/ReportCardSettingsRequest" } } },
+        },
+        responses: { "200": { description: "Pengaturan rapor diperbarui" } },
+      },
+    },
     "/api/v1/{schoolSlug}/report-cards/{id}/print": {
       post: {
         tags: ["Report Cards"],
-        summary: "Cetak E-Rapor per siswa oleh TU & terbitkan ke siswa (admin)",
+        summary: "Cetak E-Rapor per siswa oleh wali kelas & terbitkan ke siswa (teacher wali kelas)",
         security: [{ bearerAuth: [] }],
         parameters: [{ $ref: "#/components/parameters/SchoolSlug" }, { $ref: "#/components/parameters/ResourceId" }],
-        responses: { "200": { description: "Payload JSON E-Rapor siap cetak" }, "409": { description: "E-Rapor belum diteruskan ke TU" } },
+        requestBody: {
+          required: false,
+          content: { "application/json": { schema: { $ref: "#/components/schemas/ReportCardSettingsRequest" } } },
+        },
+        responses: { "200": { description: "Payload JSON E-Rapor siap cetak" }, "403": { $ref: "#/components/responses/ForbiddenError" } },
       },
     },
     "/api/v1/{schoolSlug}/report-cards/class/{classId}/print": {
       post: {
         tags: ["Report Cards"],
-        summary: "Cetak massal E-Rapor satu kelas oleh TU & terbitkan ke siswa (admin)",
+        summary: "Cetak massal E-Rapor satu kelas oleh wali kelas & terbitkan ke siswa (teacher wali kelas)",
         security: [{ bearerAuth: [] }],
         parameters: [
           { $ref: "#/components/parameters/SchoolSlug" },
@@ -1343,7 +1384,7 @@ export const openApiSpec = {
           required: false,
           content: { "application/json": { schema: { $ref: "#/components/schemas/PrintClassReportCardsRequest" } } },
         },
-        responses: { "200": { description: "Daftar payload JSON E-Rapor siap cetak untuk satu kelas" } },
+        responses: { "200": { description: "Daftar payload JSON E-Rapor siap cetak untuk satu kelas" }, "403": { $ref: "#/components/responses/ForbiddenError" } },
       },
     },
 
