@@ -4,6 +4,7 @@ import {
   ReportCardAttendanceSummary,
   ReportCardDoc,
   ReportCardGradeWeights,
+  ReportCardSettingsDoc,
   ReportCardSubjectEntry,
   ReportCardSubmissionItem,
   SchoolDoc,
@@ -23,6 +24,7 @@ import {
   findGradesForStudentsSubjectTerm,
   findReportCardById,
   findReportCardRelations,
+  findReportCardSettings,
   findReportCardsByClassTerm,
   findSchedulesByClassTerm,
   findStudentByUserId,
@@ -39,6 +41,7 @@ import {
   markReportCardPrinted,
   markSubmissionsValidated,
   upsertReportCard,
+  upsertReportCardSettings,
   upsertSubjectSubmission,
 } from "./report-cards.repository";
 import {
@@ -48,7 +51,9 @@ import {
   ListReportCardsQuery,
   MyReportCardsQuery,
   PrintClassReportCardsInput,
+  PrintReportCardInput,
   SubmitSubjectGradesInput,
+  UpdateReportCardSettingsInput,
 } from "./report-cards.schema";
 
 const DEFAULT_WEIGHTS: ReportCardGradeWeights = {
@@ -196,15 +201,46 @@ async function assertHomeroomTeacher(
   return { actorUserId, teacher, classDoc };
 }
 
+type AdministrationOverride = {
+  endorsementPlace?: string;
+  endorsementDate?: string;
+  principalTitle?: string;
+  principalName?: string;
+  principalNip?: string;
+  principalSignature?: string;
+};
+
+function formatAdministration(
+  settings: WithId<ReportCardSettingsDoc> | null,
+  override?: AdministrationOverride
+) {
+  return {
+    endorsementPlace:
+      override?.endorsementPlace ?? settings?.endorsementPlace ?? null,
+    endorsementDate:
+      override?.endorsementDate ?? settings?.endorsementDate ?? null,
+    principalTitle:
+      override?.principalTitle ?? settings?.principalTitle ?? "Kepala Sekolah",
+    principalName: override?.principalName ?? settings?.principalName ?? null,
+    principalNip: override?.principalNip ?? settings?.principalNip ?? null,
+    principalSignature:
+      override?.principalSignature ?? settings?.principalSignature ?? null,
+  };
+}
+
 async function enrichReportCards(
   db: Db,
   docs: WithId<ReportCardDoc>[],
-  school?: SchoolDoc
+  school?: SchoolDoc,
+  adminOverride?: AdministrationOverride
 ) {
   if (docs.length === 0) return [];
 
-  const { studentDocs, classDocs, academicYearDocs, teacherDocs } =
-    await findReportCardRelations(db, docs);
+  const [{ studentDocs, classDocs, academicYearDocs, teacherDocs }, settings] =
+    await Promise.all([
+      findReportCardRelations(db, docs),
+      findReportCardSettings(db),
+    ]);
 
   const studentMap = new Map(studentDocs.map((s) => [s._id.toHexString(), s]));
   const classMap = new Map(classDocs.map((c) => [c._id.toHexString(), c]));
@@ -212,6 +248,7 @@ async function enrichReportCards(
     academicYearDocs.map((y) => [y._id.toHexString(), y])
   );
   const teacherMap = new Map(teacherDocs.map((t) => [t._id.toHexString(), t]));
+  const administration = formatAdministration(settings, adminOverride);
 
   return docs.map((doc) => {
     const student = studentMap.get(doc.studentId.toHexString());
@@ -233,6 +270,7 @@ async function enrichReportCards(
             name: school.name,
           }
         : undefined,
+      administration,
       academicYear: academicYear
         ? {
             id: academicYear._id.toHexString(),
@@ -261,6 +299,17 @@ async function enrichReportCards(
             nisn: student.nisn,
             name: student.name,
             gender: student.gender,
+            tanggal_lahir: student.tanggal_lahir,
+            birthPlace: student.birthPlace ?? null,
+            religion: student.religion ?? null,
+            childOrder: student.childOrder ?? null,
+            familyStatus: student.familyStatus ?? null,
+            address: student.address ?? null,
+            phone: student.phone ?? null,
+            admission: student.admission ?? null,
+            previousEducation: student.previousEducation ?? null,
+            parents: student.parents ?? null,
+            guardian: student.guardian ?? null,
           }
         : null,
       subjects: doc.subjects.map((sub) => ({
@@ -992,27 +1041,59 @@ export async function getReportCardDetail(
   return enriched;
 }
 
-export async function printReportCardByTu(
+export async function getReportCardSettings(db: Db) {
+  const settings = await findReportCardSettings(db);
+  return {
+    ...formatAdministration(settings),
+    updatedAt: settings?.updatedAt ?? null,
+  };
+}
+
+export async function updateReportCardSettings(
+  db: Db,
+  actorUserIdHex: string,
+  input: UpdateReportCardSettingsInput
+) {
+  const actorUserId = new ObjectId(actorUserIdHex);
+  const updated = await upsertReportCardSettings(db, input, actorUserId);
+
+  await createAuditLog(
+    db,
+    actorUserId,
+    "REPORT_CARD_SETTINGS_UPDATED",
+    `report_card_settings:${updated._id.toHexString()}`
+  );
+
+  return {
+    ...formatAdministration(updated),
+    updatedAt: updated.updatedAt ?? null,
+  };
+}
+
+export async function printReportCardByHomeroom(
   db: Db,
   actorUserIdHex: string,
   idHex: string,
+  input?: PrintReportCardInput,
   school?: SchoolDoc
 ) {
   const actorUserId = new ObjectId(actorUserIdHex);
+  const teacher = await findTeacherByUserId(db, actorUserId);
+  if (!teacher) {
+    throw new AppError(403, "FORBIDDEN", "Profil guru untuk akun ini tidak ditemukan.");
+  }
+
   const id = parseObjectId(idHex, "id");
   const existing = await findReportCardById(db, id);
   if (!existing) {
     throw new AppError(404, "REPORT_CARD_NOT_FOUND", "E-Rapor tidak ditemukan.");
   }
 
-  if (
-    existing.status !== "forwarded_to_tu" &&
-    existing.status !== "published"
-  ) {
+  if (!existing.homeroomTeacherId.equals(teacher._id)) {
     throw new AppError(
-      409,
-      "REPORT_CARD_NOT_FORWARDED",
-      "E-Rapor belum diteruskan oleh wali kelas ke TU."
+      403,
+      "NOT_HOMEROOM_TEACHER",
+      "Hanya wali kelas dari siswa ini yang dapat mencetak E-Rapor."
     );
   }
 
@@ -1029,23 +1110,23 @@ export async function printReportCardByTu(
     `report_cards:${updated._id.toHexString()}`
   );
 
-  const [enriched] = await enrichReportCards(db, [updated], school);
+  const [enriched] = await enrichReportCards(db, [updated], school, input);
   return enriched;
 }
 
-export async function printClassReportCardsByTu(
+export async function printClassReportCardsByHomeroom(
   db: Db,
   actorUserIdHex: string,
   classIdHex: string,
   input?: PrintClassReportCardsInput,
   school?: SchoolDoc
 ) {
-  const actorUserId = new ObjectId(actorUserIdHex);
   const classId = parseObjectId(classIdHex, "classId");
-  const classDoc = await findClassById(db, classId);
-  if (!classDoc) {
-    throw new AppError(404, "CLASS_NOT_FOUND", "Kelas tidak ditemukan.");
-  }
+  const { actorUserId, classDoc } = await assertHomeroomTeacher(
+    db,
+    actorUserIdHex,
+    classId
+  );
 
   const term = await resolveTerm(db, input?.academicYearId, input?.semester);
   const docs = await findReportCardsByClassTerm(
@@ -1055,20 +1136,17 @@ export async function printClassReportCardsByTu(
     term.semester
   );
 
-  const printable = docs.filter(
-    (d) => d.status === "forwarded_to_tu" || d.status === "published"
-  );
-  if (printable.length === 0) {
+  if (docs.length === 0) {
     throw new AppError(
       409,
       "NO_PRINTABLE_REPORT_CARDS",
-      "Belum ada E-Rapor yang diteruskan oleh wali kelas ke TU untuk kelas ini."
+      "E-Rapor kelas ini belum divalidasi oleh wali kelas."
     );
   }
 
   const now = new Date();
   const updatedDocs: WithId<ReportCardDoc>[] = [];
-  for (const doc of printable) {
+  for (const doc of docs) {
     const updated = await markReportCardPrinted(db, doc._id, actorUserId, now);
     if (updated) updatedDocs.push(updated);
   }
@@ -1080,7 +1158,7 @@ export async function printClassReportCardsByTu(
     `class:${classDoc._id.toHexString()}:${term.academicYearId.toHexString()}:${term.semester}`
   );
 
-  const items = await enrichReportCards(db, updatedDocs, school);
+  const items = await enrichReportCards(db, updatedDocs, school, input);
   return {
     class: {
       id: classDoc._id.toHexString(),
