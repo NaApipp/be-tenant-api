@@ -8,7 +8,9 @@ import {
   ListReportCardsQuery,
   MyReportCardsQuery,
   PrintClassReportCardsInput,
+  PrintReportCardInput,
   SubmitSubjectGradesInput,
+  UpdateReportCardSettingsInput,
 } from "./report-cards.schema";
 import * as reportCardsService from "./report-cards.service";
 
@@ -161,18 +163,51 @@ export async function detailController(
   }
 }
 
-export async function printController(
+export async function getSettingsController(
   _req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const { db } = getContext(res);
+    const settings = await reportCardsService.getReportCardSettings(db);
+    sendSuccess(res, settings, 200);
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function updateSettingsController(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const { db, userId } = getContext(res);
+    const updated = await reportCardsService.updateReportCardSettings(
+      db,
+      userId,
+      req.body as UpdateReportCardSettingsInput
+    );
+    sendSuccess(res, updated, 200);
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function printController(
+  req: Request,
   res: Response,
   next: NextFunction
 ): Promise<void> {
   try {
     const { db, userId, school } = getContext(res);
     const { id } = res.locals.validatedParams as { id: string };
-    const item = await reportCardsService.printReportCardByTu(
+    const item = await reportCardsService.printReportCardByHomeroom(
       db,
       userId,
       id,
+      req.body as PrintReportCardInput | undefined,
       school
     );
     sendSuccess(res, item, 200);
@@ -189,7 +224,7 @@ export async function printClassController(
   try {
     const { db, userId, school } = getContext(res);
     const { classId } = res.locals.validatedParams as { classId: string };
-    const result = await reportCardsService.printClassReportCardsByTu(
+    const result = await reportCardsService.printClassReportCardsByHomeroom(
       db,
       userId,
       classId,
