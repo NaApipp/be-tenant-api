@@ -125,7 +125,7 @@ Role yang tersedia: `admin`, `principal`, `teacher`, `student`, plus endpoint `P
 | **Students** | `GET`, `POST`, `GET /:id`, `PATCH`, `DELETE /students` | ✅ | ❌ | ❌ | ❌ | ❌ |
 | **Classes** | `GET /classes`, `GET /classes/:id/students` | ✅ | ❌ | ✅ (wali/yg diajar) | ❌ | ❌ |
 | **Classes** | `POST`, `PATCH`, `DELETE /classes`, `PUT /:id/homeroom`, `POST /:id/students` | ✅ | ❌ | ❌ | ❌ | ❌ |
-| **Accounts** | `GET /accounts`, `POST /accounts/bulk`, `PATCH /accounts/:id` | ✅ | ❌ | ❌ | ❌ | ❌ |
+| **Accounts** | `GET /accounts`, `POST /accounts/bulk`, `PATCH /accounts/:id`, `POST /accounts/:id/reset-password` | ✅ | ❌ | ❌ | ❌ | ❌ |
 | **Invoices** | `GET /invoices`, `GET /invoices/:id` | ✅ | ❌ | ❌ | ❌ | ❌ |
 | **Schedules** | `GET /schedules` | ✅ (all) | ✅ (all) | ✅ (miliknya) | ✅ (kelasnya) | ❌ |
 | **Schedules** | `POST`, `PATCH`, `DELETE /schedules` | ✅ | ❌ | ❌ | ❌ | ❌ |
@@ -1208,6 +1208,38 @@ Seluruh path di bawah relatif terhadap `/api/v1/:schoolSlug`.
   }
   ```
 - **Error:** `400 VALIDATION_ERROR` / `CANNOT_DEACTIVATE_SELF`
+
+#### `POST /accounts/:id/reset-password`
+- **Path Params:** `id` (ObjectId 24 hex)
+- **Request Body** (opsional, `.strict()`):
+  ```json
+  {
+    "newPassword": "150590",
+    "mustSetPassword": true
+  }
+  ```
+  - `newPassword` (opsional): string 6 digit angka (`ddmmyy`). Jika dikosongkan (`{}`), backend otomatis mereset ke `tanggal_lahir` milik guru/siswa terkait. Untuk akun non-guru/siswa (atau jika tidak punya `tanggal_lahir`), `newPassword` wajib diisi.
+  - `mustSetPassword` (opsional): boolean (default `true`).
+  - Seluruh refresh token milik user tersebut otomatis di-revoke.
+- **Response `200`:**
+  ```json
+  {
+    "success": true,
+    "data": {
+      "id": "6b2e5bc9507a1a9b1bfe4fbd",
+      "identifier": "9900112201",
+      "name": "Andi Pratama",
+      "email": null,
+      "role": "student",
+      "status": "active",
+      "mustSetPassword": true,
+      "createdAt": "2026-12-25T12:05:00.000Z",
+      "updatedAt": "2026-12-29T12:25:00.000Z",
+      "resetToDefault": true
+    }
+  }
+  ```
+- **Error:** `400 VALIDATION_ERROR` / `INVALID_OBJECT_ID` / `PASSWORD_REQUIRED`, `404 ACCOUNT_NOT_FOUND`
 
 ---
 
