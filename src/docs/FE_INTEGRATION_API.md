@@ -583,6 +583,7 @@ Seluruh path di bawah relatif terhadap `/api/v1/:schoolSlug`.
     "guardian": {
       "name": "",
       "address": "",
+      "phone": "",
       "occupation": ""
     }
   }
