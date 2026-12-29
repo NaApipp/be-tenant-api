@@ -1,0 +1,152 @@
+import { z } from "zod";
+
+const tenantParams = z.object({
+  schoolSlug: z.string().min(1, "schoolSlug wajib diisi."),
+});
+
+const idParams = z.object({
+  schoolSlug: z.string().min(1, "schoolSlug wajib diisi."),
+  id: z.string().min(1, "id wajib diisi."),
+});
+
+const classIdParams = z.object({
+  schoolSlug: z.string().min(1, "schoolSlug wajib diisi."),
+  classId: z.string().min(1, "classId wajib diisi."),
+});
+
+const objectIdStringSchema = z
+  .string()
+  .regex(/^[a-fA-F0-9]{24}$/, "Format ObjectId tidak valid.");
+
+export const semesterSchema = z.enum(["ganjil", "genap"]);
+export const reportCardStatusSchema = z.enum([
+  "validated",
+  "forwarded_to_tu",
+  "published",
+]);
+
+export const submitSubjectGradesSchema = z.object({
+  params: tenantParams,
+  query: z.object({}).strict(),
+  body: z
+    .object({
+      classId: objectIdStringSchema,
+      subjectId: objectIdStringSchema,
+      academicYearId: objectIdStringSchema.optional(),
+      semester: semesterSchema.optional(),
+      weights: z
+        .object({
+          tugas: z.number().min(0).max(1),
+          uts: z.number().min(0).max(1),
+          uas: z.number().min(0).max(1),
+        })
+        .refine(
+          (w) => w.tugas + w.uts + w.uas > 0,
+          "Total bobot nilai harus lebih dari 0."
+        )
+        .optional(),
+      descriptions: z
+        .array(
+          z.object({
+            studentId: objectIdStringSchema,
+            description: z.string().trim().max(500),
+          })
+        )
+        .optional(),
+    })
+    .strict(),
+});
+
+export const homeroomSubmissionsQuerySchema = z.object({
+  params: tenantParams,
+  query: z
+    .object({
+      classId: objectIdStringSchema.optional(),
+      academicYearId: objectIdStringSchema.optional(),
+      semester: semesterSchema.optional(),
+    })
+    .strict(),
+});
+
+export const homeroomValidateSchema = z.object({
+  params: tenantParams,
+  query: z.object({}).strict(),
+  body: z
+    .object({
+      classId: objectIdStringSchema,
+      academicYearId: objectIdStringSchema.optional(),
+      semester: semesterSchema.optional(),
+      studentNotes: z
+        .array(
+          z.object({
+            studentId: objectIdStringSchema,
+            homeroomNotes: z.string().trim().max(1000),
+          })
+        )
+        .optional(),
+    })
+    .strict(),
+});
+
+export const homeroomForwardSchema = z.object({
+  params: tenantParams,
+  query: z.object({}).strict(),
+  body: z
+    .object({
+      classId: objectIdStringSchema,
+      academicYearId: objectIdStringSchema.optional(),
+      semester: semesterSchema.optional(),
+    })
+    .strict(),
+});
+
+export const listReportCardsSchema = z.object({
+  params: tenantParams,
+  query: z
+    .object({
+      page: z.coerce.number().int().min(1).default(1),
+      limit: z.coerce.number().int().min(1).max(100).default(20),
+      classId: objectIdStringSchema.optional(),
+      academicYearId: objectIdStringSchema.optional(),
+      semester: semesterSchema.optional(),
+      status: reportCardStatusSchema.optional(),
+      studentId: objectIdStringSchema.optional(),
+      search: z.string().trim().max(100).optional(),
+    })
+    .strict(),
+});
+
+export const myReportCardsQuerySchema = z.object({
+  params: tenantParams,
+  query: z
+    .object({
+      academicYearId: objectIdStringSchema.optional(),
+      semester: semesterSchema.optional(),
+    })
+    .strict(),
+});
+
+export const reportCardIdSchema = z.object({
+  params: idParams,
+  query: z.object({}).strict(),
+});
+
+export const printClassReportCardsSchema = z.object({
+  params: classIdParams,
+  query: z.object({}).strict(),
+  body: z
+    .object({
+      academicYearId: objectIdStringSchema.optional(),
+      semester: semesterSchema.optional(),
+    })
+    .strict()
+    .optional(),
+});
+
+export type SubmitSubjectGradesInput = z.infer<typeof submitSubjectGradesSchema>["body"];
+export type HomeroomSubmissionsQuery = z.infer<typeof homeroomSubmissionsQuerySchema>["query"];
+export type HomeroomValidateInput = z.infer<typeof homeroomValidateSchema>["body"];
+export type HomeroomForwardInput = z.infer<typeof homeroomForwardSchema>["body"];
+export type ListReportCardsQuery = z.infer<typeof listReportCardsSchema>["query"];
+export type MyReportCardsQuery = z.infer<typeof myReportCardsQuerySchema>["query"];
+export type PrintClassReportCardsInput = z.infer<typeof printClassReportCardsSchema>["body"];
