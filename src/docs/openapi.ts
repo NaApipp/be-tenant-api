@@ -1206,7 +1206,7 @@ export const openApiSpec = {
     "/api/v1/{schoolSlug}/auth/security-pin": {
       post: {
         tags: ["Auth"],
-        summary: "Atur atau ubah Security PIN rahasia untuk lupa password",
+        summary: "Atur atau ubah Security PIN rahasia untuk lupa password (khusus admin)",
         security: [{ bearerAuth: [] }],
         parameters: [{ $ref: "#/components/parameters/SchoolSlug" }],
         requestBody: {
@@ -1238,7 +1238,7 @@ export const openApiSpec = {
     "/api/v1/{schoolSlug}/auth/forgot-password": {
       post: {
         tags: ["Auth"],
-        summary: "Reset password langsung dengan Security PIN rahasia (publik, semua role)",
+        summary: "Reset password langsung dengan Security PIN rahasia (publik, khusus role admin)",
         parameters: [{ $ref: "#/components/parameters/SchoolSlug" }],
         requestBody: {
           required: true,
