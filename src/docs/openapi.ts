@@ -44,6 +44,7 @@ export const openApiSpec = {
     { name: "Principal", description: "Ringkasan dashboard kepala sekolah" },
     { name: "Student Portal", description: "Portal agregat siswa (self-service)" },
     { name: "Public", description: "Endpoint publik tanpa autentikasi" },
+    { name: "School Profile", description: "Manajemen fotoProfile sekolah pada collection school_profile (khusus role super_service)" },
   ],
   components: {
     securitySchemes: {
@@ -1468,6 +1469,152 @@ export const openApiSpec = {
           { name: "day", in: "query", schema: { type: "string", enum: ["senin", "selasa", "rabu", "kamis", "jumat", "sabtu"] } },
         ],
         responses: { "200": { description: "Daftar jadwal publik" }, "404": { $ref: "#/components/responses/NotFoundError" } },
+      },
+    },
+
+    // 17. School Profile (super_service)
+    "/api/v1/{schoolSlug}/school-profile": {
+      get: {
+        tags: ["School Profile"],
+        summary: "Ambil data school_profile termasuk fotoProfile, visi, dan misi (khusus super_service)",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ $ref: "#/components/parameters/SchoolSlug" }],
+        responses: {
+          "200": { description: "Data profil sekolah beserta fotoProfile, visi, dan misi" },
+          "403": { $ref: "#/components/responses/ForbiddenError" },
+        },
+      },
+      put: {
+        tags: ["School Profile"],
+        summary: "Simpan atau perbarui visi & misi sekolah (khusus super_service)",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ $ref: "#/components/parameters/SchoolSlug" }],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                properties: {
+                  visi: { type: "string" },
+                  misi: {
+                    oneOf: [
+                      { type: "string" },
+                      { type: "array", items: { type: "string" } },
+                    ],
+                  },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          "200": { description: "visi & misi sekolah berhasil diperbarui" },
+          "403": { $ref: "#/components/responses/ForbiddenError" },
+        },
+      },
+      patch: {
+        tags: ["School Profile"],
+        summary: "Perbarui sebagian visi & misi sekolah (khusus super_service)",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ $ref: "#/components/parameters/SchoolSlug" }],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                properties: {
+                  visi: { type: "string" },
+                  misi: {
+                    oneOf: [
+                      { type: "string" },
+                      { type: "array", items: { type: "string" } },
+                    ],
+                  },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          "200": { description: "visi & misi sekolah berhasil diperbarui" },
+          "403": { $ref: "#/components/responses/ForbiddenError" },
+        },
+      },
+    },
+    "/api/v1/{schoolSlug}/school-profile/foto": {
+      post: {
+        tags: ["School Profile"],
+        summary: "Upload atau perbarui fotoProfile sekolah (khusus super_service)",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ $ref: "#/components/parameters/SchoolSlug" }],
+        requestBody: {
+          required: true,
+          content: {
+            "multipart/form-data": {
+              schema: {
+                type: "object",
+                required: ["fotoProfile"],
+                properties: {
+                  fotoProfile: { type: "string", format: "binary", description: "File gambar (.jpg, .jpeg, .png, .webp), maks 2 MB" },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          "200": { description: "fotoProfile berhasil disimpan sebagai Base64 Data URL di school_profile" },
+          "403": { $ref: "#/components/responses/ForbiddenError" },
+        },
+      },
+      put: {
+        tags: ["School Profile"],
+        summary: "Upload atau perbarui fotoProfile sekolah (PUT, khusus super_service)",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ $ref: "#/components/parameters/SchoolSlug" }],
+        requestBody: {
+          required: true,
+          content: {
+            "multipart/form-data": {
+              schema: {
+                type: "object",
+                required: ["fotoProfile"],
+                properties: {
+                  fotoProfile: { type: "string", format: "binary" },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          "200": { description: "fotoProfile berhasil disimpan" },
+          "403": { $ref: "#/components/responses/ForbiddenError" },
+        },
+      },
+      patch: {
+        tags: ["School Profile"],
+        summary: "Perbarui fotoProfile sekolah (PATCH, khusus super_service)",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ $ref: "#/components/parameters/SchoolSlug" }],
+        requestBody: {
+          required: true,
+          content: {
+            "multipart/form-data": {
+              schema: {
+                type: "object",
+                required: ["fotoProfile"],
+                properties: {
+                  fotoProfile: { type: "string", format: "binary" },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          "200": { description: "fotoProfile berhasil disimpan" },
+          "403": { $ref: "#/components/responses/ForbiddenError" },
+        },
       },
     },
   },
