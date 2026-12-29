@@ -537,10 +537,14 @@ export const openApiSpec = {
             type: "array",
             items: {
               type: "object",
-              required: ["studentId", "homeroomNotes"],
+              required: ["studentId"],
               properties: {
                 studentId: { type: "string" },
                 homeroomNotes: { type: "string", maxLength: 1000 },
+                promotionDecision: {
+                  type: "string",
+                  enum: ["naik_kelas", "tinggal_kelas", "lulus", "tidak_lulus"],
+                },
               },
             },
           },
@@ -571,6 +575,7 @@ export const openApiSpec = {
       ReportCardSettingsRequest: {
         type: "object",
         properties: {
+          raporMode: { type: "string", enum: ["semester", "promotion"] },
           endorsementPlace: { type: "string" },
           endorsementDate: { type: "string" },
           principalTitle: { type: "string" },
@@ -878,6 +883,7 @@ export const openApiSpec = {
       ReportCardSettingsDto: {
         type: "object",
         properties: {
+          raporMode: { type: "string", enum: ["semester", "promotion"], example: "semester" },
           endorsementPlace: { type: "string", nullable: true, example: "Jakarta" },
           endorsementDate: { type: "string", nullable: true, example: "20 Desember 2026" },
           principalTitle: { type: "string", example: "Kepala Sekolah" },
@@ -896,6 +902,11 @@ export const openApiSpec = {
           averageScore: { type: "number", example: 87.65 },
           totalSubjects: { type: "integer", example: 1 },
           homeroomNotes: { type: "string", nullable: true },
+          promotionDecision: {
+            type: "string",
+            enum: ["naik_kelas", "tinggal_kelas", "lulus", "tidak_lulus"],
+            nullable: true,
+          },
           printCount: { type: "integer", example: 0 },
           school: {
             type: "object",
@@ -2969,7 +2980,8 @@ export const openApiSpec = {
     "/api/v1/{schoolSlug}/report-cards/settings": {
       get: {
         tags: ["Report Cards"],
-        summary: "Ambil pengaturan administrasi pengesahan rapor (admin, principal, teacher)",
+        summary: "Ambil pengaturan mode rapor TU & administrasi pengesahan rapor (admin, principal, teacher)",
+        description: "Mengembalikan raporMode aktif global per sekolah ('semester' | 'promotion', default 'semester') serta metadata pengesahan rapor untuk disinkronkan saat onMounted.",
         security: [{ bearerAuth: [] }],
         parameters: [{ $ref: "#/components/parameters/SchoolSlug" }],
         responses: {
@@ -2991,7 +3003,8 @@ export const openApiSpec = {
       },
       put: {
         tags: ["Report Cards"],
-        summary: "Simpan pengaturan administrasi pengesahan rapor (admin, principal)",
+        summary: "Simpan pengaturan mode rapor TU & administrasi pengesahan rapor (admin, principal)",
+        description: "Memperbarui raporMode ('semester' | 'promotion') global per sekolah dan/atau metadata pengesahan rapor.",
         security: [{ bearerAuth: [] }],
         parameters: [{ $ref: "#/components/parameters/SchoolSlug" }],
         requestBody: {
