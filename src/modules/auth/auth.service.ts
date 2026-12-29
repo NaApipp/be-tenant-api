@@ -254,6 +254,14 @@ export async function setSecurityPin(
     throw new AppError(404, "USER_NOT_FOUND", "Akun tidak ditemukan.");
   }
 
+  if (user.role !== "admin") {
+    throw new AppError(
+      403,
+      "FORBIDDEN",
+      "Pengaturan Security PIN hanya tersedia untuk role admin."
+    );
+  }
+
   if (user.status !== "active") {
     throw new AppError(403, "ACCOUNT_INACTIVE", "Akun tidak aktif. Hubungi admin sekolah.");
   }
@@ -275,6 +283,14 @@ export async function forgotPassword(db: Db, input: ForgotPasswordInput) {
 
   if (!user) {
     throw new AppError(401, "INVALID_CREDENTIALS", "Identifier atau security PIN salah.");
+  }
+
+  if (user.role !== "admin") {
+    throw new AppError(
+      403,
+      "FORBIDDEN",
+      "Reset password hanya dapat dilakukan oleh admin. Hubungi admin sekolah."
+    );
   }
 
   if (user.status !== "active") {
