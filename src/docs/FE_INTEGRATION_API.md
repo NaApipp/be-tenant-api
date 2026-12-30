@@ -2053,6 +2053,16 @@ Mengambil daftar kelas yang diizinkan sebagai penerima pengumuman pada tahun aja
     - **Untuk `admin`/`principal`**: opsional jika `targetClassIds` diisi (default `["student"]`), wajib jika `targetClassIds` tidak diisi.
   - `publishedAt`: opsional ISO 8601 datetime dengan offset (default waktu saat dibuat).
 - **Response `201`:** objek pengumuman terbaru (sama seperti item `GET /announcements`).
+- **Contoh Error `403 CLASS_ACCESS_DENIED` (guru memilih kelas yang tidak diwalikan/diampu):**
+  ```json
+  {
+    "success": false,
+    "error": {
+      "code": "CLASS_ACCESS_DENIED",
+      "message": "Anda tidak memiliki akses untuk mengirim pengumuman ke salah satu kelas yang dipilih."
+    }
+  }
+  ```
 - **Error:** `400 VALIDATION_ERROR` / `TARGET_CLASSES_REQUIRED` / `TARGET_ROLES_REQUIRED` / `ACTIVE_ACADEMIC_YEAR_NOT_FOUND`, `403 CLASS_ACCESS_DENIED` / `FORBIDDEN_TARGET_ROLE`, `404 TEACHER_NOT_FOUND` / `CLASS_NOT_FOUND`
 
 #### `PATCH /announcements/:id` — Role: `admin`, `principal`
@@ -2294,11 +2304,57 @@ Meluluskan siswa secara manual (otomatis mengubah `students.status` dan `users.s
   ```
   - Wajib: `studentId`. Opsional: `academicYearId` (default tahun ajaran aktif), `classId` (default kelas enrollment siswa pada tahun ajaran tersebut), `graduationDate` (`YYYY-MM-DD`, default hari ini Asia/Jakarta), `graduationYear` (default 4 digit awal `graduationDate`), `certificateNumber`, `sklNumber`, `notes`.
 - **Response `201`:** objek alumni (format item `GET /alumni`).
+- **Contoh Error `409 DUPLICATE_CERTIFICATE_NUMBER`:**
+  ```json
+  {
+    "success": false,
+    "error": {
+      "code": "DUPLICATE_CERTIFICATE_NUMBER",
+      "message": "Nomor ijazah atau nomor SKL sudah dipakai oleh alumni lain."
+    }
+  }
+  ```
 - **Error:** `400 VALIDATION_ERROR` / `ACTIVE_ACADEMIC_YEAR_NOT_FOUND`, `404 STUDENT_NOT_FOUND` / `ACADEMIC_YEAR_NOT_FOUND` / `CLASS_NOT_FOUND`, `409 ALREADY_GRADUATED` / `DUPLICATE_CERTIFICATE_NUMBER`
 
 #### `GET /alumni/:studentId` — Role: `admin`, `principal`
 - **Path Params:** `studentId` (ObjectId 24 hex)
-- **Response `200`:** objek detail alumni lengkap (format item `GET /alumni` ditambah `parents` dan `guardian`).
+- **Response `200`:**
+  ```json
+  {
+    "success": true,
+    "data": {
+      "studentId": "6b2e5bc9507a1a9b1bfe4fbe",
+      "nisn": "9900112201",
+      "name": "Andi Pratama",
+      "gender": "L",
+      "birthPlace": "Jakarta",
+      "tanggal_lahir": "101008",
+      "graduation": {
+        "status": "graduated",
+        "academicYearId": "6b2e5bc6507a1a9b1bfe4fa9",
+        "academicYear": "2026/2027",
+        "graduationYear": "2027",
+        "graduationDate": "2027-05-05",
+        "classId": "6b2e5bc6507a1a9b1bfe4fc9",
+        "className": "XII IPA 1",
+        "major": "IPA",
+        "certificateNumber": "DN-01/D-SMA/2027/00123",
+        "sklNumber": "421.3/045/SKL/2027",
+        "notes": null,
+        "graduatedAt": "2027-05-05T03:00:00.000Z"
+      },
+      "parents": {
+        "fatherName": "Ahmad Santoso",
+        "motherName": "Siti Aminah",
+        "address": "Jl. Merdeka No. 10, Jakarta",
+        "phone": "081234567890",
+        "fatherOccupation": "Wiraswasta",
+        "motherOccupation": "Ibu Rumah Tangga"
+      },
+      "guardian": null
+    }
+  }
+  ```
 - **Error:** `400 INVALID_OBJECT_ID`, `404 ALUMNI_NOT_FOUND`
 
 #### `PATCH /alumni/:studentId` — Role: `admin`
@@ -2307,26 +2363,70 @@ Meluluskan siswa secara manual (otomatis mengubah `students.status` dan `users.s
   ```json
   {
     "graduationDate": "2027-05-05",
+    "graduationYear": "2027",
     "certificateNumber": "DN-01/D-SMA/2027/00123",
     "sklNumber": "421.3/045/SKL/2027",
     "notes": "Ijazah asli sudah diambil."
   }
   ```
-- **Response `200`:** objek detail alumni terbaru.
+  - Jika `graduationDate` diubah tanpa mengirim `graduationYear`, maka `graduationYear` otomatis diperbarui mengikuti 4 digit tahun dari `graduationDate`.
+- **Response `200`:** objek detail alumni terbaru (format sama seperti `GET /alumni/:studentId`).
 - **Error:** `400 VALIDATION_ERROR` / `INVALID_OBJECT_ID`, `404 ALUMNI_NOT_FOUND`, `409 DUPLICATE_CERTIFICATE_NUMBER`
 
 #### `GET /alumni/:studentId/certificate` — Role: `admin`, `principal`
 - **Path Params:** `studentId` (ObjectId 24 hex)
 - **Query Params:** `type` (`"skl" | "ijazah"`, opsional, default `"skl"`)
-- **Response `200`:** JSON siap cetak SKL / Ijazah lengkap dengan `school`, `student` (termasuk `parents.fatherName` & `parents.motherName`), `graduation` (termasuk `averageFinalScore` dari `report_cards` terakhir), dan `administration` (dari `report_card_settings`).
+- **Response `200`:**
+  ```json
+  {
+    "success": true,
+    "data": {
+      "type": "skl",
+      "school": {
+        "id": "6b2d16687d43627f2158a4fe",
+        "name": "SMA TESTING NEW"
+      },
+      "student": {
+        "studentId": "6b2e5bc9507a1a9b1bfe4fbe",
+        "nisn": "9900112201",
+        "name": "Andi Pratama",
+        "gender": "L",
+        "birthPlace": "Jakarta",
+        "tanggal_lahir": "101008",
+        "parents": {
+          "fatherName": "Ahmad Santoso",
+          "motherName": "Siti Aminah"
+        }
+      },
+      "graduation": {
+        "academicYear": "2026/2027",
+        "graduationYear": "2027",
+        "graduationDate": "2027-05-05",
+        "className": "XII IPA 1",
+        "major": "IPA",
+        "certificateNumber": "DN-01/D-SMA/2027/00123",
+        "sklNumber": "421.3/045/SKL/2027",
+        "averageFinalScore": 87.65
+      },
+      "administration": {
+        "endorsementPlace": "Jakarta",
+        "endorsementDate": "05 Mei 2027",
+        "principalTitle": "Kepala Sekolah",
+        "principalName": "Drs. H. Ahmad",
+        "principalNip": "196801011995011001",
+        "principalSignature": null
+      }
+    }
+  }
+  ```
 - **Error:** `400 VALIDATION_ERROR` / `INVALID_OBJECT_ID`, `404 ALUMNI_NOT_FOUND`
 
 ---
 
 ## 7. Happy Path Flow per Role
 
-1. **`admin`:** Login → Setup `academic-years` (aktif) & `subjects` → Tambah `teachers` & `students` → Buat `classes` → Set `homeroom` → Enroll `students` ke kelas → Buat `schedules` → Kelola `accounts` / `invoices` / `announcements`.
-2. **`principal`:** Login → Buka `GET /principal/dashboard-summary` → Monitoring `schedules`, `attendances`, `grades`, `journals` → Kelola `announcements`.
+1. **`admin`:** Login → Setup `academic-years` (aktif) & `subjects` → Tambah `teachers` & `students` → Buat `classes` → Set `homeroom` → Enroll `students` ke kelas → Buat `schedules` → Kelola `accounts` / `invoices` / `announcements` → Luluskan siswa (`POST /alumni`), lengkapi no. ijazah/SKL (`PATCH /alumni/:studentId`), & cetak SKL/Ijazah (`GET /alumni/:studentId/certificate`).
+2. **`principal`:** Login → Buka `GET /principal/dashboard-summary` → Monitoring `schedules`, `attendances`, `grades`, `journals`, `alumni` → Kelola `announcements`.
 3. **`teacher`:** Login (NIP/email + `ddmmyy`) → Cek `mustSetPassword` → `POST /auth/first-login-change` → Lihat `GET /schedules` → Isi `POST /journals` & `POST /grades` → (Jika wali kelas) isi `POST /attendances` → Ambil kelas tujuan via `GET /announcements/targets` & kirim pengumuman kelas via `POST /announcements` → Baca `GET /announcements`.
 4. **`student`:** Login (NISN + `ddmmyy`) → Cek `mustSetPassword` → `POST /auth/first-login-change` → Buka `GET /student/portal` (atau detail via `GET /schedules`, `/attendances`, `/grades`, `/announcements`).
 5. **Publik:** Buka `GET /public/schedule` tanpa token.
@@ -2340,12 +2440,14 @@ Meluluskan siswa secara manual (otomatis mengubah `students.status` dan `users.s
 | `400` | `VALIDATION_ERROR` | Payload/query/params tidak valid (Zod). Tampilkan `error.message` pada form. |
 | `400` | `INVALID_OBJECT_ID` | ID pada URL/body bukan 24 karakter hex yang valid. |
 | `400` | `INVALID_JSON` | Body JSON rusak / salah format. |
+| `400` | `TARGET_CLASSES_REQUIRED` / `TARGET_ROLES_REQUIRED` | Guru wajib mengirim `targetClassIds`, atau admin/principal belum mengisi `targetRoles`/`targetClassIds`. |
 | `401` | `UNAUTHORIZED` / `INVALID_TOKEN` | Token kosong/expired/tidak valid. Jalankan `POST /auth/refresh`; jika gagal, arahkan ke login. |
 | `403` | `TENANT_MISMATCH` | Token sekolah A dipakai di URL `:schoolSlug` sekolah B. Bersihkan session sekolah tersebut dan login ulang. |
-| `403` | `FORBIDDEN` | Role atau kepemilikan data tidak diizinkan (misal guru input nilai di luar jadwalnya). |
+| `403` | `FORBIDDEN` / `CLASS_ACCESS_DENIED` / `FORBIDDEN_TARGET_ROLE` | Role atau kepemilikan data tidak diizinkan (misal guru input nilai di luar jadwalnya, atau mengirim pengumuman ke kelas yang tidak diwalikan/diampu). |
 | `404` | `TENANT_NOT_FOUND` | `:schoolSlug` tidak ditemukan atau status sekolah belum `"paid"`. |
-| `404` | `*_NOT_FOUND` | Resource tidak ditemukan. |
+| `404` | `*_NOT_FOUND` | Resource tidak ditemukan (`ALUMNI_NOT_FOUND`, `STUDENT_NOT_FOUND`, `CLASS_NOT_FOUND`, dll.). |
 | `409` | `SCHEDULE_CONFLICT` | Jadwal bentrok kelas atau guru di hari/tahun/semester yang sama. |
+| `409` | `ALREADY_GRADUATED` / `DUPLICATE_CERTIFICATE_NUMBER` | Siswa sudah berstatus lulus, atau nomor ijazah/SKL sudah dipakai alumni lain. |
 | `409` | `DUPLICATE_JOURNAL` / `DUPLICATE_DATA` | Melanggar unique constraint (misal jurnal sudah diisi untuk jadwal & tanggal tersebut, atau NISN/NIP/kode mapel duplikat). |
 | `500` | `INTERNAL_SERVER_ERROR` | Error tak terduga di server. |
 
