@@ -122,7 +122,8 @@ Role yang tersedia: `admin`, `principal`, `teacher`, `student`, plus endpoint `P
 | **Academic Years** | `POST`, `PATCH`, `DELETE /academic-years` | ✅ | ❌ | ❌ | ❌ | ❌ |
 | **Subjects** | `GET /subjects` | ✅ | ❌ | ✅ (yg diajar) | ❌ | ❌ |
 | **Subjects** | `POST`, `PATCH`, `DELETE /subjects` | ✅ | ❌ | ❌ | ❌ | ❌ |
-| **Teachers** | `GET`, `POST`, `GET /:id`, `PATCH`, `DELETE /teachers` | ✅ | ❌ | ❌ | ❌ | ❌ |
+| **Teachers** | `GET /teachers`, `GET /teachers/:id` | ✅ | ✅ | ❌ | ❌ | ❌ |
+| **Teachers** | `POST /teachers`, `PATCH`, `DELETE /teachers/:id`, `/teachers/import*`, `/teachers/bulk` | ✅ | ❌ | ❌ | ❌ | ❌ |
 | **Students** | `GET`, `POST`, `GET /:id`, `PATCH`, `DELETE /students` | ✅ | ❌ | ❌ | ❌ | ❌ |
 | **Classes** | `GET /classes`, `GET /classes/:id/students` | ✅ | ❌ | ✅ (wali/yg diajar) | ❌ | ❌ |
 | **Classes** | `POST`, `PATCH`, `DELETE /classes`, `PUT /:id/homeroom`, `POST /:id/students` | ✅ | ❌ | ❌ | ❌ | ❌ |
@@ -148,7 +149,7 @@ Role yang tersedia: `admin`, `principal`, `teacher`, `student`, plus endpoint `P
 | **Announcements** | `PATCH`, `DELETE /announcements/:id` | ✅ | ✅ | ❌ | ❌ | ❌ |
 | **Principal** | `GET /principal/dashboard-summary` | ❌ | ✅ | ❌ | ❌ | ❌ |
 | **Student Portal** | `GET /student/portal` | ❌ | ❌ | ❌ | ✅ | ❌ |
-| **Alumni** | `GET /alumni`, `GET /alumni/:studentId`, `GET /alumni/:studentId/certificate` | ✅ | ✅ | ❌ | ❌ | ❌ |
+| **Alumni** | `GET /alumni`, `GET /alumni/:studentId`, `GET /alumni/:studentId/certificate`, `GET\|POST /alumni/:studentId/print` | ✅ | ✅ | ❌ | ❌ | ❌ |
 | **Alumni** | `POST /alumni`, `PATCH /alumni/:studentId` | ✅ | ❌ | ❌ | ❌ | ❌ |
 | **Public Schedule** | `GET /public/schedule` | ✅ | ✅ | ✅ | ✅ | ✅ |
 
@@ -672,11 +673,11 @@ Seluruh path di bawah relatif terhadap `/api/v1/:schoolSlug`.
 
 ---
 
-### 6.4 Teachers (`/teachers`) — Role: `admin`
+### 6.4 Teachers (`/teachers`) — Role: `admin` (`GET` juga bisa `principal`)
 
 > Membuat guru otomatis membuat akun login dengan `role: "teacher"`, `mustSetPassword: true`, dan password awal = `tanggal_lahir` (`ddmmyy`).
 
-#### `GET /teachers`
+#### `GET /teachers` — Role: `admin`, `principal`
 - **Query Params** (`.strict()`): `page` (default `1`), `limit` (1–100, default `20`), `search` (opsional, max 100)
 - **Response `200`:**
   ```json
@@ -738,7 +739,7 @@ Seluruh path di bawah relatif terhadap `/api/v1/:schoolSlug`.
   ```
 - **Error:** `400 VALIDATION_ERROR` / `INVALID_SUBJECT_IDS`, `409 NIP_EXISTS` / `ACCOUNT_EXISTS`
 
-#### `GET /teachers/:id`
+#### `GET /teachers/:id` — Role: `admin`, `principal`
 - **Path Params:** `id` (ObjectId 24 hex)
 - **Response `200`:** objek guru (sama seperti item `GET /teachers`).
 - **Error:** `400 INVALID_OBJECT_ID`, `404 TEACHER_NOT_FOUND`
@@ -2421,12 +2422,33 @@ Meluluskan siswa secara manual (otomatis mengubah `students.status` dan `users.s
   ```
 - **Error:** `400 VALIDATION_ERROR` / `INVALID_OBJECT_ID`, `404 ALUMNI_NOT_FOUND`
 
+#### `GET /alumni/:studentId/print` — Role: `admin`, `principal`
+- **Deskripsi:** Mengambil payload JSON siap cetak SKL / Ijazah untuk pratinjau cetak di frontend (tanpa mencatat audit log).
+- **Path Params:** `studentId` (ObjectId 24 hex)
+- **Query Params:** `type` (`"skl" | "ijazah"`, opsional, default `"skl"`)
+- **Response `200`:** sama dengan `GET /alumni/:studentId/certificate`.
+- **Error:** `400 VALIDATION_ERROR` / `INVALID_OBJECT_ID`, `401 UNAUTHORIZED`, `403 FORBIDDEN`, `404 ALUMNI_NOT_FOUND`
+
+#### `POST /alumni/:studentId/print` — Role: `admin`, `principal`
+- **Deskripsi:** Mengembalikan payload JSON siap cetak SKL / Ijazah sekaligus mencatat aktivitas cetak (`alumni.print`) ke `audit_logs`.
+- **Path Params:** `studentId` (ObjectId 24 hex)
+- **Query Params:** `type` (`"skl" | "ijazah"`, opsional)
+- **Request Body** (`.strict()`, opsional):
+  ```json
+  {
+    "type": "ijazah"
+  }
+  ```
+  - Prioritas penentuan `type`: `body.type` -> `query.type` -> `"skl"`.
+- **Response `200`:** sama dengan `GET /alumni/:studentId/certificate` dengan `data.type` sesuai pilihan.
+- **Error:** `400 VALIDATION_ERROR` / `INVALID_OBJECT_ID`, `401 UNAUTHORIZED`, `403 FORBIDDEN`, `404 ALUMNI_NOT_FOUND`
+
 ---
 
 ## 7. Happy Path Flow per Role
 
-1. **`admin`:** Login → Setup `academic-years` (aktif) & `subjects` → Tambah `teachers` & `students` → Buat `classes` → Set `homeroom` → Enroll `students` ke kelas → Buat `schedules` → Kelola `accounts` / `invoices` / `announcements` → Luluskan siswa (`POST /alumni`), lengkapi no. ijazah/SKL (`PATCH /alumni/:studentId`), & cetak SKL/Ijazah (`GET /alumni/:studentId/certificate`).
-2. **`principal`:** Login → Buka `GET /principal/dashboard-summary` → Monitoring `schedules`, `attendances`, `grades`, `journals`, `alumni` → Kelola `announcements`.
+1. **`admin`:** Login → Setup `academic-years` (aktif) & `subjects` → Tambah `teachers` & `students` → Buat `classes` → Set `homeroom` → Enroll `students` ke kelas → Buat `schedules` → Kelola `accounts` / `invoices` / `announcements` → Luluskan siswa (`POST /alumni`), lengkapi no. ijazah/SKL (`PATCH /alumni/:studentId`), & cetak SKL/Ijazah (`GET|POST /alumni/:studentId/print`).
+2. **`principal`:** Login → Buka `GET /principal/dashboard-summary` → Monitoring `teachers` (`GET /teachers`, `GET /teachers/:id`), `schedules`, `attendances`, `grades`, `journals`, `alumni` (termasuk `GET|POST /alumni/:studentId/print`) → Kelola `announcements`.
 3. **`teacher`:** Login (NIP/email + `ddmmyy`) → Cek `mustSetPassword` → `POST /auth/first-login-change` → Lihat `GET /schedules` → Isi `POST /journals` & `POST /grades` → (Jika wali kelas) isi `POST /attendances` → Ambil kelas tujuan via `GET /announcements/targets` & kirim pengumuman kelas via `POST /announcements` → Baca `GET /announcements`.
 4. **`student`:** Login (NISN + `ddmmyy`) → Cek `mustSetPassword` → `POST /auth/first-login-change` → Buka `GET /student/portal` (atau detail via `GET /schedules`, `/attendances`, `/grades`, `/announcements`).
 5. **Publik:** Buka `GET /public/schedule` tanpa token.
