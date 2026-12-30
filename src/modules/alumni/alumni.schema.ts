@@ -79,9 +79,30 @@ export const getAlumniCertificateSchema = z.object({
     .strict(),
 });
 
+export const printAlumniCertificateSchema = z.object({
+  params: studentIdParams,
+  query: z
+    .object({
+      type: z.enum(["ijazah", "skl"]).optional(),
+    })
+    .strict(),
+  body: z
+    .object({
+      type: z.enum(["ijazah", "skl"]).optional(),
+    })
+    .strict()
+    .optional(),
+});
+
 export type ListAlumniQuery = z.infer<typeof listAlumniSchema>["query"];
 export type GraduateStudentInput = z.infer<typeof graduateStudentSchema>["body"];
 export type UpdateAlumniInput = z.infer<typeof updateAlumniSchema>["body"];
 export type GetAlumniCertificateQuery = z.infer<
   typeof getAlumniCertificateSchema
 >["query"];
+export type PrintAlumniCertificateQuery = z.infer<
+  typeof printAlumniCertificateSchema
+>["query"];
+export type PrintAlumniCertificateBody = z.infer<
+  typeof printAlumniCertificateSchema
+>["body"];
