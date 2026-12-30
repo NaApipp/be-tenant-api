@@ -24,15 +24,15 @@ import {
 
 const teachersRouter = Router({ mergeParams: true });
 
-teachersRouter.use(authMiddleware, requireRole("admin"));
+teachersRouter.use(authMiddleware);
 
-teachersRouter.get("/", validate(listTeachersSchema), listController);
-teachersRouter.post("/", validate(createTeacherSchema), createController);
-teachersRouter.get("/import/template", downloadTemplateController);
-teachersRouter.post("/import", uploadExcelSingle("file"), importExcelController);
-teachersRouter.post("/bulk", validate(bulkCreateTeachersSchema), bulkCreateController);
-teachersRouter.get("/:id", validate(getTeacherSchema), getByIdController);
-teachersRouter.patch("/:id", validate(updateTeacherSchema), updateController);
-teachersRouter.delete("/:id", validate(deleteTeacherSchema), deleteController);
+teachersRouter.get("/", requireRole("admin", "principal"), validate(listTeachersSchema), listController);
+teachersRouter.post("/", requireRole("admin"), validate(createTeacherSchema), createController);
+teachersRouter.get("/import/template", requireRole("admin"), downloadTemplateController);
+teachersRouter.post("/import", requireRole("admin"), uploadExcelSingle("file"), importExcelController);
+teachersRouter.post("/bulk", requireRole("admin"), validate(bulkCreateTeachersSchema), bulkCreateController);
+teachersRouter.get("/:id", requireRole("admin", "principal"), validate(getTeacherSchema), getByIdController);
+teachersRouter.patch("/:id", requireRole("admin"), validate(updateTeacherSchema), updateController);
+teachersRouter.delete("/:id", requireRole("admin"), validate(deleteTeacherSchema), deleteController);
 
 export default teachersRouter;
