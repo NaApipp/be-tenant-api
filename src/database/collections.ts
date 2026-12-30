@@ -210,6 +210,7 @@ export interface AnnouncementDoc {
   title: string;
   content: string;
   targetRoles: UserRole[];
+  targetClassIds?: ObjectId[];
   createdBy: ObjectId; // userId
   publishedAt: Date;
   createdAt?: Date;

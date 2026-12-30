@@ -108,6 +108,14 @@ export async function ensureTenantIndexes(db: Db): Promise<void> {
       { name: "idx_announcements_target_published" }
     ),
     c.announcements.createIndex(
+      { targetClassIds: 1, publishedAt: -1 },
+      { name: "idx_announcements_targetClasses_published" }
+    ),
+    c.announcements.createIndex(
+      { createdBy: 1, publishedAt: -1 },
+      { name: "idx_announcements_createdBy_published" }
+    ),
+    c.announcements.createIndex(
       { publishedAt: -1 },
       { name: "idx_announcements_published" }
     ),
