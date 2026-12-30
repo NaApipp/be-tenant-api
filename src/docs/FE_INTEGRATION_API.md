@@ -142,8 +142,10 @@ Role yang tersedia: `admin`, `principal`, `teacher`, `student`, plus endpoint `P
 | **E-Rapor** | `POST /report-cards/:id/print`, `POST /report-cards/class/:classId/print` | ❌ | ❌ | ✅ (wali kelas) | ❌ | ❌ |
 | **Journals** | `GET /journals` | ✅ (all) | ✅ (all) | ✅ (miliknya) | ❌ | ❌ |
 | **Journals** | `POST`, `PATCH`, `DELETE /journals` | ❌ | ❌ | ✅ (miliknya) | ❌ | ❌ |
-| **Announcements** | `GET /announcements` | ✅ (all) | ✅ (all) | ✅ (filtered) | ✅ (filtered) | ❌ |
-| **Announcements** | `POST`, `PATCH`, `DELETE /announcements` | ✅ | ✅ | ❌ | ❌ | ❌ |
+| **Announcements** | `GET /announcements` | ✅ (all) | ✅ (all) | ✅ (miliknya + `teacher`) | ✅ (global + kelasnya) | ❌ |
+| **Announcements** | `GET /announcements/targets` | ✅ | ✅ | ✅ (wali kelas & pengampu) | ❌ | ❌ |
+| **Announcements** | `POST /announcements` | ✅ | ✅ | ✅ (kelas yang diwali/diampu) | ❌ | ❌ |
+| **Announcements** | `PATCH`, `DELETE /announcements/:id` | ✅ | ✅ | ❌ | ❌ | ❌ |
 | **Principal** | `GET /principal/dashboard-summary` | ❌ | ✅ | ❌ | ❌ | ❌ |
 | **Student Portal** | `GET /student/portal` | ❌ | ❌ | ❌ | ✅ | ❌ |
 | **Public Schedule** | `GET /public/schedule` | ✅ | ✅ | ✅ | ✅ | ✅ |
@@ -1939,8 +1941,12 @@ Mengirim nilai mapel untuk satu kelas & semester ke wali kelas. Nilai `tugas`, `
 - **Query Params** (`.strict()`):
   - `page` (default `1`), `limit` (1–100, default `20`)
   - `targetRole` (`"admin" | "principal" | "teacher" | "student"`, hanya efektif untuk `admin`/`principal`)
+  - `classId` (ObjectId 24 hex, opsional — filter pengumuman yang menargetkan kelas tertentu)
   - `search` (string, opsional, max 100 — mencari `title` atau `content`)
-- **Aturan Role:** `teacher` & `student` otomatis difilter berdasarkan `targetRoles`.
+- **Aturan Role:**
+  - `admin` / `principal`: melihat seluruh pengumuman.
+  - `teacher`: melihat pengumuman yang menargetkan `"teacher"` **atau** pengumuman yang dibuat oleh akun guru tersebut sendiri (`createdBy`).
+  - `student`: melihat pengumuman yang menargetkan `"student"` yang bersifat global (tanpa `targetClassIds`) **atau** yang `targetClassIds`-nya mencakup kelas aktif siswa pada tahun ajaran aktif.
 - **Response `200`:**
   ```json
   {
@@ -1948,9 +1954,18 @@ Mengirim nilai mapel untuk satu kelas & semester ke wali kelas. Nilai `tugas`, `
     "data": [
       {
         "id": "6b2e5bd3507a1a9b1bfe4ff5",
-        "title": "Info Libur Semester",
-        "content": "Kegiatan belajar mengajar libur mulai tanggal...",
-        "targetRoles": ["admin", "principal", "teacher", "student"],
+        "title": "Info Praktikum Kimia",
+        "content": "Besok wajib membawa jas lab dan modul praktikum.",
+        "targetRoles": ["student"],
+        "targetClassIds": ["6b2e5bc6507a1a9b1bfe4faa"],
+        "targetClasses": [
+          {
+            "id": "6b2e5bc6507a1a9b1bfe4faa",
+            "name": "X IPA 1",
+            "grade": "10",
+            "major": "IPA"
+          }
+        ],
         "createdBy": "6b2e5bc5507a1a9b1bfe4fa5",
         "publishedAt": "2026-12-25T01:00:00.000Z",
         "createdAt": "2026-12-25T01:00:00.000Z",
@@ -1962,20 +1977,81 @@ Mengirim nilai mapel untuk satu kelas & semester ke wali kelas. Nilai `tugas`, `
   ```
 - **Error:** `400 VALIDATION_ERROR`
 
-#### `POST /announcements` — Role: `admin`, `principal`
+#### `GET /announcements/targets` — Role: `admin`, `principal`, `teacher`
+Mengambil daftar kelas yang diizinkan sebagai penerima pengumuman pada tahun ajaran aktif (untuk dropdown / multi-select di FE).
+- **Response `200`:**
+  ```json
+  {
+    "success": true,
+    "data": {
+      "academicYear": {
+        "id": "6b2e5bc6507a1a9b1bfe4fa9",
+        "year": "2026/2027",
+        "activeSemester": "ganjil"
+      },
+      "homeroomClass": {
+        "id": "6b2e5bc6507a1a9b1bfe4faa",
+        "name": "X IPA 1",
+        "grade": "10",
+        "major": "IPA"
+      },
+      "taughtClasses": [
+        {
+          "id": "6b2e5bc6507a1a9b1bfe4faa",
+          "name": "X IPA 1",
+          "grade": "10",
+          "major": "IPA"
+        },
+        {
+          "id": "6b2e5bc6507a1a9b1bfe4fab",
+          "name": "X IPA 2",
+          "grade": "10",
+          "major": "IPA"
+        }
+      ],
+      "allowedClasses": [
+        {
+          "id": "6b2e5bc6507a1a9b1bfe4faa",
+          "name": "X IPA 1",
+          "grade": "10",
+          "major": "IPA",
+          "isHomeroom": true,
+          "isTaught": true
+        },
+        {
+          "id": "6b2e5bc6507a1a9b1bfe4fab",
+          "name": "X IPA 2",
+          "grade": "10",
+          "major": "IPA",
+          "isHomeroom": false,
+          "isTaught": true
+        }
+      ]
+    }
+  }
+  ```
+- **Error:** `404 TEACHER_NOT_FOUND` (jika profil guru belum terdaftar)
+
+#### `POST /announcements` — Role: `admin`, `principal`, `teacher`
 - **Request Body** (`.strict()`):
   ```json
   {
-    "title": "Info Libur Semester",
-    "content": "Kegiatan belajar mengajar libur mulai tanggal...",
-    "targetRoles": ["admin", "principal", "teacher", "student"],
+    "title": "Info Praktikum Kimia",
+    "content": "Besok wajib membawa jas lab dan modul praktikum.",
+    "targetClassIds": ["6b2e5bc6507a1a9b1bfe4faa", "6b2e5bc6507a1a9b1bfe4fab"],
     "publishedAt": "2026-12-25T08:00:00+07:00"
   }
   ```
-  - `title` (1–200), `content` (1–5000), `targetRoles` (array 1–4 role: `admin | principal | teacher | student`).
+  - `title` (1–200), `content` (1–5000).
+  - `targetClassIds` (array ObjectId 24 hex, max 100):
+    - **Wajib untuk `teacher`** (minimal 1 kelas). Hanya boleh berisi kelas yang diwalikan (`homeroomTeacherId`) atau diampu (`schedules`) pada tahun ajaran aktif.
+    - **Opsional untuk `admin`/`principal`**.
+  - `targetRoles` (array 1–4 role: `admin | principal | teacher | student`):
+    - **Untuk `teacher`**: opsional (otomatis di-set ke `["student"]`). Jika dikirim selain `"student"`, ditolak dengan `403 FORBIDDEN_TARGET_ROLE`.
+    - **Untuk `admin`/`principal`**: opsional jika `targetClassIds` diisi (default `["student"]`), wajib jika `targetClassIds` tidak diisi.
   - `publishedAt`: opsional ISO 8601 datetime dengan offset (default waktu saat dibuat).
 - **Response `201`:** objek pengumuman terbaru (sama seperti item `GET /announcements`).
-- **Error:** `400 VALIDATION_ERROR`
+- **Error:** `400 VALIDATION_ERROR` / `TARGET_CLASSES_REQUIRED` / `TARGET_ROLES_REQUIRED` / `ACTIVE_ACADEMIC_YEAR_NOT_FOUND`, `403 CLASS_ACCESS_DENIED` / `FORBIDDEN_TARGET_ROLE`, `404 TEACHER_NOT_FOUND` / `CLASS_NOT_FOUND`
 
 #### `PATCH /announcements/:id` — Role: `admin`, `principal`
 - **Path Params:** `id` (ObjectId 24 hex)
@@ -1983,11 +2059,13 @@ Mengirim nilai mapel untuk satu kelas & semester ke wali kelas. Nilai `tugas`, `
   ```json
   {
     "title": "Revisi Info Libur Semester",
-    "targetRoles": ["teacher", "student"]
+    "targetRoles": ["teacher", "student"],
+    "targetClassIds": ["6b2e5bc6507a1a9b1bfe4faa"]
   }
   ```
+  - `targetClassIds` bisa diisi array ObjectId kelas, `[]`, atau `null` untuk menghapus target kelas.
 - **Response `200`:** objek pengumuman terbaru.
-- **Error:** `400 VALIDATION_ERROR` / `INVALID_OBJECT_ID`, `404 ANNOUNCEMENT_NOT_FOUND`
+- **Error:** `400 VALIDATION_ERROR` / `INVALID_OBJECT_ID`, `404 ANNOUNCEMENT_NOT_FOUND` / `CLASS_NOT_FOUND`
 
 #### `DELETE /announcements/:id` — Role: `admin`, `principal`
 - **Path Params:** `id` (ObjectId 24 hex)
@@ -2161,7 +2239,7 @@ Mengirim nilai mapel untuk satu kelas & semester ke wali kelas. Nilai `tugas`, `
 
 1. **`admin`:** Login → Setup `academic-years` (aktif) & `subjects` → Tambah `teachers` & `students` → Buat `classes` → Set `homeroom` → Enroll `students` ke kelas → Buat `schedules` → Kelola `accounts` / `invoices` / `announcements`.
 2. **`principal`:** Login → Buka `GET /principal/dashboard-summary` → Monitoring `schedules`, `attendances`, `grades`, `journals` → Kelola `announcements`.
-3. **`teacher`:** Login (NIP/email + `ddmmyy`) → Cek `mustSetPassword` → `POST /auth/first-login-change` → Lihat `GET /schedules` → Isi `POST /journals` & `POST /grades` → (Jika wali kelas) isi `POST /attendances` → Baca `GET /announcements`.
+3. **`teacher`:** Login (NIP/email + `ddmmyy`) → Cek `mustSetPassword` → `POST /auth/first-login-change` → Lihat `GET /schedules` → Isi `POST /journals` & `POST /grades` → (Jika wali kelas) isi `POST /attendances` → Ambil kelas tujuan via `GET /announcements/targets` & kirim pengumuman kelas via `POST /announcements` → Baca `GET /announcements`.
 4. **`student`:** Login (NISN + `ddmmyy`) → Cek `mustSetPassword` → `POST /auth/first-login-change` → Buka `GET /student/portal` (atau detail via `GET /schedules`, `/attendances`, `/grades`, `/announcements`).
 5. **Publik:** Buka `GET /public/schedule` tanpa token.
 
