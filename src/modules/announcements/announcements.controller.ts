@@ -26,14 +26,31 @@ export async function listController(
   next: NextFunction
 ): Promise<void> {
   try {
-    const { db, role } = getContext(res);
+    const { db, userId, role } = getContext(res);
     const query = res.locals.validatedQuery as ListAnnouncementsQuery;
     const { items, meta } = await announcementsService.getAllAnnouncements(
       db,
-      { role },
+      { userIdHex: userId, role },
       query
     );
     sendSuccess(res, items, 200, meta);
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function targetsController(
+  _req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const { db, userId, role } = getContext(res);
+    const targets = await announcementsService.getAnnouncementTargets(db, {
+      userIdHex: userId,
+      role,
+    });
+    sendSuccess(res, targets);
   } catch (err) {
     next(err);
   }
@@ -45,10 +62,10 @@ export async function createController(
   next: NextFunction
 ): Promise<void> {
   try {
-    const { db, userId } = getContext(res);
+    const { db, userId, role } = getContext(res);
     const created = await announcementsService.addAnnouncement(
       db,
-      userId,
+      { userIdHex: userId, role },
       req.body as CreateAnnouncementInput
     );
     sendSuccess(res, created, 201);

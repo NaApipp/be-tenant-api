@@ -6,11 +6,13 @@ import {
   createController,
   deleteController,
   listController,
+  targetsController,
   updateController,
 } from "./announcements.controller";
 import {
   createAnnouncementSchema,
   deleteAnnouncementSchema,
+  getAnnouncementTargetsSchema,
   listAnnouncementsSchema,
   updateAnnouncementSchema,
 } from "./announcements.schema";
@@ -25,9 +27,15 @@ announcementsRouter.get(
   validate(listAnnouncementsSchema),
   listController
 );
+announcementsRouter.get(
+  "/targets",
+  requireRole("admin", "principal", "teacher"),
+  validate(getAnnouncementTargetsSchema),
+  targetsController
+);
 announcementsRouter.post(
   "/",
-  requireRole("admin", "principal"),
+  requireRole("admin", "principal", "teacher"),
   validate(createAnnouncementSchema),
   createController
 );
