@@ -7,6 +7,7 @@ import {
   detailController,
   graduateController,
   listController,
+  printController,
   updateController,
 } from "./alumni.controller";
 import {
@@ -14,6 +15,7 @@ import {
   getAlumniDetailSchema,
   graduateStudentSchema,
   listAlumniSchema,
+  printAlumniCertificateSchema,
   updateAlumniSchema,
 } from "./alumni.schema";
 
@@ -38,6 +40,18 @@ alumniRouter.get(
   requireRole("admin", "principal"),
   validate(getAlumniCertificateSchema),
   certificateController
+);
+alumniRouter.get(
+  "/:studentId/print",
+  requireRole("admin", "principal"),
+  validate(getAlumniCertificateSchema),
+  certificateController
+);
+alumniRouter.post(
+  "/:studentId/print",
+  requireRole("admin", "principal"),
+  validate(printAlumniCertificateSchema),
+  printController
 );
 alumniRouter.get(
   "/:studentId",
