@@ -603,15 +603,22 @@ export const openApiSpec = {
       },
       CreateAnnouncementRequest: {
         type: "object",
-        required: ["title", "content", "targetRoles"],
+        required: ["title", "content"],
         properties: {
-          title: { type: "string", example: "Pengumuman Sekolah" },
-          content: { type: "string", example: "Informasi kegiatan semester ganjil." },
+          title: { type: "string", example: "Pengumuman Kelas" },
+          content: { type: "string", example: "Besok membawa buku praktikum." },
           targetRoles: {
             type: "array",
             minItems: 1,
             maxItems: 4,
             items: { type: "string", enum: ["admin", "principal", "teacher", "student"] },
+            description: "Opsional jika targetClassIds diisi (default ['student']). Untuk teacher hanya boleh ['student'].",
+          },
+          targetClassIds: {
+            type: "array",
+            maxItems: 100,
+            items: { type: "string", example: "6b2e5bc6507a1a9b1bfe4faa" },
+            description: "Wajib untuk teacher (hanya kelas yang diwalikan atau diampu). Opsional untuk admin/principal.",
           },
           publishedAt: { type: "string", format: "date-time", example: "2026-12-25T08:00:00+07:00" },
         },
@@ -626,6 +633,12 @@ export const openApiSpec = {
             minItems: 1,
             maxItems: 4,
             items: { type: "string", enum: ["admin", "principal", "teacher", "student"] },
+          },
+          targetClassIds: {
+            type: "array",
+            nullable: true,
+            maxItems: 100,
+            items: { type: "string" },
           },
           publishedAt: { type: "string", format: "date-time" },
         },
@@ -1019,6 +1032,22 @@ export const openApiSpec = {
           targetRoles: {
             type: "array",
             items: { type: "string", enum: ["admin", "principal", "teacher", "student"] },
+          },
+          targetClassIds: {
+            type: "array",
+            items: { type: "string" },
+          },
+          targetClasses: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                id: { type: "string" },
+                name: { type: "string", nullable: true },
+                grade: { type: "string", nullable: true },
+                major: { type: "string", nullable: true },
+              },
+            },
           },
           createdBy: { type: "string" },
           publishedAt: { type: "string", format: "date-time" },
@@ -3229,6 +3258,7 @@ export const openApiSpec = {
           { $ref: "#/components/parameters/PageQuery" },
           { $ref: "#/components/parameters/LimitQuery" },
           { name: "targetRole", in: "query", schema: { type: "string", enum: ["admin", "principal", "teacher", "student"] } },
+          { name: "classId", in: "query", schema: { type: "string" } },
           { name: "search", in: "query", schema: { type: "string" } },
         ],
         responses: {
@@ -3252,7 +3282,7 @@ export const openApiSpec = {
       },
       post: {
         tags: ["Announcements"],
-        summary: "Buat pengumuman (admin, principal)",
+        summary: "Buat pengumuman (admin, principal, teacher)",
         security: [{ bearerAuth: [] }],
         parameters: [{ $ref: "#/components/parameters/SchoolSlug" }],
         requestBody: {
@@ -3275,6 +3305,39 @@ export const openApiSpec = {
             },
           },
           "400": { $ref: "#/components/responses/ValidationError" },
+          "403": { $ref: "#/components/responses/ForbiddenError" },
+        },
+      },
+    },
+    "/api/v1/{schoolSlug}/announcements/targets": {
+      get: {
+        tags: ["Announcements"],
+        summary: "Daftar target kelas yang diizinkan untuk pengumuman (admin, principal, teacher)",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ $ref: "#/components/parameters/SchoolSlug" }],
+        responses: {
+          "200": {
+            description: "Daftar kelas tujuan pengumuman",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    success: { type: "boolean", example: true },
+                    data: {
+                      type: "object",
+                      properties: {
+                        academicYear: { type: "object", nullable: true },
+                        homeroomClass: { type: "object", nullable: true },
+                        taughtClasses: { type: "array", items: { type: "object" } },
+                        allowedClasses: { type: "array", items: { type: "object" } },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
         },
       },
     },
