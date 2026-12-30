@@ -5,6 +5,8 @@ import {
   GetAlumniCertificateQuery,
   GraduateStudentInput,
   ListAlumniQuery,
+  PrintAlumniCertificateBody,
+  PrintAlumniCertificateQuery,
   UpdateAlumniInput,
 } from "./alumni.schema";
 import * as alumniService from "./alumni.service";
@@ -108,6 +110,30 @@ export async function certificateController(
       school,
       params.studentId,
       query
+    );
+    sendSuccess(res, cert);
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function printController(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const { db, userId, school } = getContext(res);
+    const params = res.locals.validatedParams as { studentId: string };
+    const query = res.locals.validatedQuery as PrintAlumniCertificateQuery | undefined;
+    const body = req.body as PrintAlumniCertificateBody | undefined;
+    const type = body?.type ?? query?.type ?? "skl";
+    const cert = await alumniService.printAlumniCertificate(
+      db,
+      userId,
+      school,
+      params.studentId,
+      { type }
     );
     sendSuccess(res, cert);
   } catch (err) {
