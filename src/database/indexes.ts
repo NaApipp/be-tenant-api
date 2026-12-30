@@ -30,6 +30,26 @@ export async function ensureTenantIndexes(db: Db): Promise<void> {
     // students
     c.students.createIndex({ nisn: 1 }, { unique: true, name: "uniq_students_nisn" }),
     c.students.createIndex({ userId: 1 }, { unique: true, name: "uniq_students_userId" }),
+    c.students.createIndex(
+      { "graduation.status": 1, "graduation.academicYearId": 1, "graduation.graduationYear": 1 },
+      { name: "idx_students_graduation_year" }
+    ),
+    c.students.createIndex(
+      { "graduation.certificateNumber": 1 },
+      {
+        unique: true,
+        partialFilterExpression: { "graduation.certificateNumber": { $type: "string" } },
+        name: "uniq_students_graduation_cert_partial",
+      }
+    ),
+    c.students.createIndex(
+      { "graduation.sklNumber": 1 },
+      {
+        unique: true,
+        partialFilterExpression: { "graduation.sklNumber": { $type: "string" } },
+        name: "uniq_students_graduation_skl_partial",
+      }
+    ),
 
     // teachers
     c.teachers.createIndex({ userId: 1 }, { unique: true, name: "uniq_teachers_userId" }),

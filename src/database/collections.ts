@@ -88,6 +88,24 @@ export interface StudentGuardianInfo {
   occupation?: string;
 }
 
+export type GraduationStatus = "graduated";
+
+export interface StudentGraduationInfo {
+  status: GraduationStatus;
+  academicYearId: ObjectId;
+  academicYear: string;
+  graduationYear: string;
+  graduationDate: string; // YYYY-MM-DD
+  classId: ObjectId;
+  className: string;
+  major?: string | null;
+  certificateNumber?: string | null;
+  sklNumber?: string | null;
+  notes?: string | null;
+  graduatedAt: Date;
+  graduatedBy?: ObjectId;
+}
+
 export interface StudentDoc {
   _id?: ObjectId;
   userId: ObjectId;
@@ -106,6 +124,7 @@ export interface StudentDoc {
   previousEducation?: StudentPreviousEducation;
   parents?: StudentParentsInfo;
   guardian?: StudentGuardianInfo;
+  graduation?: StudentGraduationInfo;
   createdAt?: Date;
   updatedAt?: Date;
 }
