@@ -1056,6 +1056,155 @@ export const openApiSpec = {
           updatedAt: { type: "string", format: "date-time", nullable: true },
         },
       },
+      AnnouncementTargetClassDto: {
+        type: "object",
+        properties: {
+          id: { type: "string", example: "6b2e5bc6507a1a9b1bfe4faa" },
+          name: { type: "string", example: "X IPA 1" },
+          grade: { type: "string", example: "10" },
+          major: { type: "string", nullable: true, example: "IPA" },
+          isHomeroom: { type: "boolean", example: true },
+          isTaught: { type: "boolean", example: true },
+        },
+      },
+      AnnouncementTargetsResponseDto: {
+        type: "object",
+        properties: {
+          academicYear: {
+            type: "object",
+            nullable: true,
+            properties: {
+              id: { type: "string" },
+              year: { type: "string", example: "2026/2027" },
+              activeSemester: { type: "string", enum: ["ganjil", "genap"] },
+            },
+          },
+          homeroomClass: {
+            type: "object",
+            nullable: true,
+            properties: {
+              id: { type: "string" },
+              name: { type: "string" },
+              grade: { type: "string" },
+              major: { type: "string", nullable: true },
+            },
+          },
+          taughtClasses: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                id: { type: "string" },
+                name: { type: "string" },
+                grade: { type: "string" },
+                major: { type: "string", nullable: true },
+              },
+            },
+          },
+          allowedClasses: {
+            type: "array",
+            items: { $ref: "#/components/schemas/AnnouncementTargetClassDto" },
+          },
+        },
+      },
+      AlumniGraduationDto: {
+        type: "object",
+        properties: {
+          status: { type: "string", enum: ["graduated"], example: "graduated" },
+          academicYearId: { type: "string" },
+          academicYear: { type: "string", example: "2026/2027" },
+          graduationYear: { type: "string", example: "2027" },
+          graduationDate: { type: "string", example: "2027-05-05" },
+          classId: { type: "string" },
+          className: { type: "string", example: "XII IPA 1" },
+          major: { type: "string", nullable: true, example: "IPA" },
+          certificateNumber: { type: "string", nullable: true, example: "DN-01/D-SMA/2027/00123" },
+          sklNumber: { type: "string", nullable: true, example: "421.3/045/SKL/2027" },
+          notes: { type: "string", nullable: true },
+          graduatedAt: { type: "string", format: "date-time" },
+        },
+      },
+      AlumniItemDto: {
+        type: "object",
+        properties: {
+          studentId: { type: "string", example: "6b2e5bc9507a1a9b1bfe4fbe" },
+          nisn: { type: "string", example: "9900112201" },
+          name: { type: "string", example: "Andi Pratama" },
+          gender: { type: "string", enum: ["L", "P"] },
+          birthPlace: { type: "string", nullable: true, example: "Jakarta" },
+          tanggal_lahir: { type: "string", example: "101008" },
+          graduation: { $ref: "#/components/schemas/AlumniGraduationDto" },
+        },
+      },
+      AlumniDetailDto: {
+        type: "object",
+        properties: {
+          studentId: { type: "string" },
+          nisn: { type: "string" },
+          name: { type: "string" },
+          gender: { type: "string", enum: ["L", "P"] },
+          birthPlace: { type: "string", nullable: true },
+          tanggal_lahir: { type: "string" },
+          graduation: { $ref: "#/components/schemas/AlumniGraduationDto" },
+          parents: { type: "object", nullable: true },
+          guardian: { type: "object", nullable: true },
+        },
+      },
+      AlumniCertificateDto: {
+        type: "object",
+        properties: {
+          type: { type: "string", enum: ["skl", "ijazah"], example: "skl" },
+          school: {
+            type: "object",
+            properties: {
+              id: { type: "string" },
+              name: { type: "string", example: "SMA TESTING NEW" },
+            },
+          },
+          student: {
+            type: "object",
+            properties: {
+              studentId: { type: "string" },
+              nisn: { type: "string" },
+              name: { type: "string" },
+              gender: { type: "string", enum: ["L", "P"] },
+              birthPlace: { type: "string", nullable: true },
+              tanggal_lahir: { type: "string" },
+              parents: {
+                type: "object",
+                properties: {
+                  fatherName: { type: "string", nullable: true },
+                  motherName: { type: "string", nullable: true },
+                },
+              },
+            },
+          },
+          graduation: {
+            type: "object",
+            properties: {
+              academicYear: { type: "string" },
+              graduationYear: { type: "string" },
+              graduationDate: { type: "string" },
+              className: { type: "string" },
+              major: { type: "string", nullable: true },
+              certificateNumber: { type: "string", nullable: true },
+              sklNumber: { type: "string", nullable: true },
+              averageFinalScore: { type: "number", nullable: true, example: 87.65 },
+            },
+          },
+          administration: {
+            type: "object",
+            properties: {
+              endorsementPlace: { type: "string", nullable: true },
+              endorsementDate: { type: "string", nullable: true },
+              principalTitle: { type: "string" },
+              principalName: { type: "string", nullable: true },
+              principalNip: { type: "string", nullable: true },
+              principalSignature: { type: "string", nullable: true },
+            },
+          },
+        },
+      },
     },
     responses: {
       ValidationError: {
@@ -3325,15 +3474,7 @@ export const openApiSpec = {
                   type: "object",
                   properties: {
                     success: { type: "boolean", example: true },
-                    data: {
-                      type: "object",
-                      properties: {
-                        academicYear: { type: "object", nullable: true },
-                        homeroomClass: { type: "object", nullable: true },
-                        taughtClasses: { type: "array", items: { type: "object" } },
-                        allowedClasses: { type: "array", items: { type: "object" } },
-                      },
-                    },
+                    data: { $ref: "#/components/schemas/AnnouncementTargetsResponseDto" },
                   },
                 },
               },
@@ -3606,7 +3747,21 @@ export const openApiSpec = {
           { name: "search", in: "query", schema: { type: "string" } },
         ],
         responses: {
-          "200": { description: "Daftar alumni" },
+          "200": {
+            description: "Daftar alumni",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    success: { type: "boolean", example: true },
+                    data: { type: "array", items: { $ref: "#/components/schemas/AlumniItemDto" } },
+                    meta: { $ref: "#/components/schemas/MetaPagination" },
+                  },
+                },
+              },
+            },
+          },
           "400": { $ref: "#/components/responses/ValidationError" },
         },
       },
@@ -3637,7 +3792,20 @@ export const openApiSpec = {
           },
         },
         responses: {
-          "201": { description: "Siswa berhasil diluluskan" },
+          "201": {
+            description: "Siswa berhasil diluluskan",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    success: { type: "boolean", example: true },
+                    data: { $ref: "#/components/schemas/AlumniItemDto" },
+                  },
+                },
+              },
+            },
+          },
           "400": { $ref: "#/components/responses/ValidationError" },
           "404": { $ref: "#/components/responses/NotFoundError" },
           "409": { description: "ALREADY_GRADUATED atau DUPLICATE_CERTIFICATE_NUMBER" },
@@ -3654,7 +3822,20 @@ export const openApiSpec = {
           { name: "studentId", in: "path", required: true, schema: { type: "string" } },
         ],
         responses: {
-          "200": { description: "Detail alumni" },
+          "200": {
+            description: "Detail alumni",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    success: { type: "boolean", example: true },
+                    data: { $ref: "#/components/schemas/AlumniDetailDto" },
+                  },
+                },
+              },
+            },
+          },
           "404": { $ref: "#/components/responses/NotFoundError" },
         },
       },
@@ -3684,7 +3865,20 @@ export const openApiSpec = {
           },
         },
         responses: {
-          "200": { description: "Data alumni diperbarui" },
+          "200": {
+            description: "Data alumni diperbarui",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    success: { type: "boolean", example: true },
+                    data: { $ref: "#/components/schemas/AlumniDetailDto" },
+                  },
+                },
+              },
+            },
+          },
           "404": { $ref: "#/components/responses/NotFoundError" },
           "409": { description: "DUPLICATE_CERTIFICATE_NUMBER" },
         },
@@ -3701,7 +3895,20 @@ export const openApiSpec = {
           { name: "type", in: "query", schema: { type: "string", enum: ["skl", "ijazah"], default: "skl" } },
         ],
         responses: {
-          "200": { description: "Data cetak SKL / Ijazah" },
+          "200": {
+            description: "Data cetak SKL / Ijazah",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    success: { type: "boolean", example: true },
+                    data: { $ref: "#/components/schemas/AlumniCertificateDto" },
+                  },
+                },
+              },
+            },
+          },
           "404": { $ref: "#/components/responses/NotFoundError" },
         },
       },
