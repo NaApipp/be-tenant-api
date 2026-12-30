@@ -148,6 +148,8 @@ Role yang tersedia: `admin`, `principal`, `teacher`, `student`, plus endpoint `P
 | **Announcements** | `PATCH`, `DELETE /announcements/:id` | ✅ | ✅ | ❌ | ❌ | ❌ |
 | **Principal** | `GET /principal/dashboard-summary` | ❌ | ✅ | ❌ | ❌ | ❌ |
 | **Student Portal** | `GET /student/portal` | ❌ | ❌ | ❌ | ✅ | ❌ |
+| **Alumni** | `GET /alumni`, `GET /alumni/:studentId`, `GET /alumni/:studentId/certificate` | ✅ | ✅ | ❌ | ❌ | ❌ |
+| **Alumni** | `POST /alumni`, `PATCH /alumni/:studentId` | ✅ | ❌ | ❌ | ❌ | ❌ |
 | **Public Schedule** | `GET /public/schedule` | ✅ | ✅ | ✅ | ✅ | ✅ |
 
 ---
@@ -2232,6 +2234,92 @@ Mengambil daftar kelas yang diizinkan sebagai penerima pengumuman pada tahun aja
   }
   ```
 - **Error:** `400 VALIDATION_ERROR`
+
+---
+
+### 6.17 Alumni (`/alumni`) — Role: `admin`, `principal` (read-only)
+
+#### `GET /alumni` — Role: `admin`, `principal`
+- **Query Params** (`.strict()`):
+  - `page` (default `1`), `limit` (1–100, default `20`)
+  - `academicYearId` (ObjectId, opsional)
+  - `graduationYear` (string, opsional, contoh `"2027"`)
+  - `classId` (ObjectId, opsional — kelas asal)
+  - `search` (string, opsional, max 100 — mencari `name`, `nisn`, `certificateNumber`, atau `sklNumber`)
+- **Response `200`:**
+  ```json
+  {
+    "success": true,
+    "data": [
+      {
+        "studentId": "6b2e5bc9507a1a9b1bfe4fbe",
+        "nisn": "9900112201",
+        "name": "Andi Pratama",
+        "gender": "L",
+        "birthPlace": "Jakarta",
+        "tanggal_lahir": "101008",
+        "graduation": {
+          "status": "graduated",
+          "academicYearId": "6b2e5bc6507a1a9b1bfe4fa9",
+          "academicYear": "2026/2027",
+          "graduationYear": "2027",
+          "graduationDate": "2027-05-05",
+          "classId": "6b2e5bc6507a1a9b1bfe4fc9",
+          "className": "XII IPA 1",
+          "major": "IPA",
+          "certificateNumber": "DN-01/D-SMA/2027/00123",
+          "sklNumber": "421.3/045/SKL/2027",
+          "notes": null,
+          "graduatedAt": "2027-05-05T03:00:00.000Z"
+        }
+      }
+    ],
+    "meta": { "page": 1, "limit": 20, "total": 1 }
+  }
+  ```
+
+#### `POST /alumni` — Role: `admin`
+Meluluskan siswa secara manual (otomatis mengubah `students.status` dan `users.status` menjadi `"inactive"`).
+- **Request Body** (`.strict()`):
+  ```json
+  {
+    "studentId": "6b2e5bc9507a1a9b1bfe4fbe",
+    "academicYearId": "6b2e5bc6507a1a9b1bfe4fa9",
+    "classId": "6b2e5bc6507a1a9b1bfe4fc9",
+    "graduationDate": "2027-05-05",
+    "certificateNumber": "DN-01/D-SMA/2027/00123",
+    "sklNumber": "421.3/045/SKL/2027",
+    "notes": "Lulus tahun ajaran 2026/2027"
+  }
+  ```
+  - Wajib: `studentId`. Opsional: `academicYearId` (default tahun ajaran aktif), `classId` (default kelas enrollment siswa pada tahun ajaran tersebut), `graduationDate` (`YYYY-MM-DD`, default hari ini Asia/Jakarta), `graduationYear` (default 4 digit awal `graduationDate`), `certificateNumber`, `sklNumber`, `notes`.
+- **Response `201`:** objek alumni (format item `GET /alumni`).
+- **Error:** `400 VALIDATION_ERROR` / `ACTIVE_ACADEMIC_YEAR_NOT_FOUND`, `404 STUDENT_NOT_FOUND` / `ACADEMIC_YEAR_NOT_FOUND` / `CLASS_NOT_FOUND`, `409 ALREADY_GRADUATED` / `DUPLICATE_CERTIFICATE_NUMBER`
+
+#### `GET /alumni/:studentId` — Role: `admin`, `principal`
+- **Path Params:** `studentId` (ObjectId 24 hex)
+- **Response `200`:** objek detail alumni lengkap (format item `GET /alumni` ditambah `parents` dan `guardian`).
+- **Error:** `400 INVALID_OBJECT_ID`, `404 ALUMNI_NOT_FOUND`
+
+#### `PATCH /alumni/:studentId` — Role: `admin`
+- **Path Params:** `studentId` (ObjectId 24 hex)
+- **Request Body** (`.strict()`, minimal 1 field):
+  ```json
+  {
+    "graduationDate": "2027-05-05",
+    "certificateNumber": "DN-01/D-SMA/2027/00123",
+    "sklNumber": "421.3/045/SKL/2027",
+    "notes": "Ijazah asli sudah diambil."
+  }
+  ```
+- **Response `200`:** objek detail alumni terbaru.
+- **Error:** `400 VALIDATION_ERROR` / `INVALID_OBJECT_ID`, `404 ALUMNI_NOT_FOUND`, `409 DUPLICATE_CERTIFICATE_NUMBER`
+
+#### `GET /alumni/:studentId/certificate` — Role: `admin`, `principal`
+- **Path Params:** `studentId` (ObjectId 24 hex)
+- **Query Params:** `type` (`"skl" | "ijazah"`, opsional, default `"skl"`)
+- **Response `200`:** JSON siap cetak SKL / Ijazah lengkap dengan `school`, `student` (termasuk `parents.fatherName` & `parents.motherName`), `graduation` (termasuk `averageFinalScore` dari `report_cards` terakhir), dan `administration` (dari `report_card_settings`).
+- **Error:** `400 VALIDATION_ERROR` / `INVALID_OBJECT_ID`, `404 ALUMNI_NOT_FOUND`
 
 ---
 
