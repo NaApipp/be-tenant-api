@@ -364,3 +364,23 @@ export async function getAlumniCertificate(
     },
   };
 }
+
+export async function printAlumniCertificate(
+  db: Db,
+  actorUserIdParam: string,
+  school: SchoolDoc,
+  studentIdParam: string,
+  query: GetAlumniCertificateQuery
+) {
+  const cert = await getAlumniCertificate(db, school, studentIdParam, query);
+  const actorUserId = new ObjectId(actorUserIdParam);
+
+  await createAuditLog(
+    db,
+    actorUserId,
+    "alumni.print",
+    `student:${cert.student.studentId}`
+  );
+
+  return cert;
+}
