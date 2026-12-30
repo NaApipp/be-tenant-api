@@ -200,6 +200,15 @@
 |---|---|---|---|
 | `GET` | `/public/schedule` | Publik (tanpa login) | Query: `page`, `limit`, `academicYearId`, `semester`, `classId`, `day`. Default tahun ajaran & semester aktif. **Tidak memuat** data siswa, NIP, email, tanggal lahir, atau ID akun. |
 
+### 17. Alumni (`/alumni`)
+| Method | Endpoint | Auth / Role | Query / Aturan Penting |
+|---|---|---|---|
+| `GET` | `/alumni` | `admin`, `principal` | Query: `page`, `limit`, `academicYearId`, `graduationYear`, `classId`, `search` (nama, NISN, no. ijazah/SKL). |
+| `POST` | `/alumni` | `admin` | Meluluskan siswa secara manual (`studentId`, opsional `academicYearId`, `classId`, `graduationDate`, `graduationYear`, `certificateNumber`, `sklNumber`, `notes`). Otomatis mengubah `students.status` & `users.status` menjadi `"inactive"`. |
+| `GET` | `/alumni/:studentId` | `admin`, `principal` | Detail arsip kelulusan alumni beserta biodata orang tua/wali & metadata ijazah/SKL. |
+| `PATCH` | `/alumni/:studentId` | `admin` | Perbarui metadata kelulusan (`graduationDate`, `graduationYear`, `certificateNumber`, `sklNumber`, `notes`). Menolak duplikat no. ijazah/SKL (`409 DUPLICATE_CERTIFICATE_NUMBER`). |
+| `GET` | `/alumni/:studentId/certificate` | `admin`, `principal` | Query: `type` (`skl` default \| `ijazah`). JSON siap cetak SKL/Ijazah lengkap dengan `averageFinalScore` (dari `report_cards` terakhir) dan pengesahan kepala sekolah (`report_card_settings`). |
+
 ---
 
 ## Catatan Error Code Umum
