@@ -85,6 +85,10 @@
       "description": "Portal agregat siswa (self-service)"
     },
     {
+      "name": "Alumni",
+      "description": "Arsip kelulusan, nomor ijazah/SKL, dan cetak dokumen alumni"
+    },
+    {
       "name": "Public",
       "description": "Endpoint publik tanpa autentikasi"
     }
@@ -8064,6 +8068,287 @@
           },
           "400": {
             "$ref": "#/components/responses/ValidationError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
+          }
+        }
+      }
+    },
+    "/api/v1/{schoolSlug}/alumni": {
+      "get": {
+        "tags": [
+          "Alumni"
+        ],
+        "summary": "List daftar alumni (admin, principal)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/SchoolSlug"
+          },
+          {
+            "$ref": "#/components/parameters/PageQuery"
+          },
+          {
+            "$ref": "#/components/parameters/LimitQuery"
+          },
+          {
+            "name": "academicYearId",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "graduationYear",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "classId",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Daftar alumni"
+          },
+          "400": {
+            "$ref": "#/components/responses/ValidationError"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Alumni"
+        ],
+        "summary": "Luluskan siswa secara manual (admin)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/SchoolSlug"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "studentId"
+                ],
+                "properties": {
+                  "studentId": {
+                    "type": "string"
+                  },
+                  "academicYearId": {
+                    "type": "string"
+                  },
+                  "classId": {
+                    "type": "string"
+                  },
+                  "graduationDate": {
+                    "type": "string",
+                    "example": "2027-05-05"
+                  },
+                  "graduationYear": {
+                    "type": "string",
+                    "example": "2027"
+                  },
+                  "certificateNumber": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "sklNumber": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "notes": {
+                    "type": "string",
+                    "nullable": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Siswa berhasil diluluskan"
+          },
+          "400": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
+          },
+          "409": {
+            "description": "ALREADY_GRADUATED atau DUPLICATE_CERTIFICATE_NUMBER"
+          }
+        }
+      }
+    },
+    "/api/v1/{schoolSlug}/alumni/{studentId}": {
+      "get": {
+        "tags": [
+          "Alumni"
+        ],
+        "summary": "Detail arsip kelulusan alumni (admin, principal)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/SchoolSlug"
+          },
+          {
+            "name": "studentId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Detail alumni"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Alumni"
+        ],
+        "summary": "Perbarui metadata kelulusan / nomor ijazah / SKL (admin)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/SchoolSlug"
+          },
+          {
+            "name": "studentId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "graduationDate": {
+                    "type": "string",
+                    "example": "2027-05-05"
+                  },
+                  "graduationYear": {
+                    "type": "string",
+                    "example": "2027"
+                  },
+                  "certificateNumber": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "sklNumber": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "notes": {
+                    "type": "string",
+                    "nullable": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Data alumni diperbarui"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
+          },
+          "409": {
+            "description": "DUPLICATE_CERTIFICATE_NUMBER"
+          }
+        }
+      }
+    },
+    "/api/v1/{schoolSlug}/alumni/{studentId}/certificate": {
+      "get": {
+        "tags": [
+          "Alumni"
+        ],
+        "summary": "Data JSON siap cetak SKL / Ijazah alumni (admin, principal)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/SchoolSlug"
+          },
+          {
+            "name": "studentId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "type",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "skl",
+                "ijazah"
+              ],
+              "default": "skl"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Data cetak SKL / Ijazah"
           },
           "404": {
             "$ref": "#/components/responses/NotFoundError"
