@@ -139,11 +139,23 @@ export async function getStudentGrades(
 
 export async function getStudentAnnouncements(
   db: Db,
-  limit = 10
+  limit = 10,
+  classId?: ObjectId
 ): Promise<WithId<AnnouncementDoc>[]> {
   const { announcements } = getTenantCollections(db);
+  const classVisibility = classId
+    ? [
+        { targetClassIds: { $exists: false } },
+        { targetClassIds: { $size: 0 } },
+        { targetClassIds: classId },
+      ]
+    : [{ targetClassIds: { $exists: false } }, { targetClassIds: { $size: 0 } }];
+
   return announcements
-    .find({ targetRoles: "student" })
+    .find({
+      targetRoles: "student",
+      $or: classVisibility,
+    })
     .sort({ publishedAt: -1, createdAt: -1 })
     .limit(limit)
     .toArray();

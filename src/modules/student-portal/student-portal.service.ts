@@ -43,7 +43,7 @@ export async function getStudentPortalData(db: Db, actorUserIdHex: string) {
           ? { academicYearId: activeYear._id, semester: activeYear.activeSemester }
           : undefined
       ),
-      getStudentAnnouncements(db, 10),
+      getStudentAnnouncements(db, 10, enrollment?.classId),
     ]);
 
   const subjectIdMap = new Map<string, ObjectId>();
