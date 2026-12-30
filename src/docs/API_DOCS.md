@@ -80,12 +80,12 @@
 ### 4. Teachers (`/teachers`)
 | Method | Endpoint | Auth / Role | Keterangan |
 |---|---|---|---|
-| `GET` | `/teachers` | `admin` | List guru |
+| `GET` | `/teachers` | `admin`, `principal` | List guru (query: `page`, `limit`, `search`) |
 | `POST` | `/teachers` | `admin` | Tambah guru |
 | `GET` | `/teachers/import/template` | `admin` | Download template Excel (`.xlsx`) import guru |
 | `POST` | `/teachers/import` | `admin` | Upload Excel/CSV (`multipart/form-data`, field `file`), partial success, maks 500 baris |
 | `POST` | `/teachers/bulk` | `admin` | Import massal via JSON `{ teachers: [...] }`, partial success, maks 500 baris |
-| `GET` | `/teachers/:id` | `admin` | Detail guru |
+| `GET` | `/teachers/:id` | `admin`, `principal` | Detail guru |
 | `PATCH` | `/teachers/:id` | `admin` | Ubah data guru |
 | `DELETE` | `/teachers/:id` | `admin` | Hapus guru |
 
@@ -208,6 +208,8 @@
 | `GET` | `/alumni/:studentId` | `admin`, `principal` | Detail arsip kelulusan alumni beserta biodata orang tua/wali & metadata ijazah/SKL. |
 | `PATCH` | `/alumni/:studentId` | `admin` | Perbarui metadata kelulusan (`graduationDate`, `graduationYear`, `certificateNumber`, `sklNumber`, `notes`). Menolak duplikat no. ijazah/SKL (`409 DUPLICATE_CERTIFICATE_NUMBER`). |
 | `GET` | `/alumni/:studentId/certificate` | `admin`, `principal` | Query: `type` (`skl` default \| `ijazah`). JSON siap cetak SKL/Ijazah lengkap dengan `averageFinalScore` (dari `report_cards` terakhir) dan pengesahan kepala sekolah (`report_card_settings`). |
+| `GET` | `/alumni/:studentId/print` | `admin`, `principal` | Query: `type` (`skl` default \| `ijazah`). Pratinjau payload JSON siap cetak SKL/Ijazah (sama dengan `/certificate`, tanpa mencatat audit log). |
+| `POST` | `/alumni/:studentId/print` | `admin`, `principal` | Cetak SKL/Ijazah sekaligus mencatat audit log `alumni.print`. Opsional body `{ type: "skl" \| "ijazah" }` atau query `type` (prioritas: `body.type` -> `query.type` -> `"skl"`). |
 
 ---
 
