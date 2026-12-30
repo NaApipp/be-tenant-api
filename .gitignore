@@ -3,3 +3,4 @@ dist
 .env
 AGENT.md
 CLAUDE.md
+/fe-req
