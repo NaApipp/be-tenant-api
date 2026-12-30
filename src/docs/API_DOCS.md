@@ -179,9 +179,10 @@
 ### 13. Announcements (`/announcements`)
 | Method | Endpoint | Auth / Role | Query / Aturan Penting |
 |---|---|---|---|
-| `GET` | `/announcements` | Login (semua role) | Query: `page`, `limit`, `targetRole` (khusus `admin`/`principal`), `search`. `teacher`/`student` otomatis difilter berdasarkan `targetRoles`. |
-| `POST` | `/announcements` | `admin`, `principal` | Wajib `title`, `content`, `targetRoles`, opsional `publishedAt` (ISO datetime). `createdBy` dari token. |
-| `PATCH` | `/announcements/:id` | `admin`, `principal` | Ubah pengumuman. |
+| `GET` | `/announcements` | Login (semua role) | Query: `page`, `limit`, `targetRole` (khusus `admin`/`principal`), `classId`, `search`. `teacher` melihat pengumuman untuk `teacher` atau yang dibuatnya sendiri (`createdBy`). `student` hanya melihat pengumuman global `student` atau yang menargetkan kelas aktifnya. |
+| `GET` | `/announcements/targets` | `admin`, `principal`, `teacher` | Mengembalikan daftar kelas tujuan yang diizinkan pada tahun ajaran aktif (`homeroomClass`, `taughtClasses`, `allowedClasses` dengan flag `isHomeroom`/`isTaught`) untuk dropdown FE. |
+| `POST` | `/announcements` | `admin`, `principal`, `teacher` | Wajib `title`, `content`, opsional `publishedAt` (ISO datetime). Untuk `teacher`: wajib `targetClassIds` (hanya kelas yang diwalikan atau diampu pada tahun ajaran aktif) dan `targetRoles` otomatis `["student"]`. Untuk `admin`/`principal`: `targetClassIds` opsional; jika diisi tanpa `targetRoles`, default `["student"]`. `createdBy` dari token. |
+| `PATCH` | `/announcements/:id` | `admin`, `principal` | Ubah pengumuman (`title`, `content`, `targetRoles`, `targetClassIds`, `publishedAt`). |
 | `DELETE` | `/announcements/:id` | `admin`, `principal` | Hapus pengumuman. |
 
 ### 14. Principal Dashboard (`/principal`)
@@ -192,7 +193,7 @@
 ### 15. Student Portal (`/student`)
 | Method | Endpoint | Auth / Role | Query / Aturan Penting |
 |---|---|---|---|
-| `GET` | `/student/portal` | `student` | Mengambil profil siswa, kelas aktif, jadwal kelas, ringkasan & riwayat absensi, nilai semester aktif, dan pengumuman `student` (identitas strictly dari token, tanpa param `studentId`). |
+| `GET` | `/student/portal` | `student` | Mengambil profil siswa, kelas aktif, jadwal kelas, ringkasan & riwayat absensi, nilai semester aktif, dan pengumuman `student` yang sesuai dengan kelas aktif siswa atau bersifat global (identitas strictly dari token, tanpa param `studentId`). |
 
 ### 16. Public Schedule (`/public`)
 | Method | Endpoint | Auth / Role | Query / Aturan Penting |
