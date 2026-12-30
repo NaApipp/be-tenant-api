@@ -1152,55 +1152,65 @@ export const openApiSpec = {
       },
       AlumniCertificateDto: {
         type: "object",
+        description: "Payload JSON siap cetak untuk SKL (Surat Keterangan Lulus) atau Ijazah alumni beserta biodata dan pengesahan kepala sekolah.",
         properties: {
-          type: { type: "string", enum: ["skl", "ijazah"], example: "skl" },
+          type: {
+            type: "string",
+            enum: ["skl", "ijazah"],
+            description: "Jenis dokumen yang dicetak.",
+            example: "skl",
+          },
           school: {
             type: "object",
+            description: "Informasi identitas sekolah tenant.",
             properties: {
-              id: { type: "string" },
+              id: { type: "string", example: "6b2d16687d43627f2158a4fe" },
               name: { type: "string", example: "SMA TESTING NEW" },
             },
           },
           student: {
             type: "object",
+            description: "Biodata alumni dan orang tua.",
             properties: {
-              studentId: { type: "string" },
-              nisn: { type: "string" },
-              name: { type: "string" },
-              gender: { type: "string", enum: ["L", "P"] },
-              birthPlace: { type: "string", nullable: true },
-              tanggal_lahir: { type: "string" },
+              studentId: { type: "string", example: "6b2e5bc9507a1a9b1bfe4fbe" },
+              nisn: { type: "string", example: "9900112201" },
+              name: { type: "string", example: "Andi Pratama" },
+              gender: { type: "string", enum: ["L", "P"], example: "L" },
+              birthPlace: { type: "string", nullable: true, example: "Jakarta" },
+              tanggal_lahir: { type: "string", description: "Tanggal lahir siswa (format DDMMYY).", example: "101008" },
               parents: {
                 type: "object",
                 properties: {
-                  fatherName: { type: "string", nullable: true },
-                  motherName: { type: "string", nullable: true },
+                  fatherName: { type: "string", nullable: true, example: "Ahmad Santoso" },
+                  motherName: { type: "string", nullable: true, example: "Siti Aminah" },
                 },
               },
             },
           },
           graduation: {
             type: "object",
+            description: "Metadata kelulusan, nomor dokumen legal, dan rata-rata nilai akhir dari e-rapor terakhir.",
             properties: {
-              academicYear: { type: "string" },
-              graduationYear: { type: "string" },
-              graduationDate: { type: "string" },
-              className: { type: "string" },
-              major: { type: "string", nullable: true },
-              certificateNumber: { type: "string", nullable: true },
-              sklNumber: { type: "string", nullable: true },
-              averageFinalScore: { type: "number", nullable: true, example: 87.65 },
+              academicYear: { type: "string", example: "2026/2027" },
+              graduationYear: { type: "string", example: "2027" },
+              graduationDate: { type: "string", description: "Format YYYY-MM-DD.", example: "2027-05-05" },
+              className: { type: "string", example: "XII IPA 1" },
+              major: { type: "string", nullable: true, example: "IPA" },
+              certificateNumber: { type: "string", nullable: true, description: "Nomor Ijazah.", example: "DN-01/D-SMA/2027/00123" },
+              sklNumber: { type: "string", nullable: true, description: "Nomor SKL.", example: "421.3/045/SKL/2027" },
+              averageFinalScore: { type: "number", nullable: true, description: "Rata-rata nilai dari e-rapor terakhir siswa (null jika belum ada e-rapor).", example: 87.65 },
             },
           },
           administration: {
             type: "object",
+            description: "Data pengesahan kepala sekolah (diambil dari pengaturan e-rapor sekolah).",
             properties: {
-              endorsementPlace: { type: "string", nullable: true },
-              endorsementDate: { type: "string", nullable: true },
-              principalTitle: { type: "string" },
-              principalName: { type: "string", nullable: true },
-              principalNip: { type: "string", nullable: true },
-              principalSignature: { type: "string", nullable: true },
+              endorsementPlace: { type: "string", nullable: true, example: "Jakarta" },
+              endorsementDate: { type: "string", nullable: true, example: "05 Mei 2027" },
+              principalTitle: { type: "string", example: "Kepala Sekolah" },
+              principalName: { type: "string", nullable: true, example: "Drs. H. Ahmad" },
+              principalNip: { type: "string", nullable: true, example: "196801011995011001" },
+              principalSignature: { type: "string", nullable: true, description: "URL atau base64 tanda tangan kepala sekolah.", example: null },
             },
           },
         },
@@ -3909,6 +3919,199 @@ export const openApiSpec = {
               },
             },
           },
+          "404": { $ref: "#/components/responses/NotFoundError" },
+        },
+      },
+    },
+    "/api/v1/{schoolSlug}/alumni/{studentId}/print": {
+      get: {
+        tags: ["Alumni"],
+        summary: "Ambil data siap cetak SKL / Ijazah alumni (admin, principal)",
+        description:
+          "Mengembalikan payload JSON siap cetak untuk SKL atau Ijazah alumni (tanpa mencatat audit log). Cocok digunakan untuk pratinjau cetak di frontend.",
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { $ref: "#/components/parameters/SchoolSlug" },
+          {
+            name: "studentId",
+            in: "path",
+            required: true,
+            description: "ID siswa alumni (ObjectId 24 karakter hex).",
+            schema: { type: "string", pattern: "^[a-fA-F0-9]{24}$", example: "6b2e5bc9507a1a9b1bfe4fbe" },
+          },
+          {
+            name: "type",
+            in: "query",
+            required: false,
+            description: "Jenis dokumen cetak: `skl` (default) atau `ijazah`.",
+            schema: { type: "string", enum: ["skl", "ijazah"], default: "skl" },
+          },
+        ],
+        responses: {
+          "200": {
+            description: "Data cetak SKL / Ijazah berhasil diambil",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    success: { type: "boolean", example: true },
+                    data: { $ref: "#/components/schemas/AlumniCertificateDto" },
+                  },
+                },
+                example: {
+                  success: true,
+                  data: {
+                    type: "skl",
+                    school: {
+                      id: "6b2d16687d43627f2158a4fe",
+                      name: "SMA TESTING NEW",
+                    },
+                    student: {
+                      studentId: "6b2e5bc9507a1a9b1bfe4fbe",
+                      nisn: "9900112201",
+                      name: "Andi Pratama",
+                      gender: "L",
+                      birthPlace: "Jakarta",
+                      tanggal_lahir: "101008",
+                      parents: {
+                        fatherName: "Ahmad Santoso",
+                        motherName: "Siti Aminah",
+                      },
+                    },
+                    graduation: {
+                      academicYear: "2026/2027",
+                      graduationYear: "2027",
+                      graduationDate: "2027-05-05",
+                      className: "XII IPA 1",
+                      major: "IPA",
+                      certificateNumber: "DN-01/D-SMA/2027/00123",
+                      sklNumber: "421.3/045/SKL/2027",
+                      averageFinalScore: 87.65,
+                    },
+                    administration: {
+                      endorsementPlace: "Jakarta",
+                      endorsementDate: "05 Mei 2027",
+                      principalTitle: "Kepala Sekolah",
+                      principalName: "Drs. H. Ahmad",
+                      principalNip: "196801011995011001",
+                      principalSignature: null,
+                    },
+                  },
+                },
+              },
+            },
+          },
+          "400": { $ref: "#/components/responses/ValidationError" },
+          "401": { $ref: "#/components/responses/UnauthorizedError" },
+          "403": { $ref: "#/components/responses/ForbiddenError" },
+          "404": { $ref: "#/components/responses/NotFoundError" },
+        },
+      },
+      post: {
+        tags: ["Alumni"],
+        summary: "Cetak SKL / Ijazah alumni & catat audit log (admin, principal)",
+        description:
+          "Mengembalikan payload JSON siap cetak untuk SKL atau Ijazah alumni sekaligus mencatat aktivitas cetak (`alumni.print`) ke `audit_logs`. Nilai `type` diambil dari `body.type`, lalu `query.type`, dengan default `skl`.",
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { $ref: "#/components/parameters/SchoolSlug" },
+          {
+            name: "studentId",
+            in: "path",
+            required: true,
+            description: "ID siswa alumni (ObjectId 24 karakter hex).",
+            schema: { type: "string", pattern: "^[a-fA-F0-9]{24}$", example: "6b2e5bc9507a1a9b1bfe4fbe" },
+          },
+          {
+            name: "type",
+            in: "query",
+            required: false,
+            description: "Jenis dokumen cetak jika tidak dikirim di body: `skl` (default) atau `ijazah`.",
+            schema: { type: "string", enum: ["skl", "ijazah"], default: "skl" },
+          },
+        ],
+        requestBody: {
+          required: false,
+          description: "Opsional. Jika tidak dikirim, `type` akan fallback ke query param atau `skl`.",
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                additionalProperties: false,
+                properties: {
+                  type: {
+                    type: "string",
+                    enum: ["skl", "ijazah"],
+                    default: "skl",
+                    description: "Jenis dokumen yang dicetak.",
+                  },
+                },
+              },
+              example: {
+                type: "ijazah",
+              },
+            },
+          },
+        },
+        responses: {
+          "200": {
+            description: "Data cetak SKL / Ijazah berhasil diambil dan tercatat di audit log",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    success: { type: "boolean", example: true },
+                    data: { $ref: "#/components/schemas/AlumniCertificateDto" },
+                  },
+                },
+                example: {
+                  success: true,
+                  data: {
+                    type: "ijazah",
+                    school: {
+                      id: "6b2d16687d43627f2158a4fe",
+                      name: "SMA TESTING NEW",
+                    },
+                    student: {
+                      studentId: "6b2e5bc9507a1a9b1bfe4fbe",
+                      nisn: "9900112201",
+                      name: "Andi Pratama",
+                      gender: "L",
+                      birthPlace: "Jakarta",
+                      tanggal_lahir: "101008",
+                      parents: {
+                        fatherName: "Ahmad Santoso",
+                        motherName: "Siti Aminah",
+                      },
+                    },
+                    graduation: {
+                      academicYear: "2026/2027",
+                      graduationYear: "2027",
+                      graduationDate: "2027-05-05",
+                      className: "XII IPA 1",
+                      major: "IPA",
+                      certificateNumber: "DN-01/D-SMA/2027/00123",
+                      sklNumber: "421.3/045/SKL/2027",
+                      averageFinalScore: 87.65,
+                    },
+                    administration: {
+                      endorsementPlace: "Jakarta",
+                      endorsementDate: "05 Mei 2027",
+                      principalTitle: "Kepala Sekolah",
+                      principalName: "Drs. H. Ahmad",
+                      principalNip: "196801011995011001",
+                      principalSignature: null,
+                    },
+                  },
+                },
+              },
+            },
+          },
+          "400": { $ref: "#/components/responses/ValidationError" },
+          "401": { $ref: "#/components/responses/UnauthorizedError" },
+          "403": { $ref: "#/components/responses/ForbiddenError" },
           "404": { $ref: "#/components/responses/NotFoundError" },
         },
       },
