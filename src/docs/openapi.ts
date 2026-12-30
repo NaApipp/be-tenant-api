@@ -1705,13 +1705,14 @@ export const openApiSpec = {
     "/api/v1/{schoolSlug}/teachers": {
       get: {
         tags: ["Teachers"],
-        summary: "List guru (admin)",
+        summary: "List guru (admin, principal)",
+        description: "Mengambil daftar guru pada sekolah tenant dengan pagination dan pencarian (`name`, `nip`, atau `email`). Dapat diakses oleh `admin` dan `principal`.",
         security: [{ bearerAuth: [] }],
         parameters: [
           { $ref: "#/components/parameters/SchoolSlug" },
           { $ref: "#/components/parameters/PageQuery" },
           { $ref: "#/components/parameters/LimitQuery" },
-          { name: "search", in: "query", schema: { type: "string" } },
+          { name: "search", in: "query", description: "Kata kunci pencarian nama, NIP, atau email guru (maks 100 karakter).", schema: { type: "string", maxLength: 100 } },
         ],
         responses: {
           "200": {
@@ -1730,6 +1731,8 @@ export const openApiSpec = {
             },
           },
           "400": { $ref: "#/components/responses/ValidationError" },
+          "401": { $ref: "#/components/responses/UnauthorizedError" },
+          "403": { $ref: "#/components/responses/ForbiddenError" },
         },
       },
       post: {
@@ -1856,7 +1859,8 @@ export const openApiSpec = {
     "/api/v1/{schoolSlug}/teachers/{id}": {
       get: {
         tags: ["Teachers"],
-        summary: "Detail guru (admin)",
+        summary: "Detail guru (admin, principal)",
+        description: "Mengambil detail data guru berdasarkan ID. Dapat diakses oleh `admin` dan `principal`.",
         security: [{ bearerAuth: [] }],
         parameters: [{ $ref: "#/components/parameters/SchoolSlug" }, { $ref: "#/components/parameters/ResourceId" }],
         responses: {
@@ -1874,6 +1878,9 @@ export const openApiSpec = {
               },
             },
           },
+          "400": { $ref: "#/components/responses/ValidationError" },
+          "401": { $ref: "#/components/responses/UnauthorizedError" },
+          "403": { $ref: "#/components/responses/ForbiddenError" },
           "404": { $ref: "#/components/responses/NotFoundError" },
         },
       },
@@ -1949,6 +1956,8 @@ export const openApiSpec = {
             },
           },
           "400": { $ref: "#/components/responses/ValidationError" },
+          "401": { $ref: "#/components/responses/UnauthorizedError" },
+          "403": { $ref: "#/components/responses/ForbiddenError" },
         },
       },
       post: {
@@ -3438,6 +3447,8 @@ export const openApiSpec = {
             },
           },
           "400": { $ref: "#/components/responses/ValidationError" },
+          "401": { $ref: "#/components/responses/UnauthorizedError" },
+          "403": { $ref: "#/components/responses/ForbiddenError" },
         },
       },
       post: {
@@ -3773,6 +3784,8 @@ export const openApiSpec = {
             },
           },
           "400": { $ref: "#/components/responses/ValidationError" },
+          "401": { $ref: "#/components/responses/UnauthorizedError" },
+          "403": { $ref: "#/components/responses/ForbiddenError" },
         },
       },
       post: {
