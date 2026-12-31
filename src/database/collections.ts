@@ -125,6 +125,7 @@ export interface StudentDoc {
   parents?: StudentParentsInfo;
   guardian?: StudentGuardianInfo;
   graduation?: StudentGraduationInfo;
+  pasFoto?: string;
   createdAt?: Date;
   updatedAt?: Date;
 }
@@ -313,6 +314,7 @@ export interface ReportCardDoc {
   attendanceSummary: ReportCardAttendanceSummary;
   homeroomNotes?: string;
   promotionDecision?: PromotionDecision;
+  promotedToGrade?: string;
   validatedBy: ObjectId;
   validatedAt: Date;
   forwardedBy?: ObjectId;
@@ -342,6 +344,7 @@ export interface ReportCardSettingsDoc {
 export interface SchoolProfileDoc {
   _id?: ObjectId;
   fotoProfile?: string;
+  logo_sekolah?: string;
   visi?: string;
   misi?: string | string[];
   updatedBy?: string;
