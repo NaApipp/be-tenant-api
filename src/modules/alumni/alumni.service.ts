@@ -1,7 +1,9 @@
 import { Db, ObjectId, WithId } from "mongodb";
 import { SchoolDoc, StudentDoc } from "../../database/collections";
 import { AppError } from "../../utils/errors";
-import { parseObjectId, toIdString } from "../../utils/objectId";
+import { parseObjectId } from "../../utils/objectId";
+import { formatDocumentSchool } from "../school-profile/school-profile.constants";
+import { findSchoolProfile } from "../school-profile/school-profile.repository";
 import {
   AlumniListFilter,
   createAuditLog,
@@ -320,18 +322,16 @@ export async function getAlumniCertificate(
     throw new AppError(404, "ALUMNI_NOT_FOUND", "Data kelulusan siswa tidak ditemukan.");
   }
 
-  const [latestReportCard, settings] = await Promise.all([
+  const [latestReportCard, settings, schoolProfile] = await Promise.all([
     findLatestReportCardForStudent(db, studentId),
     findReportCardSettings(db),
+    findSchoolProfile(db),
   ]);
 
   const g = alumni.graduation;
   return {
     type: query.type,
-    school: {
-      id: toIdString(school._id),
-      name: school.name,
-    },
+    school: formatDocumentSchool(school, schoolProfile),
     student: {
       studentId: alumni._id.toHexString(),
       nisn: alumni.nisn,

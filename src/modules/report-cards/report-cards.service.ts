@@ -14,7 +14,9 @@ import {
   UserRole,
 } from "../../database/collections";
 import { AppError } from "../../utils/errors";
-import { parseObjectId, toIdString } from "../../utils/objectId";
+import { parseObjectId } from "../../utils/objectId";
+import { formatDocumentSchool } from "../school-profile/school-profile.constants";
+import { findSchoolProfile } from "../school-profile/school-profile.repository";
 import {
   createAuditLog,
   createNotification,
@@ -294,10 +296,11 @@ async function enrichReportCards(
 ) {
   if (docs.length === 0) return [];
 
-  const [{ studentDocs, classDocs, academicYearDocs, teacherDocs }, settings] =
+  const [{ studentDocs, classDocs, academicYearDocs, teacherDocs }, settings, schoolProfile] =
     await Promise.all([
       findReportCardRelations(db, docs),
       findReportCardSettings(db),
+      findSchoolProfile(db),
     ]);
 
   const studentMap = new Map(studentDocs.map((s) => [s._id.toHexString(), s]));
@@ -328,12 +331,7 @@ async function enrichReportCards(
         classDoc?.grade
       ),
       printCount: doc.printCount ?? 0,
-      school: school
-        ? {
-            id: toIdString(school._id),
-            name: school.name,
-          }
-        : undefined,
+      school: school ? formatDocumentSchool(school, schoolProfile) : undefined,
       administration,
       academicYear: academicYear
         ? {
