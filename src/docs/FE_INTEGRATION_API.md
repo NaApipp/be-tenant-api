@@ -1884,12 +1884,12 @@ Mengirim nilai mapel untuk satu kelas & semester ke wali kelas. Nilai `tugas`, `
 
 #### `GET /report-cards/my` — Role: `student`
 - **Query Params** (`.strict()`): `academicYearId` (ObjectId, opsional), `semester` (`"ganjil" | "genap"`, opsional)
-- **Response `200`:** `{ "success": true, "data": [ /* array EnrichedReportCard berstatus "published", disertai field "school": { "id", "name" } */ ] }`
+- **Response `200`:** `{ "success": true, "data": [ /* array EnrichedReportCard berstatus "published", disertai field "school": { "id", "name", "schoolName", "npsn", "logoGaruda", "logoTutWuriHandayani", "nomenklaturKementerian" } */ ] }`
 - **Error:** `400 VALIDATION_ERROR` / `INVALID_OBJECT_ID`, `404 STUDENT_NOT_FOUND`
 
 #### `GET /report-cards/:id` — Role: `admin`, `principal`, `teacher`, `student`
 - **Path Params:** `id` (ObjectId 24 hex)
-- **Response `200`:** `{ "success": true, "data": { /* EnrichedReportCard lengkap dengan "school": { "id", "name" } */ } }`
+- **Response `200`:** `{ "success": true, "data": { /* EnrichedReportCard lengkap dengan "school": { "id", "name", "schoolName", "npsn", "logoGaruda", "logoTutWuriHandayani", "nomenklaturKementerian" } */ } }`
 - **Error:** `400 INVALID_OBJECT_ID`, `403 FORBIDDEN` / `REPORT_CARD_NOT_PUBLISHED`, `404 REPORT_CARD_NOT_FOUND`
 
 #### `GET /report-cards/settings` — Role: `admin`, `principal`, `teacher`
@@ -2478,7 +2478,12 @@ Meluluskan siswa secara manual (otomatis mengubah `students.status` dan `users.s
       "type": "skl",
       "school": {
         "id": "6b2d16687d43627f2158a4fe",
-        "name": "SMA TESTING NEW"
+        "name": "SMA TESTING NEW",
+        "schoolName": "SMA TESTING NEW",
+        "npsn": "20101234",
+        "logoGaruda": "data:image/svg+xml;base64,...",
+        "logoTutWuriHandayani": "data:image/svg+xml;base64,...",
+        "nomenklaturKementerian": "KEMENTERIAN PENDIDIKAN DASAR DAN MENENGAH REPUBLIK INDONESIA"
       },
       "student": {
         "studentId": "6b2e5bc9507a1a9b1bfe4fbe",
@@ -2540,10 +2545,10 @@ Meluluskan siswa secara manual (otomatis mengubah `students.status` dan `users.s
 
 ### 6.18 School Profile (`/school-profile`)
 
-> `GET /school-profile` dapat menggunakan token role `admin`, `principal`, `teacher`, atau `student` yang cocok dengan `:schoolSlug`; token `super_service` juga tetap didukung. Endpoint pembaruan profil dan upload tetap membutuhkan token `super_service` dari `POST /api/v1/super-service/auth/login`.
+> `GET /school-profile` dapat menggunakan token role `admin`, `principal`, `teacher`, atau `student` yang cocok dengan `:schoolSlug`, maupun token `super_service`. Endpoint pembaruan profil dan upload (`PUT`/`PATCH`/`POST`) dapat diakses oleh `super_service` (dari `POST /api/v1/super-service/auth/login`) maupun user tenant dengan role `admin` atau `principal`.
 
 #### `GET /school-profile` — Role: seluruh role tenant & `super_service`
-- **Deskripsi:** Mengambil profil dan bahan kop surat sekolah (`fotoProfile`, `logo_sekolah`, `logoPemda`, `visi`, `misi`, `kopBaris1`, `kopBaris2`, `alamatLengkap`, `teleponEmailKop`) dari koleksi `school_profile` tenant. Jika belum pernah diisi, mengembalikan field bernilai `null` beserta `schoolId` dan `schoolName`.
+- **Deskripsi:** Mengambil profil, NPSN, bahan kop surat, dan aset cetak sekolah (`npsn`, `fotoProfile`, `logo_sekolah`, `logoPemda`, `logoGaruda`, `logoTutWuriHandayani`, `nomenklaturKementerian`, `visi`, `misi`, `kopBaris1`, `kopBaris2`, `alamatLengkap`, `teleponEmailKop`) dari koleksi `school_profile` tenant. Jika belum pernah diisi, `logoGaruda`, `logoTutWuriHandayani`, dan `nomenklaturKementerian` otomatis mengembalikan aset/nilai default dari backend, sedangkan field lain bernilai `null` beserta `schoolId` dan `schoolName`.
 - **Response `200`:**
   ```json
   {
@@ -2552,9 +2557,13 @@ Meluluskan siswa secara manual (otomatis mengubah `students.status` dan `users.s
       "id": "6b2e5bc6507a1a9b1bfe4fb0",
       "schoolId": "6b2d16687d43627f2158a4fe",
       "schoolName": "SMA TESTING",
+      "npsn": "20101234",
       "fotoProfile": "data:image/png;base64,...",
       "logo_sekolah": "data:image/png;base64,...",
       "logoPemda": "data:image/png;base64,...",
+      "logoGaruda": "data:image/svg+xml;base64,...",
+      "logoTutWuriHandayani": "data:image/svg+xml;base64,...",
+      "nomenklaturKementerian": "KEMENTERIAN PENDIDIKAN DASAR DAN MENENGAH REPUBLIK INDONESIA",
       "visi": "Menjadi sekolah unggul berkarakter.",
       "misi": [
         "Meningkatkan mutu pembelajaran berbasis teknologi.",
@@ -2572,11 +2581,12 @@ Meluluskan siswa secara manual (otomatis mengubah `students.status` dan `users.s
   ```
 - **Error:** `400 VALIDATION_ERROR`, `401 UNAUTHORIZED` / `TOKEN_REVOKED`, `403 FORBIDDEN`, `404 TENANT_NOT_FOUND`
 
-#### `PUT /school-profile` & `PATCH /school-profile` — Role: `super_service`
-- **Deskripsi:** Menyimpan atau memperbarui profil dan data kop surat sekolah (upsert).
-- **Request Body** (`.strict()`, minimal satu field wajib diisi):
+#### `PUT /school-profile` & `PATCH /school-profile` — Role: `super_service`, `admin`, `principal`
+- **Deskripsi:** Menyimpan atau memperbarui profil, NPSN, kop surat, dan identitas cetak sekolah (upsert). Mengisi `null` atau `""` pada `logoGaruda`, `logoTutWuriHandayani`, atau `nomenklaturKementerian` akan mereset field tersebut ke nilai default backend.
+- **Request Body** (`.strict()`, minimal satu field wajib diisi, limit payload JSON `5 MB`):
   ```json
   {
+    "npsn": "20101234",
     "visi": "Menjadi sekolah unggul berkarakter.",
     "misi": [
       "Meningkatkan mutu pembelajaran.",
@@ -2585,19 +2595,26 @@ Meluluskan siswa secara manual (otomatis mengubah `students.status` dan `users.s
     "kopBaris1": "PEMERINTAH PROVINSI DKI JAKARTA",
     "kopBaris2": "DINAS PENDIDIKAN",
     "alamatLengkap": "Jl. Pendidikan No. 45, Kec. Menteng, Kota Jakarta Pusat 10310",
-    "teleponEmailKop": "Telp. (021) 3145678 • Email: info@sekolah.sch.id"
+    "teleponEmailKop": "Telp. (021) 3145678 • Email: info@sekolah.sch.id",
+    "logoGaruda": "https://cdn.example.com/assets/garuda-pancasila.png",
+    "logoTutWuriHandayani": "https://cdn.example.com/assets/tut-wuri-handayani.png",
+    "nomenklaturKementerian": "KEMENTERIAN PENDIDIKAN DASAR DAN MENENGAH REPUBLIK INDONESIA"
   }
   ```
+  - `npsn`: string tepat 8 digit angka (`/^\d{8}$/`, opsional)
   - `visi`: string (opsional, maks 5000 karakter)
   - `misi`: string (maks 5000 karakter) **atau** array of string (maks 50 item, tiap item 1–1000 karakter)
   - `kopBaris1`: string (opsional, maks 200 karakter — Kop Baris 1 Pemda / Yayasan)
   - `kopBaris2`: string (opsional, maks 200 karakter — Kop Baris 2 Dinas / Bidang)
   - `alamatLengkap`: string (opsional, maks 500 karakter — Alamat Lengkap Sekolah)
   - `teleponEmailKop`: string (opsional, maks 200 karakter — Telepon & Email Kop)
+  - `logoGaruda`: string URL/Base64 atau `null` (opsional, maks 5.000.000 karakter)
+  - `logoTutWuriHandayani`: string URL/Base64 atau `null` (opsional, maks 5.000.000 karakter)
+  - `nomenklaturKementerian`: string atau `null` (opsional, maks 300 karakter)
 - **Response `200`:** sama dengan `GET /school-profile`.
 - **Error:** `400 VALIDATION_ERROR`, `401 UNAUTHORIZED` / `TOKEN_REVOKED`, `403 FORBIDDEN`, `404 TENANT_NOT_FOUND`
 
-#### `POST /school-profile/foto`, `PUT /school-profile/foto`, & `PATCH /school-profile/foto` — Role: `super_service`
+#### `POST /school-profile/foto`, `PUT /school-profile/foto`, & `PATCH /school-profile/foto` — Role: `super_service`, `admin`, `principal`
 - **Deskripsi:** Mengunggah foto profil sekolah (`multipart/form-data`). Gambar dikonversi menjadi Data URL base64 (`data:image/...;base64,...`) dan disimpan ke field `fotoProfile`.
 - **Form Data:**
   - Field file: `fotoProfile` atau `file`
@@ -2606,7 +2623,7 @@ Meluluskan siswa secara manual (otomatis mengubah `students.status` dan `users.s
 - **Response `200`:** sama dengan `GET /school-profile` dengan `fotoProfile` terbaru.
 - **Error:** `400 FILE_REQUIRED` / `INVALID_IMAGE_TYPE` / `FILE_TOO_LARGE` / `UPLOAD_ERROR`, `401 UNAUTHORIZED` / `TOKEN_REVOKED`, `403 FORBIDDEN`, `404 TENANT_NOT_FOUND`
 
-#### `POST /school-profile/logo`, `PUT /school-profile/logo`, & `PATCH /school-profile/logo` — Role: `super_service`
+#### `POST /school-profile/logo`, `PUT /school-profile/logo`, & `PATCH /school-profile/logo` — Role: `super_service`, `admin`, `principal`
 - **Deskripsi:** Mengunggah logo sekolah (`multipart/form-data`). Gambar dikonversi menjadi Data URL base64 (`data:image/...;base64,...`) dan disimpan ke field `logo_sekolah`.
 - **Form Data:**
   - Field file: `logo_sekolah`, `logo`, atau `file`
@@ -2615,13 +2632,31 @@ Meluluskan siswa secara manual (otomatis mengubah `students.status` dan `users.s
 - **Response `200`:** sama dengan `GET /school-profile` dengan `logo_sekolah` terbaru.
 - **Error:** `400 FILE_REQUIRED` / `INVALID_IMAGE_TYPE` / `FILE_TOO_LARGE` / `UPLOAD_ERROR`, `401 UNAUTHORIZED` / `TOKEN_REVOKED`, `403 FORBIDDEN`, `404 TENANT_NOT_FOUND`
 
-#### `POST /school-profile/logo-pemda`, `PUT /school-profile/logo-pemda`, & `PATCH /school-profile/logo-pemda` — Role: `super_service`
+#### `POST /school-profile/logo-pemda`, `PUT /school-profile/logo-pemda`, & `PATCH /school-profile/logo-pemda` — Role: `super_service`, `admin`, `principal`
 - **Deskripsi:** Mengunggah logo pemda untuk kop surat (`multipart/form-data`). Gambar dikonversi menjadi Data URL base64 (`data:image/...;base64,...`) dan disimpan ke field `logoPemda`.
 - **Form Data:**
   - Field file: `logoPemda`, `logo_pemda`, atau `file`
   - Format yang didukung: `.jpg`, `.jpeg`, `.png`, `.webp`
   - Ukuran maksimal: `2 MB`
 - **Response `200`:** sama dengan `GET /school-profile` dengan `logoPemda` terbaru.
+- **Error:** `400 FILE_REQUIRED` / `INVALID_IMAGE_TYPE` / `FILE_TOO_LARGE` / `UPLOAD_ERROR`, `401 UNAUTHORIZED` / `TOKEN_REVOKED`, `403 FORBIDDEN`, `404 TENANT_NOT_FOUND`
+
+#### `POST /school-profile/logo-garuda`, `PUT /school-profile/logo-garuda`, & `PATCH /school-profile/logo-garuda` — Role: `super_service`, `admin`, `principal`
+- **Deskripsi:** Mengunggah logo Garuda Pancasila untuk blangko Ijazah (`multipart/form-data`). Disarankan menggunakan PNG transparan min. 512x512 px. Gambar dikonversi menjadi Data URL base64 dan disimpan ke field `logoGaruda`.
+- **Form Data:**
+  - Field file: `logoGaruda`, `logo_garuda`, atau `file`
+  - Format yang didukung: `.jpg`, `.jpeg`, `.png`, `.webp`
+  - Ukuran maksimal: `2 MB`
+- **Response `200`:** sama dengan `GET /school-profile` dengan `logoGaruda` terbaru.
+- **Error:** `400 FILE_REQUIRED` / `INVALID_IMAGE_TYPE` / `FILE_TOO_LARGE` / `UPLOAD_ERROR`, `401 UNAUTHORIZED` / `TOKEN_REVOKED`, `403 FORBIDDEN`, `404 TENANT_NOT_FOUND`
+
+#### `POST /school-profile/logo-tut-wuri`, `PUT /school-profile/logo-tut-wuri`, & `PATCH /school-profile/logo-tut-wuri` — Role: `super_service`, `admin`, `principal`
+- **Deskripsi:** Mengunggah logo Tut Wuri Handayani untuk watermark latar belakang Ijazah/SKL/Rapor dan logo kiri atas Ijazah (`multipart/form-data`). Disarankan menggunakan PNG transparan min. 512x512 px. Gambar dikonversi menjadi Data URL base64 dan disimpan ke field `logoTutWuriHandayani`.
+- **Form Data:**
+  - Field file: `logoTutWuriHandayani`, `logo_tut_wuri_handayani`, atau `file`
+  - Format yang didukung: `.jpg`, `.jpeg`, `.png`, `.webp`
+  - Ukuran maksimal: `2 MB`
+- **Response `200`:** sama dengan `GET /school-profile` dengan `logoTutWuriHandayani` terbaru.
 - **Error:** `400 FILE_REQUIRED` / `INVALID_IMAGE_TYPE` / `FILE_TOO_LARGE` / `UPLOAD_ERROR`, `401 UNAUTHORIZED` / `TOKEN_REVOKED`, `403 FORBIDDEN`, `404 TENANT_NOT_FOUND`
 
 ---

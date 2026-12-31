@@ -217,18 +217,24 @@
 ### 18. School Profile (`/school-profile`)
 | Method | Endpoint | Auth / Role | Query / Aturan Penting |
 |---|---|---|---|
-| `GET` | `/school-profile` | `admin`, `principal`, `teacher`, `student`, `super_service` | Mengambil profil & kop surat sekolah (`fotoProfile`, `logo_sekolah`, `logoPemda`, `visi`, `misi`, `kopBaris1`, `kopBaris2`, `alamatLengkap`, `teleponEmailKop`, `schoolId`, `schoolName`). |
-| `PUT` | `/school-profile` | `super_service` | Upsert `visi`, `misi`, `kopBaris1`, `kopBaris2`, `alamatLengkap`, `teleponEmailKop`. Minimal satu field wajib diisi. |
-| `PATCH` | `/school-profile` | `super_service` | Alias `PUT /school-profile` untuk pembaruan parsial profil / kop surat. |
-| `POST` | `/school-profile/foto` | `super_service` | Upload foto profil sekolah (`multipart/form-data`, field `fotoProfile` atau `file`, `.jpg`/`.jpeg`/`.png`/`.webp`, maks 2 MB), disimpan sebagai Data URL base64. |
-| `PUT` | `/school-profile/foto` | `super_service` | Alias `POST /school-profile/foto`. |
-| `PATCH` | `/school-profile/foto` | `super_service` | Alias `POST /school-profile/foto`. |
-| `POST` | `/school-profile/logo` | `super_service` | Upload logo sekolah (`multipart/form-data`, field `logo_sekolah`, `logo`, atau `file`, `.jpg`/`.jpeg`/`.png`/`.webp`, maks 2 MB), disimpan sebagai Data URL base64 di `logo_sekolah`. |
-| `PUT` | `/school-profile/logo` | `super_service` | Alias `POST /school-profile/logo`. |
-| `PATCH` | `/school-profile/logo` | `super_service` | Alias `POST /school-profile/logo`. |
-| `POST` | `/school-profile/logo-pemda` | `super_service` | Upload logo pemda untuk kop surat (`multipart/form-data`, field `logoPemda`, `logo_pemda`, atau `file`, `.jpg`/`.jpeg`/`.png`/`.webp`, maks 2 MB), disimpan sebagai Data URL base64 di `logoPemda`. |
-| `PUT` | `/school-profile/logo-pemda` | `super_service` | Alias `POST /school-profile/logo-pemda`. |
-| `PATCH` | `/school-profile/logo-pemda` | `super_service` | Alias `POST /school-profile/logo-pemda`. |
+| `GET` | `/school-profile` | `admin`, `principal`, `teacher`, `student`, `super_service` | Mengambil profil, NPSN, kop surat, & aset cetak sekolah (`npsn`, `fotoProfile`, `logo_sekolah`, `logoPemda`, `logoGaruda`, `logoTutWuriHandayani`, `nomenklaturKementerian`, `visi`, `misi`, `kopBaris1`, `kopBaris2`, `alamatLengkap`, `teleponEmailKop`, `schoolId`, `schoolName`). `logoGaruda`, `logoTutWuriHandayani`, dan `nomenklaturKementerian` memiliki nilai default dari backend. |
+| `PUT` | `/school-profile` | `super_service`, `admin`, `principal` | Upsert `npsn` (8 digit angka), `visi`, `misi`, `kopBaris1`, `kopBaris2`, `alamatLengkap`, `teleponEmailKop`, `logoGaruda` (URL/Base64/null), `logoTutWuriHandayani` (URL/Base64/null), `nomenklaturKementerian` (string/null). Minimal satu field wajib diisi. Isi `null`/`""` pada logo nasional/nomenklatur untuk reset ke default. |
+| `PATCH` | `/school-profile` | `super_service`, `admin`, `principal` | Alias `PUT /school-profile` untuk pembaruan parsial profil / kop surat / identitas cetak. |
+| `POST` | `/school-profile/foto` | `super_service`, `admin`, `principal` | Upload foto profil sekolah (`multipart/form-data`, field `fotoProfile` atau `file`, `.jpg`/`.jpeg`/`.png`/`.webp`, maks 2 MB), disimpan sebagai Data URL base64. |
+| `PUT` | `/school-profile/foto` | `super_service`, `admin`, `principal` | Alias `POST /school-profile/foto`. |
+| `PATCH` | `/school-profile/foto` | `super_service`, `admin`, `principal` | Alias `POST /school-profile/foto`. |
+| `POST` | `/school-profile/logo` | `super_service`, `admin`, `principal` | Upload logo sekolah (`multipart/form-data`, field `logo_sekolah`, `logo`, atau `file`, `.jpg`/`.jpeg`/`.png`/`.webp`, maks 2 MB), disimpan sebagai Data URL base64 di `logo_sekolah`. |
+| `PUT` | `/school-profile/logo` | `super_service`, `admin`, `principal` | Alias `POST /school-profile/logo`. |
+| `PATCH` | `/school-profile/logo` | `super_service`, `admin`, `principal` | Alias `POST /school-profile/logo`. |
+| `POST` | `/school-profile/logo-pemda` | `super_service`, `admin`, `principal` | Upload logo pemda untuk kop surat (`multipart/form-data`, field `logoPemda`, `logo_pemda`, atau `file`, `.jpg`/`.jpeg`/`.png`/`.webp`, maks 2 MB), disimpan sebagai Data URL base64 di `logoPemda`. |
+| `PUT` | `/school-profile/logo-pemda` | `super_service`, `admin`, `principal` | Alias `POST /school-profile/logo-pemda`. |
+| `PATCH` | `/school-profile/logo-pemda` | `super_service`, `admin`, `principal` | Alias `POST /school-profile/logo-pemda`. |
+| `POST` | `/school-profile/logo-garuda` | `super_service`, `admin`, `principal` | Upload logo Garuda Pancasila untuk Ijazah (`multipart/form-data`, field `logoGaruda`, `logo_garuda`, atau `file`, `.jpg`/`.jpeg`/`.png`/`.webp`, maks 2 MB; disarankan PNG transparan min. 512x512 px), disimpan sebagai Data URL base64 di `logoGaruda`. |
+| `PUT` | `/school-profile/logo-garuda` | `super_service`, `admin`, `principal` | Alias `POST /school-profile/logo-garuda`. |
+| `PATCH` | `/school-profile/logo-garuda` | `super_service`, `admin`, `principal` | Alias `POST /school-profile/logo-garuda`. |
+| `POST` | `/school-profile/logo-tut-wuri` | `super_service`, `admin`, `principal` | Upload logo Tut Wuri Handayani untuk watermark Ijazah/SKL/Rapor (`multipart/form-data`, field `logoTutWuriHandayani`, `logo_tut_wuri_handayani`, atau `file`, `.jpg`/`.jpeg`/`.png`/`.webp`, maks 2 MB; disarankan PNG transparan min. 512x512 px), disimpan sebagai Data URL base64 di `logoTutWuriHandayani`. |
+| `PUT` | `/school-profile/logo-tut-wuri` | `super_service`, `admin`, `principal` | Alias `POST /school-profile/logo-tut-wuri`. |
+| `PATCH` | `/school-profile/logo-tut-wuri` | `super_service`, `admin`, `principal` | Alias `POST /school-profile/logo-tut-wuri`. |
 
 ### 19. Notifications (`/notifications`)
 | Method | Endpoint | Auth / Role | Query / Aturan Penting |
