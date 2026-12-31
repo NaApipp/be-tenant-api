@@ -217,15 +217,18 @@
 ### 18. School Profile (`/school-profile`)
 | Method | Endpoint | Auth / Role | Query / Aturan Penting |
 |---|---|---|---|
-| `GET` | `/school-profile` | `super_service` | Mengambil profil sekolah (`fotoProfile`, `logo_sekolah`, `visi`, `misi`, `schoolId`, `schoolName`). |
-| `PUT` | `/school-profile` | `super_service` | Upsert `visi` (string, maks 5000) dan/atau `misi` (string atau array string). Minimal satu field wajib diisi. |
-| `PATCH` | `/school-profile` | `super_service` | Alias `PUT /school-profile` untuk pembaruan parsial `visi` / `misi`. |
+| `GET` | `/school-profile` | `super_service` | Mengambil profil & kop surat sekolah (`fotoProfile`, `logo_sekolah`, `logoPemda`, `visi`, `misi`, `kopBaris1`, `kopBaris2`, `alamatLengkap`, `teleponEmailKop`, `schoolId`, `schoolName`). |
+| `PUT` | `/school-profile` | `super_service` | Upsert `visi`, `misi`, `kopBaris1`, `kopBaris2`, `alamatLengkap`, `teleponEmailKop`. Minimal satu field wajib diisi. |
+| `PATCH` | `/school-profile` | `super_service` | Alias `PUT /school-profile` untuk pembaruan parsial profil / kop surat. |
 | `POST` | `/school-profile/foto` | `super_service` | Upload foto profil sekolah (`multipart/form-data`, field `fotoProfile` atau `file`, `.jpg`/`.jpeg`/`.png`/`.webp`, maks 2 MB), disimpan sebagai Data URL base64. |
 | `PUT` | `/school-profile/foto` | `super_service` | Alias `POST /school-profile/foto`. |
 | `PATCH` | `/school-profile/foto` | `super_service` | Alias `POST /school-profile/foto`. |
 | `POST` | `/school-profile/logo` | `super_service` | Upload logo sekolah (`multipart/form-data`, field `logo_sekolah`, `logo`, atau `file`, `.jpg`/`.jpeg`/`.png`/`.webp`, maks 2 MB), disimpan sebagai Data URL base64 di `logo_sekolah`. |
 | `PUT` | `/school-profile/logo` | `super_service` | Alias `POST /school-profile/logo`. |
 | `PATCH` | `/school-profile/logo` | `super_service` | Alias `POST /school-profile/logo`. |
+| `POST` | `/school-profile/logo-pemda` | `super_service` | Upload logo pemda untuk kop surat (`multipart/form-data`, field `logoPemda`, `logo_pemda`, atau `file`, `.jpg`/`.jpeg`/`.png`/`.webp`, maks 2 MB), disimpan sebagai Data URL base64 di `logoPemda`. |
+| `PUT` | `/school-profile/logo-pemda` | `super_service` | Alias `POST /school-profile/logo-pemda`. |
+| `PATCH` | `/school-profile/logo-pemda` | `super_service` | Alias `POST /school-profile/logo-pemda`. |
 
 ### 19. Notifications (`/notifications`)
 | Method | Endpoint | Auth / Role | Query / Aturan Penting |

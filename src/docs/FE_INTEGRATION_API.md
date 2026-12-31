@@ -2542,7 +2542,7 @@ Meluluskan siswa secara manual (otomatis mengubah `students.status` dan `users.s
 > Seluruh endpoint `/school-profile` membutuhkan token `super_service` dari `POST /api/v1/super-service/auth/login` pada header `Authorization: Bearer <token>`.
 
 #### `GET /school-profile` — Role: `super_service`
-- **Deskripsi:** Mengambil profil sekolah (`fotoProfile`, `logo_sekolah`, `visi`, `misi`) dari koleksi `school_profile` tenant. Jika belum pernah diisi, mengembalikan field bernilai `null` beserta `schoolId` dan `schoolName`.
+- **Deskripsi:** Mengambil profil dan bahan kop surat sekolah (`fotoProfile`, `logo_sekolah`, `logoPemda`, `visi`, `misi`, `kopBaris1`, `kopBaris2`, `alamatLengkap`, `teleponEmailKop`) dari koleksi `school_profile` tenant. Jika belum pernah diisi, mengembalikan field bernilai `null` beserta `schoolId` dan `schoolName`.
 - **Response `200`:**
   ```json
   {
@@ -2553,11 +2553,16 @@ Meluluskan siswa secara manual (otomatis mengubah `students.status` dan `users.s
       "schoolName": "SMA TESTING",
       "fotoProfile": "data:image/png;base64,...",
       "logo_sekolah": "data:image/png;base64,...",
+      "logoPemda": "data:image/png;base64,...",
       "visi": "Menjadi sekolah unggul berkarakter.",
       "misi": [
         "Meningkatkan mutu pembelajaran berbasis teknologi.",
         "Membentuk karakter siswa yang disiplin dan berakhlak."
       ],
+      "kopBaris1": "PEMERINTAH PROVINSI DKI JAKARTA",
+      "kopBaris2": "DINAS PENDIDIKAN",
+      "alamatLengkap": "Jl. Pendidikan No. 45, Kec. Menteng, Kota Jakarta Pusat 10310",
+      "teleponEmailKop": "Telp. (021) 3145678 • Email: info@sekolah.sch.id",
       "updatedBy": "6b2e5bc6507a1a9b1bfe4fa0",
       "createdAt": "2026-12-31T02:00:00.000Z",
       "updatedAt": "2026-12-31T02:10:00.000Z"
@@ -2567,19 +2572,27 @@ Meluluskan siswa secara manual (otomatis mengubah `students.status` dan `users.s
 - **Error:** `400 VALIDATION_ERROR`, `401 UNAUTHORIZED` / `TOKEN_REVOKED`, `403 FORBIDDEN`, `404 TENANT_NOT_FOUND`
 
 #### `PUT /school-profile` & `PATCH /school-profile` — Role: `super_service`
-- **Deskripsi:** Menyimpan atau memperbarui `visi` dan/atau `misi` sekolah (upsert).
-- **Request Body** (`.strict()`, minimal salah satu `visi` atau `misi` wajib diisi):
+- **Deskripsi:** Menyimpan atau memperbarui profil dan data kop surat sekolah (upsert).
+- **Request Body** (`.strict()`, minimal satu field wajib diisi):
   ```json
   {
     "visi": "Menjadi sekolah unggul berkarakter.",
     "misi": [
       "Meningkatkan mutu pembelajaran.",
       "Membentuk karakter siswa yang disiplin."
-    ]
+    ],
+    "kopBaris1": "PEMERINTAH PROVINSI DKI JAKARTA",
+    "kopBaris2": "DINAS PENDIDIKAN",
+    "alamatLengkap": "Jl. Pendidikan No. 45, Kec. Menteng, Kota Jakarta Pusat 10310",
+    "teleponEmailKop": "Telp. (021) 3145678 • Email: info@sekolah.sch.id"
   }
   ```
   - `visi`: string (opsional, maks 5000 karakter)
   - `misi`: string (maks 5000 karakter) **atau** array of string (maks 50 item, tiap item 1–1000 karakter)
+  - `kopBaris1`: string (opsional, maks 200 karakter — Kop Baris 1 Pemda / Yayasan)
+  - `kopBaris2`: string (opsional, maks 200 karakter — Kop Baris 2 Dinas / Bidang)
+  - `alamatLengkap`: string (opsional, maks 500 karakter — Alamat Lengkap Sekolah)
+  - `teleponEmailKop`: string (opsional, maks 200 karakter — Telepon & Email Kop)
 - **Response `200`:** sama dengan `GET /school-profile`.
 - **Error:** `400 VALIDATION_ERROR`, `401 UNAUTHORIZED` / `TOKEN_REVOKED`, `403 FORBIDDEN`, `404 TENANT_NOT_FOUND`
 
@@ -2600,8 +2613,15 @@ Meluluskan siswa secara manual (otomatis mengubah `students.status` dan `users.s
   - Ukuran maksimal: `2 MB`
 - **Response `200`:** sama dengan `GET /school-profile` dengan `logo_sekolah` terbaru.
 - **Error:** `400 FILE_REQUIRED` / `INVALID_IMAGE_TYPE` / `FILE_TOO_LARGE` / `UPLOAD_ERROR`, `401 UNAUTHORIZED` / `TOKEN_REVOKED`, `403 FORBIDDEN`, `404 TENANT_NOT_FOUND`
-- **Response `200`:** sama dengan `GET /school-profile` dengan `fotoProfile` terbaru.
-- **Error:** `400 FILE_REQUIRED` / `INVALID_IMAGE_TYPE` / `FILE_TOO_LARGE` / `VALIDATION_ERROR`, `401 UNAUTHORIZED` / `TOKEN_REVOKED`, `403 FORBIDDEN`, `404 TENANT_NOT_FOUND`
+
+#### `POST /school-profile/logo-pemda`, `PUT /school-profile/logo-pemda`, & `PATCH /school-profile/logo-pemda` — Role: `super_service`
+- **Deskripsi:** Mengunggah logo pemda untuk kop surat (`multipart/form-data`). Gambar dikonversi menjadi Data URL base64 (`data:image/...;base64,...`) dan disimpan ke field `logoPemda`.
+- **Form Data:**
+  - Field file: `logoPemda`, `logo_pemda`, atau `file`
+  - Format yang didukung: `.jpg`, `.jpeg`, `.png`, `.webp`
+  - Ukuran maksimal: `2 MB`
+- **Response `200`:** sama dengan `GET /school-profile` dengan `logoPemda` terbaru.
+- **Error:** `400 FILE_REQUIRED` / `INVALID_IMAGE_TYPE` / `FILE_TOO_LARGE` / `UPLOAD_ERROR`, `401 UNAUTHORIZED` / `TOKEN_REVOKED`, `403 FORBIDDEN`, `404 TENANT_NOT_FOUND`
 
 ---
 

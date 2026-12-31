@@ -4545,6 +4545,7 @@ export const openApiSpec = {
                         schoolName: { type: "string", nullable: true },
                         fotoProfile: { type: "string", nullable: true },
                         logo_sekolah: { type: "string", nullable: true },
+                        logoPemda: { type: "string", nullable: true },
                         visi: { type: "string", nullable: true },
                         misi: {
                           oneOf: [
@@ -4553,6 +4554,10 @@ export const openApiSpec = {
                           ],
                           nullable: true,
                         },
+                        kopBaris1: { type: "string", nullable: true },
+                        kopBaris2: { type: "string", nullable: true },
+                        alamatLengkap: { type: "string", nullable: true },
+                        teleponEmailKop: { type: "string", nullable: true },
                         updatedBy: { type: "string", nullable: true },
                         createdAt: { type: "string", format: "date-time", nullable: true },
                         updatedAt: { type: "string", format: "date-time", nullable: true },
@@ -4571,9 +4576,9 @@ export const openApiSpec = {
       },
       put: {
         tags: ["School Profile"],
-        summary: "Simpan / perbarui visi dan misi sekolah",
+        summary: "Simpan / perbarui profil dan kop surat sekolah",
         description:
-          "Memerlukan Bearer token `super_service`. Minimal salah satu dari `visi` atau `misi` wajib diisi.",
+          "Memerlukan Bearer token `super_service`. Minimal salah satu field profil/kop surat wajib diisi.",
         security: [{ bearerAuth: [] }],
         parameters: [{ $ref: "#/components/parameters/SchoolSlug" }],
         requestBody: {
@@ -4595,6 +4600,10 @@ export const openApiSpec = {
                       },
                     ],
                   },
+                  kopBaris1: { type: "string", maxLength: 200 },
+                  kopBaris2: { type: "string", maxLength: 200 },
+                  alamatLengkap: { type: "string", maxLength: 500 },
+                  teleponEmailKop: { type: "string", maxLength: 200 },
                 },
               },
             },
@@ -4610,7 +4619,7 @@ export const openApiSpec = {
       },
       patch: {
         tags: ["School Profile"],
-        summary: "Perbarui parsial visi dan misi sekolah",
+        summary: "Perbarui parsial profil dan kop surat sekolah",
         description: "Alias `PUT /api/v1/{schoolSlug}/school-profile`.",
         security: [{ bearerAuth: [] }],
         parameters: [{ $ref: "#/components/parameters/SchoolSlug" }],
@@ -4633,6 +4642,10 @@ export const openApiSpec = {
                       },
                     ],
                   },
+                  kopBaris1: { type: "string", maxLength: 200 },
+                  kopBaris2: { type: "string", maxLength: 200 },
+                  alamatLengkap: { type: "string", maxLength: 500 },
+                  teleponEmailKop: { type: "string", maxLength: 200 },
                 },
               },
             },
@@ -4787,6 +4800,66 @@ export const openApiSpec = {
         parameters: [{ $ref: "#/components/parameters/SchoolSlug" }],
         responses: {
           "200": { description: "Logo sekolah berhasil diperbarui" },
+          "400": { $ref: "#/components/responses/ValidationError" },
+          "401": { $ref: "#/components/responses/UnauthorizedError" },
+          "403": { $ref: "#/components/responses/ForbiddenError" },
+          "404": { $ref: "#/components/responses/NotFoundError" },
+        },
+      },
+    },
+    "/api/v1/{schoolSlug}/school-profile/logo-pemda": {
+      post: {
+        tags: ["School Profile"],
+        summary: "Unggah logo pemda untuk kop surat (logoPemda)",
+        description:
+          "Memerlukan Bearer token `super_service`. Upload `multipart/form-data` pada field `logoPemda`, `logo_pemda`, atau `file` (`.jpg`, `.jpeg`, `.png`, `.webp`, maks 2 MB). Disimpan sebagai Data URL base64 di field `logoPemda`.",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ $ref: "#/components/parameters/SchoolSlug" }],
+        requestBody: {
+          required: true,
+          content: {
+            "multipart/form-data": {
+              schema: {
+                type: "object",
+                properties: {
+                  logoPemda: { type: "string", format: "binary" },
+                  logo_pemda: { type: "string", format: "binary" },
+                  file: { type: "string", format: "binary" },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          "200": { description: "Logo pemda berhasil diperbarui" },
+          "400": { $ref: "#/components/responses/ValidationError" },
+          "401": { $ref: "#/components/responses/UnauthorizedError" },
+          "403": { $ref: "#/components/responses/ForbiddenError" },
+          "404": { $ref: "#/components/responses/NotFoundError" },
+        },
+      },
+      put: {
+        tags: ["School Profile"],
+        summary: "Unggah / ganti logo pemda (PUT)",
+        description: "Alias `POST /api/v1/{schoolSlug}/school-profile/logo-pemda`.",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ $ref: "#/components/parameters/SchoolSlug" }],
+        responses: {
+          "200": { description: "Logo pemda berhasil diperbarui" },
+          "400": { $ref: "#/components/responses/ValidationError" },
+          "401": { $ref: "#/components/responses/UnauthorizedError" },
+          "403": { $ref: "#/components/responses/ForbiddenError" },
+          "404": { $ref: "#/components/responses/NotFoundError" },
+        },
+      },
+      patch: {
+        tags: ["School Profile"],
+        summary: "Unggah / ganti logo pemda (PATCH)",
+        description: "Alias `POST /api/v1/{schoolSlug}/school-profile/logo-pemda`.",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ $ref: "#/components/parameters/SchoolSlug" }],
+        responses: {
+          "200": { description: "Logo pemda berhasil diperbarui" },
           "400": { $ref: "#/components/responses/ValidationError" },
           "401": { $ref: "#/components/responses/UnauthorizedError" },
           "403": { $ref: "#/components/responses/ForbiddenError" },
