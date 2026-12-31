@@ -229,6 +229,58 @@ function formatAdministration(
   };
 }
 
+const ROMAN_GRADES = [
+  "I",
+  "II",
+  "III",
+  "IV",
+  "V",
+  "VI",
+  "VII",
+  "VIII",
+  "IX",
+  "X",
+  "XI",
+  "XII",
+] as const;
+
+/**
+ * Menghitung tingkat kelas berikutnya secara otomatis dari `class.grade`
+ * (mendukung angka "1"-"11" maupun Romawi "I"-"XI").
+ */
+function inferNextGrade(currentGrade?: string | null): string | null {
+  if (!currentGrade) return null;
+  const trimmed = currentGrade.trim();
+  if (!trimmed) return null;
+
+  if (/^\d+$/.test(trimmed)) {
+    const num = Number(trimmed);
+    if (num >= 1 && num < 12) {
+      return String(num + 1);
+    }
+    return null;
+  }
+
+  const upper = trimmed.toUpperCase();
+  const romanIndex = ROMAN_GRADES.indexOf(
+    upper as (typeof ROMAN_GRADES)[number]
+  );
+  if (romanIndex >= 0 && romanIndex < ROMAN_GRADES.length - 1) {
+    return ROMAN_GRADES[romanIndex + 1];
+  }
+
+  return null;
+}
+
+function resolvePromotedToGrade(
+  decision: PromotionDecision | undefined,
+  explicitGrade: string | undefined,
+  currentGrade?: string | null
+): string | null {
+  if (decision !== "naik_kelas") return null;
+  return explicitGrade ?? inferNextGrade(currentGrade);
+}
+
 async function enrichReportCards(
   db: Db,
   docs: WithId<ReportCardDoc>[],
@@ -265,6 +317,11 @@ async function enrichReportCards(
       totalSubjects: doc.subjects.length,
       homeroomNotes: doc.homeroomNotes ?? null,
       promotionDecision: doc.promotionDecision ?? null,
+      promotedToGrade: resolvePromotedToGrade(
+        doc.promotionDecision,
+        doc.promotedToGrade,
+        classDoc?.grade
+      ),
       printCount: doc.printCount ?? 0,
       school: school
         ? {
@@ -748,12 +805,16 @@ export async function validateHomeroomReportCards(
 
   const notesByStudent = new Map<string, string>();
   const promotionByStudent = new Map<string, PromotionDecision>();
+  const promotedToGradeByStudent = new Map<string, string>();
   for (const n of input.studentNotes ?? []) {
     if (n.homeroomNotes !== undefined) {
       notesByStudent.set(n.studentId, n.homeroomNotes);
     }
     if (n.promotionDecision !== undefined) {
       promotionByStudent.set(n.studentId, n.promotionDecision);
+    }
+    if (n.promotedToGrade !== undefined) {
+      promotedToGradeByStudent.set(n.studentId, n.promotedToGrade);
     }
   }
 
@@ -815,6 +876,10 @@ export async function validateHomeroomReportCards(
       },
       homeroomNotes: notesByStudent.get(sidHex),
       promotionDecision: promotionByStudent.get(sidHex),
+      promotedToGrade:
+        promotionByStudent.get(sidHex) === "naik_kelas"
+          ? promotedToGradeByStudent.get(sidHex)
+          : undefined,
       validatedBy: actorUserId,
       validatedAt: now,
       printCount: 0,
