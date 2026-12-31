@@ -1,7 +1,7 @@
 import { Db, ObjectId, WithId } from "mongodb";
 import { SchoolDoc, StudentDoc } from "../../database/collections";
 import { AppError } from "../../utils/errors";
-import { parseObjectId } from "../../utils/objectId";
+import { parseObjectId, toIdString } from "../../utils/objectId";
 import {
   AlumniListFilter,
   createAuditLog,
@@ -329,7 +329,7 @@ export async function getAlumniCertificate(
   return {
     type: query.type,
     school: {
-      id: school._id.toHexString(),
+      id: toIdString(school._id),
       name: school.name,
     },
     student: {

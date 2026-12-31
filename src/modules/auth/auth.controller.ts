@@ -1,5 +1,6 @@
 import { Request, Response, NextFunction } from "express";
 import { AppError } from "../../utils/errors";
+import { toIdString } from "../../utils/objectId";
 import { sendSuccess } from "../../utils/response";
 import {
   FirstLoginChangeInput,
@@ -17,7 +18,7 @@ function getTenantContext(res: Response) {
   if (!db || !school) {
     throw new AppError(500, "TENANT_CONTEXT_MISSING", "Konteks tenant tidak tersedia.");
   }
-  return { db, schoolId: school._id.toHexString(), schoolName: school.name };
+  return { db, schoolId: toIdString(school._id), schoolName: school.name };
 }
 
 export async function loginController(

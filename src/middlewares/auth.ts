@@ -1,5 +1,6 @@
 import { Request, Response, NextFunction } from "express";
 import { AppError } from "../utils/errors";
+import { toIdString } from "../utils/objectId";
 import { verifyAccessToken } from "../utils/token";
 
 export function authMiddleware(req: Request, res: Response, next: NextFunction): void {
@@ -31,7 +32,7 @@ export function authMiddleware(req: Request, res: Response, next: NextFunction):
     }
 
     // Isolasi tenant: schoolId di token wajib sama dengan sekolah dari URL slug
-    if (payload.schoolId !== school._id.toHexString()) {
+    if (payload.schoolId !== toIdString(school._id)) {
       throw new AppError(403, "TENANT_MISMATCH", "Token tidak berlaku untuk sekolah ini.");
     }
 

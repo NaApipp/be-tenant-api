@@ -1,6 +1,7 @@
 import { Db, WithId } from "mongodb";
 import { SchoolDoc, SchoolProfileDoc } from "../../database/collections";
 import { AppError } from "../../utils/errors";
+import { toIdString } from "../../utils/objectId";
 import {
   findSchoolProfile,
   upsertSchoolProfile,
@@ -22,7 +23,7 @@ function formatSchoolProfile(
 ) {
   if (!profile) {
     return {
-      schoolId: school?._id.toHexString() ?? null,
+      schoolId: school?._id ? toIdString(school._id) : null,
       schoolName: school?.name ?? null,
       fotoProfile: null,
       logo_sekolah: null,
@@ -44,8 +45,8 @@ function formatSchoolProfile(
     ...rest
   } = profile;
   return {
-    id: _id.toHexString(),
-    schoolId: school?._id.toHexString() ?? null,
+    id: toIdString(_id),
+    schoolId: school?._id ? toIdString(school._id) : null,
     schoolName: school?.name ?? null,
     fotoProfile: fotoProfile ?? null,
     logo_sekolah: logo_sekolah ?? null,

@@ -14,7 +14,7 @@ import {
   UserRole,
 } from "../../database/collections";
 import { AppError } from "../../utils/errors";
-import { parseObjectId } from "../../utils/objectId";
+import { parseObjectId, toIdString } from "../../utils/objectId";
 import {
   createAuditLog,
   createNotification,
@@ -330,7 +330,7 @@ async function enrichReportCards(
       printCount: doc.printCount ?? 0,
       school: school
         ? {
-            id: school._id.toHexString(),
+            id: toIdString(school._id),
             name: school.name,
           }
         : undefined,

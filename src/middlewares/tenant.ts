@@ -3,6 +3,7 @@ import { getAdminDb, getTenantDb } from "../config/mongo";
 import { getAdminCollections } from "../database/collections";
 import { escapeRegex } from "../utils/escapeRegex";
 import { AppError } from "../utils/errors";
+import { toIdString } from "../utils/objectId";
 
 /**
  * Mencari sekolah aktif (status: "paid") di DB admin berdasarkan :schoolSlug
@@ -44,7 +45,7 @@ export async function tenantMiddleware(
     }
 
     res.locals.school = school;
-    res.locals.db = await getTenantDb(school._id.toHexString(), school.dbName);
+    res.locals.db = await getTenantDb(toIdString(school._id), school.dbName);
     next();
   } catch (err) {
     next(err);
