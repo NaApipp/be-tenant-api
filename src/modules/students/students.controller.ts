@@ -18,7 +18,7 @@ function getContext(res: Response) {
   if (!user) {
     throw new AppError(401, "UNAUTHORIZED", "Silakan login terlebih dahulu.");
   }
-  return { db, userId: user.sub };
+  return { db, userId: user.sub, role: user.role };
 }
 
 export async function listController(
@@ -110,7 +110,7 @@ export async function uploadPhotoController(
   next: NextFunction
 ): Promise<void> {
   try {
-    const { db, userId } = getContext(res);
+    const { db, userId, role } = getContext(res);
     const params = res.locals.validatedParams as { id: string };
     if (!req.file) {
       throw new AppError(
@@ -122,6 +122,7 @@ export async function uploadPhotoController(
     const result = await studentsService.updateStudentPhoto(
       db,
       userId,
+      role,
       params.id,
       req.file
     );

@@ -421,6 +421,7 @@ async function processStudentBatch(
 export async function updateStudentPhoto(
   db: Db,
   actorUserIdHex: string,
+  actorRole: string,
   idParam: string,
   file: Express.Multer.File
 ) {
@@ -432,6 +433,17 @@ export async function updateStudentPhoto(
   const existing = await findStudentById(db, id);
   if (!existing) {
     throw new AppError(404, "STUDENT_NOT_FOUND", "Data siswa tidak ditemukan.");
+  }
+
+  if (
+    actorRole === "student" &&
+    (!existing.userId || existing.userId.toHexString() !== actorUserIdHex)
+  ) {
+    throw new AppError(
+      403,
+      "FORBIDDEN",
+      "Siswa hanya dapat mengunggah pas foto miliknya sendiri."
+    );
   }
 
   const mime =
