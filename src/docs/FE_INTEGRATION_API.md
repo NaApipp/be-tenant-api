@@ -124,7 +124,7 @@ Role yang tersedia: `admin`, `principal`, `teacher`, `student`, plus endpoint `P
 | **Subjects** | `POST`, `PATCH`, `DELETE /subjects` | ✅ | ❌ | ❌ | ❌ | ❌ |
 | **Teachers** | `GET /teachers`, `GET /teachers/:id` | ✅ | ✅ | ❌ | ❌ | ❌ |
 | **Teachers** | `POST /teachers`, `PATCH`, `DELETE /teachers/:id`, `/teachers/import*`, `/teachers/bulk` | ✅ | ❌ | ❌ | ❌ | ❌ |
-| **Students** | `GET`, `POST`, `GET /:id`, `PATCH`, `DELETE /students` | ✅ | ❌ | ❌ | ❌ | ❌ |
+| **Students** | `GET`, `POST`, `GET /:id`, `PATCH`, `POST\|PUT\|PATCH /:id/photo`, `DELETE /students` | ✅ | ❌ | ❌ | ❌ | ❌ |
 | **Classes** | `GET /classes`, `GET /classes/:id/students` | ✅ | ❌ | ✅ (wali/yg diajar) | ❌ | ❌ |
 | **Classes** | `POST`, `PATCH`, `DELETE /classes`, `PUT /:id/homeroom`, `POST /:id/students` | ✅ | ❌ | ❌ | ❌ | ❌ |
 | **Accounts** | `GET /accounts`, `POST /accounts/bulk`, `PATCH /accounts/:id`, `POST /accounts/:id/reset-password` | ✅ | ❌ | ❌ | ❌ | ❌ |
@@ -960,6 +960,16 @@ Seluruh path di bawah relatif terhadap `/api/v1/:schoolSlug`.
 - **Response `200`:** objek student terbaru.
 - **Error:** `400 VALIDATION_ERROR` / `INVALID_OBJECT_ID`, `404 STUDENT_NOT_FOUND`, `409 NISN_EXISTS` / `ACCOUNT_EXISTS`
 
+#### `POST /students/:id/photo`, `PUT /students/:id/photo`, & `PATCH /students/:id/photo` (Alias: `/students/:id/pas-foto`)
+- **Deskripsi:** Mengunggah pas foto siswa (`multipart/form-data`). Gambar dikonversi menjadi Data URL base64 (`data:image/...;base64,...`) dan disimpan ke field `pasFoto` pada dokumen siswa.
+- **Path Params:** `id` (ObjectId 24 hex)
+- **Form Data:**
+  - Field file: `pasFoto`, `photo`, `foto`, atau `file`
+  - Format yang didukung: `.jpg`, `.jpeg`, `.png`, `.webp`
+  - Ukuran maksimal: `2 MB`
+- **Response `200`:** objek student lengkap (field `pasFoto` berisi Data URL base64 gambar yang diunggah).
+- **Error:** `400 INVALID_OBJECT_ID` / `FILE_REQUIRED` / `INVALID_IMAGE_TYPE` / `FILE_TOO_LARGE` / `UPLOAD_ERROR`, `401 UNAUTHORIZED`, `403 FORBIDDEN`, `404 STUDENT_NOT_FOUND`
+
 #### `DELETE /students/:id`
 - **Path Params:** `id` (ObjectId 24 hex)
 - **Response `200`:**
@@ -1567,7 +1577,11 @@ Flow E-Rapor: **Guru Mapel** (`submit-subject`) → **Wali Kelas** (`homeroom/va
 
 > **Catatan Integrasi Dasbor TU (`SekolahRaporLeger.vue`):**
 > - **Sinkronisasi Mode Rapor (`raporMode`)**: Saat `onMounted`, panggil `GET /report-cards/settings` untuk membaca `raporMode` (`"semester"` atau `"promotion"`, default `"semester"`) sebagai sumber utama global per sekolah. Saat TU mengganti tombol mode, simpan via `PUT /report-cards/settings` dengan `{ "raporMode": "semester" | "promotion" }`.
-> - **Modal & Leger Read-Only**: Endpoint `GET /report-cards` dan `GET /report-cards/:id` mengembalikan field `promotionDecision` secara *read-only*. TU (`admin`) tidak memiliki akses mengubah nilai maupun keputusan kenaikan kelas; input dilakukan oleh Guru Mapel & Wali Kelas.
+> - **Modal & Leger Read-Only**: Endpoint `GET /report-cards` dan `GET /report-cards/:id` mengembalikan field `promotionDecision` dan `promotedToGrade` secara *read-only*. TU (`admin`) tidak memiliki akses mengubah nilai maupun keputusan kenaikan kelas; input dilakukan oleh Guru Mapel & Wali Kelas.
+> - **Aturan `promotedToGrade` (Naik ke Kelas Berapa)**:
+>   - Field `promotedToGrade` tersedia di seluruh response E-Rapor (`GET /report-cards`, `GET /report-cards/:id`, `GET /report-cards/my`, `POST /report-cards/:id/print`, `POST /report-cards/class/:classId/print`).
+>   - Jika `promotionDecision === "naik_kelas"`: menggunakan override `promotedToGrade` dari input wali kelas saat `homeroom/validate`, atau dihitung otomatis +1 dari `class.grade` (mendukung angka `"1"`–`"11"` → `"2"`–`"12"` maupun Romawi `"I"`–`"XI"` → `"II"`–`"XII"`, serta `null` jika `class.grade` sudah `"12"`/`"XII"` atau tidak dikenali tanpa override).
+>   - Jika `promotionDecision` selain `"naik_kelas"` (`"tinggal_kelas"`, `"lulus"`, `"tidak_lulus"`, atau `null`): `promotedToGrade` selalu bernilai `null`.
 > - **Status Publish**: Hanya Wali Kelas (`teacher`) yang mengubah status rapor menjadi `published` melalui `POST /report-cards/:id/print` atau `POST /report-cards/class/:classId/print`. TU hanya mencetak leger secara *read-only* dan mengelola pengesahan sekolah.
 
 > **Biodata Siswa Lengkap:** Endpoint `POST/PATCH /students` mendukung field opsional biodata lengkap rapor (`birthPlace`, `religion`, `childOrder`, `familyStatus`, `address`, `phone`, `admission`, `previousEducation`, `parents`, `guardian`) yang otomatis ikut disertakan pada payload E-Rapor.
@@ -1668,6 +1682,7 @@ Mengirim nilai mapel untuk satu kelas & semester ke wali kelas. Nilai `tugas`, `
 - **Error:** `400 VALIDATION_ERROR` / `INVALID_OBJECT_ID` / `ACTIVE_ACADEMIC_YEAR_NOT_FOUND`, `403 FORBIDDEN` / `NOT_HOMEROOM_TEACHER`, `404 ACADEMIC_YEAR_NOT_FOUND` / `CLASS_NOT_FOUND`
 
 #### `POST /report-cards/homeroom/validate` — Role: `teacher` (Wali Kelas)
+- **Aturan Lock Per Siswa:** Jika sebagian siswa di kelas sudah berstatus `forwarded_to_tu` atau `published`, endpoint tetap dapat memvalidasi siswa lain yang belum terkunci. Error `409 REPORT_CARD_LOCKED` hanya dilempar jika ada `studentId` di dalam `studentNotes` yang sudah terkunci (atau jika seluruh siswa di kelas sudah terkunci). Siswa yang sudah `forwarded_to_tu`/`published` otomatis dilewati saat penyimpanan agar status & catatannya tidak tertimpa.
 - **Request Body** (`.strict()`):
   ```json
   {
@@ -1678,12 +1693,13 @@ Mengirim nilai mapel untuk satu kelas & semester ke wali kelas. Nilai `tugas`, `
       {
         "studentId": "6b2e5bc9507a1a9b1bfe4fbe",
         "homeroomNotes": "Pertahankan prestasi belajarmu.",
-        "promotionDecision": "naik_kelas"
+        "promotionDecision": "naik_kelas",
+        "promotedToGrade": "11"
       }
     ]
   }
   ```
-  - `classId` wajib; `academicYearId`, `semester`, `studentNotes` (`homeroomNotes` max 1000 karakter, `promotionDecision`: `"naik_kelas" | "tinggal_kelas" | "lulus" | "tidak_lulus"`) opsional.
+  - `classId` wajib; `academicYearId`, `semester`, `studentNotes` (`homeroomNotes` max 1000 karakter, `promotionDecision`: `"naik_kelas" | "tinggal_kelas" | "lulus" | "tidak_lulus"`, `promotedToGrade`: opsional string 1–20 karakter untuk override tingkat kelas tujuan saat `naik_kelas`; jika tidak diisi maka dihitung otomatis +1 dari `class.grade`, dan jika `promotionDecision` bukan `naik_kelas` maka nilai `promotedToGrade` diabaikan/dihapus) opsional.
 - **Response `200`:**
   ```json
   {
@@ -1750,6 +1766,7 @@ Mengirim nilai mapel untuk satu kelas & semester ke wali kelas. Nilai `tugas`, `
         "totalSubjects": 1,
         "homeroomNotes": "Pertahankan prestasi belajarmu.",
         "promotionDecision": "naik_kelas",
+        "promotedToGrade": "11",
         "printCount": 0,
         "administration": {
           "endorsementPlace": "Jakarta",
@@ -2445,6 +2462,164 @@ Meluluskan siswa secara manual (otomatis mengubah `students.status` dan `users.s
 
 ---
 
+### 6.18 School Profile (`/school-profile`) — Role: `super_service`
+
+> Seluruh endpoint `/school-profile` membutuhkan token `super_service` dari `POST /api/v1/super-service/auth/login` pada header `Authorization: Bearer <token>`.
+
+#### `GET /school-profile` — Role: `super_service`
+- **Deskripsi:** Mengambil profil sekolah (`fotoProfile`, `logo_sekolah`, `visi`, `misi`) dari koleksi `school_profile` tenant. Jika belum pernah diisi, mengembalikan field bernilai `null` beserta `schoolId` dan `schoolName`.
+- **Response `200`:**
+  ```json
+  {
+    "success": true,
+    "data": {
+      "id": "6b2e5bc6507a1a9b1bfe4fb0",
+      "schoolId": "6b2d16687d43627f2158a4fe",
+      "schoolName": "SMA TESTING",
+      "fotoProfile": "data:image/png;base64,...",
+      "logo_sekolah": "data:image/png;base64,...",
+      "visi": "Menjadi sekolah unggul berkarakter.",
+      "misi": [
+        "Meningkatkan mutu pembelajaran berbasis teknologi.",
+        "Membentuk karakter siswa yang disiplin dan berakhlak."
+      ],
+      "updatedBy": "6b2e5bc6507a1a9b1bfe4fa0",
+      "createdAt": "2026-12-31T02:00:00.000Z",
+      "updatedAt": "2026-12-31T02:10:00.000Z"
+    }
+  }
+  ```
+- **Error:** `400 VALIDATION_ERROR`, `401 UNAUTHORIZED` / `TOKEN_REVOKED`, `403 FORBIDDEN`, `404 TENANT_NOT_FOUND`
+
+#### `PUT /school-profile` & `PATCH /school-profile` — Role: `super_service`
+- **Deskripsi:** Menyimpan atau memperbarui `visi` dan/atau `misi` sekolah (upsert).
+- **Request Body** (`.strict()`, minimal salah satu `visi` atau `misi` wajib diisi):
+  ```json
+  {
+    "visi": "Menjadi sekolah unggul berkarakter.",
+    "misi": [
+      "Meningkatkan mutu pembelajaran.",
+      "Membentuk karakter siswa yang disiplin."
+    ]
+  }
+  ```
+  - `visi`: string (opsional, maks 5000 karakter)
+  - `misi`: string (maks 5000 karakter) **atau** array of string (maks 50 item, tiap item 1–1000 karakter)
+- **Response `200`:** sama dengan `GET /school-profile`.
+- **Error:** `400 VALIDATION_ERROR`, `401 UNAUTHORIZED` / `TOKEN_REVOKED`, `403 FORBIDDEN`, `404 TENANT_NOT_FOUND`
+
+#### `POST /school-profile/foto`, `PUT /school-profile/foto`, & `PATCH /school-profile/foto` — Role: `super_service`
+- **Deskripsi:** Mengunggah foto profil sekolah (`multipart/form-data`). Gambar dikonversi menjadi Data URL base64 (`data:image/...;base64,...`) dan disimpan ke field `fotoProfile`.
+- **Form Data:**
+  - Field file: `fotoProfile` atau `file`
+  - Format yang didukung: `.jpg`, `.jpeg`, `.png`, `.webp`
+  - Ukuran maksimal: `2 MB`
+- **Response `200`:** sama dengan `GET /school-profile` dengan `fotoProfile` terbaru.
+- **Error:** `400 FILE_REQUIRED` / `INVALID_IMAGE_TYPE` / `FILE_TOO_LARGE` / `UPLOAD_ERROR`, `401 UNAUTHORIZED` / `TOKEN_REVOKED`, `403 FORBIDDEN`, `404 TENANT_NOT_FOUND`
+
+#### `POST /school-profile/logo`, `PUT /school-profile/logo`, & `PATCH /school-profile/logo` — Role: `super_service`
+- **Deskripsi:** Mengunggah logo sekolah (`multipart/form-data`). Gambar dikonversi menjadi Data URL base64 (`data:image/...;base64,...`) dan disimpan ke field `logo_sekolah`.
+- **Form Data:**
+  - Field file: `logo_sekolah`, `logo`, atau `file`
+  - Format yang didukung: `.jpg`, `.jpeg`, `.png`, `.webp`
+  - Ukuran maksimal: `2 MB`
+- **Response `200`:** sama dengan `GET /school-profile` dengan `logo_sekolah` terbaru.
+- **Error:** `400 FILE_REQUIRED` / `INVALID_IMAGE_TYPE` / `FILE_TOO_LARGE` / `UPLOAD_ERROR`, `401 UNAUTHORIZED` / `TOKEN_REVOKED`, `403 FORBIDDEN`, `404 TENANT_NOT_FOUND`
+- **Response `200`:** sama dengan `GET /school-profile` dengan `fotoProfile` terbaru.
+- **Error:** `400 FILE_REQUIRED` / `INVALID_IMAGE_TYPE` / `FILE_TOO_LARGE` / `VALIDATION_ERROR`, `401 UNAUTHORIZED` / `TOKEN_REVOKED`, `403 FORBIDDEN`, `404 TENANT_NOT_FOUND`
+
+---
+
+### 6.19 Super Service Auth (`/api/v1/super-service/auth`)
+
+> Prefix endpoint ini berada langsung di `/api/v1/super-service/auth` (**tanpa** `:schoolSlug`).
+
+#### `POST /api/v1/super-service/auth/login` — Publik (`super_service` only)
+- **Deskripsi:** Login untuk akun `super_service` pada koleksi `vendor_admin` di DB admin.
+- **Request Body** (minimal salah satu `username` atau `email` wajib diisi):
+  ```json
+  {
+    "username": "superservice",
+    "password": "password123"
+  }
+  ```
+- **Response `200`:**
+  ```json
+  {
+    "success": true,
+    "data": {
+      "message": "Login berhasil.",
+      "user": {
+        "id": "6b2e5bc6507a1a9b1bfe4fa0",
+        "_id": "6b2e5bc6507a1a9b1bfe4fa0",
+        "username": "superservice",
+        "email": "superservice@sims.id",
+        "fullName": "Super Service",
+        "role": "super_service"
+      },
+      "token": "<jwt_token>"
+    }
+  }
+  ```
+- **Error:** `400 VALIDATION_ERROR`, `401 INVALID_CREDENTIALS`, `403 FORBIDDEN`
+
+#### `POST /api/v1/super-service/auth/logout` — Publik / `super_service`
+- **Deskripsi:** Mencabut (revoke) Bearer token aktif (jika dikirim pada header `Authorization`) ke `super_service_revoked_tokens` dan menghapus cookie `token`.
+- **Response `200`:**
+  ```json
+  {
+    "success": true,
+    "data": {
+      "loggedOut": true,
+      "message": "Logout berhasil."
+    }
+  }
+  ```
+
+#### `GET /api/v1/super-service/auth/me` — Role: `super_service`
+- **Deskripsi:** Mengambil profil user `super_service` yang sedang login.
+- **Response `200`:**
+  ```json
+  {
+    "success": true,
+    "data": {
+      "user": {
+        "id": "6b2e5bc6507a1a9b1bfe4fa0",
+        "_id": "6b2e5bc6507a1a9b1bfe4fa0",
+        "username": "superservice",
+        "email": "superservice@sims.id",
+        "fullName": "Super Service",
+        "role": "super_service"
+      }
+    }
+  }
+  ```
+- **Error:** `401 UNAUTHORIZED` / `INVALID_TOKEN` / `TOKEN_REVOKED`, `403 FORBIDDEN`, `404 USER_NOT_FOUND`
+
+#### `POST /api/v1/super-service/auth/change-password` — Role: `super_service`
+- **Deskripsi:** Mengubah password akun `super_service` dan langsung me-revoke token aktif sehingga frontend perlu login ulang.
+- **Request Body:**
+  ```json
+  {
+    "oldPassword": "password123",
+    "newPassword": "newPassword456"
+  }
+  ```
+  - `newPassword`: `6` – `100` karakter.
+- **Response `200`:**
+  ```json
+  {
+    "success": true,
+    "data": {
+      "changed": true,
+      "message": "Password berhasil diubah, silakan login ulang."
+    }
+  }
+  ```
+- **Error:** `400 VALIDATION_ERROR` / `INVALID_OBJECT_ID` / `INVALID_OLD_PASSWORD`, `401 UNAUTHORIZED` / `TOKEN_REVOKED`, `403 FORBIDDEN`, `404 USER_NOT_FOUND`
+
+---
+
 ## 7. Happy Path Flow per Role
 
 1. **`admin`:** Login → Setup `academic-years` (aktif) & `subjects` → Tambah `teachers` & `students` → Buat `classes` → Set `homeroom` → Enroll `students` ke kelas → Buat `schedules` → Kelola `accounts` / `invoices` / `announcements` → Luluskan siswa (`POST /alumni`), lengkapi no. ijazah/SKL (`PATCH /alumni/:studentId`), & cetak SKL/Ijazah (`GET|POST /alumni/:studentId/print`).
@@ -2452,6 +2627,7 @@ Meluluskan siswa secara manual (otomatis mengubah `students.status` dan `users.s
 3. **`teacher`:** Login (NIP/email + `ddmmyy`) → Cek `mustSetPassword` → `POST /auth/first-login-change` → Lihat `GET /schedules` → Isi `POST /journals` & `POST /grades` → (Jika wali kelas) isi `POST /attendances` → Ambil kelas tujuan via `GET /announcements/targets` & kirim pengumuman kelas via `POST /announcements` → Baca `GET /announcements`.
 4. **`student`:** Login (NISN + `ddmmyy`) → Cek `mustSetPassword` → `POST /auth/first-login-change` → Buka `GET /student/portal` (atau detail via `GET /schedules`, `/attendances`, `/grades`, `/announcements`).
 5. **Publik:** Buka `GET /public/schedule` tanpa token.
+6. **`super_service`:** Login via `POST /api/v1/super-service/auth/login` → Cek profil via `GET /api/v1/super-service/auth/me` → Kelola profil sekolah (`GET /school-profile`, `PUT|PATCH /school-profile`, `POST|PUT|PATCH /school-profile/foto`, `POST|PUT|PATCH /school-profile/logo`) pada `:schoolSlug` → Ganti password (`POST /api/v1/super-service/auth/change-password`) atau `POST /api/v1/super-service/auth/logout`.
 
 ---
 
@@ -2463,7 +2639,9 @@ Meluluskan siswa secara manual (otomatis mengubah `students.status` dan `users.s
 | `400` | `INVALID_OBJECT_ID` | ID pada URL/body bukan 24 karakter hex yang valid. |
 | `400` | `INVALID_JSON` | Body JSON rusak / salah format. |
 | `400` | `TARGET_CLASSES_REQUIRED` / `TARGET_ROLES_REQUIRED` | Guru wajib mengirim `targetClassIds`, atau admin/principal belum mengisi `targetRoles`/`targetClassIds`. |
-| `401` | `UNAUTHORIZED` / `INVALID_TOKEN` | Token kosong/expired/tidak valid. Jalankan `POST /auth/refresh`; jika gagal, arahkan ke login. |
+| `400` | `FILE_REQUIRED` / `INVALID_IMAGE_TYPE` / `FILE_TOO_LARGE` | File gambar tidak dikirim, format bukan `.jpg`/`.jpeg`/`.png`/`.webp`, atau ukuran melebihi 2 MB. |
+| `400` | `INVALID_OLD_PASSWORD` | Password lama pada endpoint ganti password tidak cocok. |
+| `401` | `UNAUTHORIZED` / `INVALID_TOKEN` / `TOKEN_REVOKED` | Token kosong/expired/tidak valid/sudah logout. Jalankan `POST /auth/refresh` (tenant) atau login ulang (`super_service`). |
 | `403` | `TENANT_MISMATCH` | Token sekolah A dipakai di URL `:schoolSlug` sekolah B. Bersihkan session sekolah tersebut dan login ulang. |
 | `403` | `FORBIDDEN` / `CLASS_ACCESS_DENIED` / `FORBIDDEN_TARGET_ROLE` | Role atau kepemilikan data tidak diizinkan (misal guru input nilai di luar jadwalnya, atau mengirim pengumuman ke kelas yang tidak diwalikan/diampu). |
 | `404` | `TENANT_NOT_FOUND` | `:schoolSlug` tidak ditemukan atau status sekolah belum `"paid"`. |
