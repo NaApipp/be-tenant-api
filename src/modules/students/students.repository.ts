@@ -100,7 +100,7 @@ export async function createStudent(
 export async function updateStudentById(
   db: Db,
   id: ObjectId,
-  setFields: Partial<Pick<StudentDoc, "nisn" | "name" | "gender" | "status" | "tanggal_lahir">>
+  setFields: Partial<Pick<StudentDoc, "nisn" | "name" | "gender" | "status" | "tanggal_lahir" | "pasFoto">>
 ): Promise<WithId<StudentDoc> | null> {
   const { students } = getTenantCollections(db);
   return students.findOneAndUpdate(

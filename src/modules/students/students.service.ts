@@ -45,6 +45,7 @@ function formatStudent(doc: WithId<StudentDoc>) {
     previousEducation: doc.previousEducation ?? null,
     parents: doc.parents ?? null,
     guardian: doc.guardian ?? null,
+    pasFoto: doc.pasFoto ?? null,
     createdAt: doc.createdAt ?? null,
     updatedAt: doc.updatedAt ?? null,
   };
@@ -415,6 +416,43 @@ async function processStudentBatch(
     inserted,
     errors,
   };
+}
+
+export async function updateStudentPhoto(
+  db: Db,
+  actorUserIdHex: string,
+  idParam: string,
+  file: Express.Multer.File
+) {
+  if (!file || !file.buffer || file.buffer.length === 0) {
+    throw new AppError(400, "FILE_REQUIRED", "File pas foto siswa wajib diunggah.");
+  }
+
+  const id = parseObjectId(idParam, "id");
+  const existing = await findStudentById(db, id);
+  if (!existing) {
+    throw new AppError(404, "STUDENT_NOT_FOUND", "Data siswa tidak ditemukan.");
+  }
+
+  const mime =
+    file.mimetype && file.mimetype.startsWith("image/")
+      ? file.mimetype
+      : "image/png";
+  const pasFoto = `data:${mime};base64,${file.buffer.toString("base64")}`;
+
+  const updated = await updateStudentById(db, id, { pasFoto });
+  if (!updated) {
+    throw new AppError(404, "STUDENT_NOT_FOUND", "Data siswa tidak ditemukan.");
+  }
+
+  await createAuditLog(
+    db,
+    new ObjectId(actorUserIdHex),
+    "UPDATE_STUDENT_PHOTO",
+    `student:${id.toHexString()}`
+  );
+
+  return formatStudent(updated);
 }
 
 export async function bulkImportStudentsFromJson(

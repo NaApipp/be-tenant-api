@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { authMiddleware } from "../../middlewares/auth";
 import { requireRole } from "../../middlewares/role";
-import { uploadExcelSingle } from "../../middlewares/upload";
+import { uploadExcelSingle, uploadImageSingle } from "../../middlewares/upload";
 import { validate } from "../../middlewares/validate";
 import {
   bulkCreateController,
@@ -12,6 +12,7 @@ import {
   importExcelController,
   listController,
   updateController,
+  uploadPhotoController,
 } from "./students.controller";
 import {
   bulkCreateStudentsSchema,
@@ -33,6 +34,42 @@ studentsRouter.post("/import", uploadExcelSingle("file"), importExcelController)
 studentsRouter.post("/bulk", validate(bulkCreateStudentsSchema), bulkCreateController);
 studentsRouter.get("/:id", validate(getStudentSchema), getByIdController);
 studentsRouter.patch("/:id", validate(updateStudentSchema), updateController);
+studentsRouter.post(
+  "/:id/photo",
+  validate(getStudentSchema),
+  uploadImageSingle(["pasFoto", "photo", "foto", "file"]),
+  uploadPhotoController
+);
+studentsRouter.put(
+  "/:id/photo",
+  validate(getStudentSchema),
+  uploadImageSingle(["pasFoto", "photo", "foto", "file"]),
+  uploadPhotoController
+);
+studentsRouter.patch(
+  "/:id/photo",
+  validate(getStudentSchema),
+  uploadImageSingle(["pasFoto", "photo", "foto", "file"]),
+  uploadPhotoController
+);
+studentsRouter.post(
+  "/:id/pas-foto",
+  validate(getStudentSchema),
+  uploadImageSingle(["pasFoto", "photo", "foto", "file"]),
+  uploadPhotoController
+);
+studentsRouter.put(
+  "/:id/pas-foto",
+  validate(getStudentSchema),
+  uploadImageSingle(["pasFoto", "photo", "foto", "file"]),
+  uploadPhotoController
+);
+studentsRouter.patch(
+  "/:id/pas-foto",
+  validate(getStudentSchema),
+  uploadImageSingle(["pasFoto", "photo", "foto", "file"]),
+  uploadPhotoController
+);
 studentsRouter.delete("/:id", validate(deleteStudentSchema), deleteController);
 
 export default studentsRouter;

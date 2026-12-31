@@ -104,6 +104,33 @@ export async function deleteController(
   }
 }
 
+export async function uploadPhotoController(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const { db, userId } = getContext(res);
+    const params = res.locals.validatedParams as { id: string };
+    if (!req.file) {
+      throw new AppError(
+        400,
+        "FILE_REQUIRED",
+        "File pas foto siswa wajib diunggah pada field 'pasFoto', 'photo', 'foto', atau 'file'."
+      );
+    }
+    const result = await studentsService.updateStudentPhoto(
+      db,
+      userId,
+      params.id,
+      req.file
+    );
+    sendSuccess(res, result, 200);
+  } catch (err) {
+    next(err);
+  }
+}
+
 export async function bulkCreateController(
   req: Request,
   res: Response,
