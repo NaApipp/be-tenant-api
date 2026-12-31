@@ -79,3 +79,29 @@ export async function upsertSchoolProfilePhotoController(
     next(err);
   }
 }
+
+export async function upsertSchoolLogoController(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const { db, school, actorId } = getContext(res);
+    if (!req.file) {
+      throw new AppError(
+        400,
+        "FILE_REQUIRED",
+        "File gambar logo wajib diunggah pada field 'logo_sekolah', 'logo', atau 'file'."
+      );
+    }
+    const data = await schoolProfileService.updateSchoolLogo(
+      db,
+      actorId,
+      req.file,
+      school
+    );
+    sendSuccess(res, data, 200);
+  } catch (err) {
+    next(err);
+  }
+}

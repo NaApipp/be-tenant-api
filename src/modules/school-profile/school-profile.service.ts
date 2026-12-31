@@ -25,19 +25,30 @@ function formatSchoolProfile(
       schoolId: school?._id.toHexString() ?? null,
       schoolName: school?.name ?? null,
       fotoProfile: null,
+      logo_sekolah: null,
       visi: null,
       misi: null,
       updatedAt: null,
     };
   }
 
-  const { _id, fotoProfile, visi, misi, updatedBy, createdAt, updatedAt, ...rest } =
-    profile;
+  const {
+    _id,
+    fotoProfile,
+    logo_sekolah,
+    visi,
+    misi,
+    updatedBy,
+    createdAt,
+    updatedAt,
+    ...rest
+  } = profile;
   return {
     id: _id.toHexString(),
     schoolId: school?._id.toHexString() ?? null,
     schoolName: school?.name ?? null,
     fotoProfile: fotoProfile ?? null,
+    logo_sekolah: logo_sekolah ?? null,
     visi: visi ?? null,
     misi: misi ?? null,
     ...rest,
@@ -80,6 +91,25 @@ export async function updateSchoolProfilePhoto(
   const updated = await upsertSchoolProfile(
     db,
     { fotoProfile: dataUrl },
+    actorUserId
+  );
+  return formatSchoolProfile(updated, school);
+}
+
+export async function updateSchoolLogo(
+  db: Db,
+  actorUserId: string,
+  file: Express.Multer.File,
+  school?: SchoolDoc
+) {
+  if (!file || !file.buffer || file.buffer.length === 0) {
+    throw new AppError(400, "FILE_REQUIRED", "File gambar logo wajib diunggah.");
+  }
+
+  const dataUrl = toDataUrl(file);
+  const updated = await upsertSchoolProfile(
+    db,
+    { logo_sekolah: dataUrl },
     actorUserId
   );
   return formatSchoolProfile(updated, school);

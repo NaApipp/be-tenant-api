@@ -5,6 +5,7 @@ import { validate } from "../../middlewares/validate";
 import {
   getSchoolProfileController,
   updateSchoolProfileController,
+  upsertSchoolLogoController,
   upsertSchoolProfilePhotoController,
 } from "./school-profile.controller";
 import {
@@ -48,6 +49,24 @@ schoolProfileRouter.patch(
   validate(schoolProfileParamsSchema),
   uploadImageSingle(["fotoProfile", "file"]),
   upsertSchoolProfilePhotoController
+);
+schoolProfileRouter.post(
+  "/logo",
+  validate(schoolProfileParamsSchema),
+  uploadImageSingle(["logo_sekolah", "logo", "file"]),
+  upsertSchoolLogoController
+);
+schoolProfileRouter.put(
+  "/logo",
+  validate(schoolProfileParamsSchema),
+  uploadImageSingle(["logo_sekolah", "logo", "file"]),
+  upsertSchoolLogoController
+);
+schoolProfileRouter.patch(
+  "/logo",
+  validate(schoolProfileParamsSchema),
+  uploadImageSingle(["logo_sekolah", "logo", "file"]),
+  upsertSchoolLogoController
 );
 
 export default schoolProfileRouter;

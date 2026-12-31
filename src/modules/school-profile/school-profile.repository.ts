@@ -10,7 +10,9 @@ export async function findSchoolProfile(
 
 export async function upsertSchoolProfile(
   db: Db,
-  fields: Partial<Pick<SchoolProfileDoc, "fotoProfile" | "visi" | "misi">>,
+  fields: Partial<
+    Pick<SchoolProfileDoc, "fotoProfile" | "logo_sekolah" | "visi" | "misi">
+  >,
   updatedBy: string
 ): Promise<WithId<SchoolProfileDoc>> {
   const { schoolProfile } = getTenantCollections(db);
