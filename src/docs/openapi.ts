@@ -2193,9 +2193,9 @@ export const openApiSpec = {
     "/api/v1/{schoolSlug}/students/{id}/photo": {
       post: {
         tags: ["Students"],
-        summary: "Unggah pas foto siswa (admin) — alias /students/{id}/pas-foto",
+        summary: "Unggah pas foto siswa (admin, student) — alias /students/{id}/pas-foto",
         description:
-          "Upload `multipart/form-data` pada field `pasFoto`, `photo`, `foto`, atau `file` (`.jpg`, `.jpeg`, `.png`, `.webp`, maks 2 MB). Disimpan sebagai Data URL base64 di field `pasFoto`.",
+          "Upload `multipart/form-data` pada field `pasFoto`, `photo`, `foto`, atau `file` (`.jpg`, `.jpeg`, `.png`, `.webp`, maks 2 MB). Disimpan sebagai Data URL base64 di field `pasFoto`. Role `student` hanya dapat mengunggah pas foto miliknya sendiri.",
         security: [{ bearerAuth: [] }],
         parameters: [
           { $ref: "#/components/parameters/SchoolSlug" },

@@ -124,7 +124,8 @@ Role yang tersedia: `admin`, `principal`, `teacher`, `student`, plus endpoint `P
 | **Subjects** | `POST`, `PATCH`, `DELETE /subjects` | ✅ | ❌ | ❌ | ❌ | ❌ |
 | **Teachers** | `GET /teachers`, `GET /teachers/:id` | ✅ | ✅ | ❌ | ❌ | ❌ |
 | **Teachers** | `POST /teachers`, `PATCH`, `DELETE /teachers/:id`, `/teachers/import*`, `/teachers/bulk` | ✅ | ❌ | ❌ | ❌ | ❌ |
-| **Students** | `GET`, `POST`, `GET /:id`, `PATCH`, `POST\|PUT\|PATCH /:id/photo`, `DELETE /students` | ✅ | ❌ | ❌ | ❌ | ❌ |
+| **Students** | `GET`, `POST`, `GET /:id`, `PATCH`, `DELETE /students` | ✅ | ❌ | ❌ | ❌ | ❌ |
+| **Students** | `POST\|PUT\|PATCH /:id/photo` (alias `/:id/pas-foto`) | ✅ | ❌ | ❌ | ✅ (miliknya) | ❌ |
 | **Classes** | `GET /classes`, `GET /classes/:id/students` | ✅ | ❌ | ✅ (wali/yg diajar) | ❌ | ❌ |
 | **Classes** | `POST`, `PATCH`, `DELETE /classes`, `PUT /:id/homeroom`, `POST /:id/students` | ✅ | ❌ | ❌ | ❌ | ❌ |
 | **Accounts** | `POST /accounts/admin` | ❌ | ❌ | ❌ | ❌ | ✅ (`super_service`) |
@@ -963,8 +964,8 @@ Seluruh path di bawah relatif terhadap `/api/v1/:schoolSlug`.
 - **Response `200`:** objek student terbaru.
 - **Error:** `400 VALIDATION_ERROR` / `INVALID_OBJECT_ID`, `404 STUDENT_NOT_FOUND`, `409 NISN_EXISTS` / `ACCOUNT_EXISTS`
 
-#### `POST /students/:id/photo`, `PUT /students/:id/photo`, & `PATCH /students/:id/photo` (Alias: `/students/:id/pas-foto`)
-- **Deskripsi:** Mengunggah pas foto siswa (`multipart/form-data`). Gambar dikonversi menjadi Data URL base64 (`data:image/...;base64,...`) dan disimpan ke field `pasFoto` pada dokumen siswa.
+#### `POST /students/:id/photo`, `PUT /students/:id/photo`, & `PATCH /students/:id/photo` (Alias: `/students/:id/pas-foto`) — Role: `admin`, `student`
+- **Deskripsi:** Mengunggah pas foto siswa (`multipart/form-data`). Gambar dikonversi menjadi Data URL base64 (`data:image/...;base64,...`) dan disimpan ke field `pasFoto` pada dokumen siswa. Role `student` hanya dapat mengunggah pas foto untuk profilnya sendiri (`403 FORBIDDEN` jika bukan miliknya).
 - **Path Params:** `id` (ObjectId 24 hex)
 - **Form Data:**
   - Field file: `pasFoto`, `photo`, `foto`, atau `file`

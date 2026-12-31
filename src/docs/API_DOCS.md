@@ -99,7 +99,7 @@
 | `POST` | `/students/bulk` | `admin` | Import massal via JSON `{ students: [...] }`, partial success, maks 500 baris |
 | `GET` | `/students/:id` | `admin` | Detail siswa |
 | `PATCH` | `/students/:id` | `admin` | Ubah data & biodata siswa |
-| `POST` | `/students/:id/photo` | `admin` | Upload pas foto siswa (`multipart/form-data`, field `pasFoto` / `photo` / `foto` / `file`, `.jpg`/`.jpeg`/`.png`/`.webp`, maks 2 MB), disimpan sebagai Data URL base64 di `pasFoto` (alias: `PUT`/`PATCH` & `/students/:id/pas-foto`) |
+| `POST` | `/students/:id/photo` | `admin`, `student` | Upload pas foto siswa (`multipart/form-data`, field `pasFoto` / `photo` / `foto` / `file`, `.jpg`/`.jpeg`/`.png`/`.webp`, maks 2 MB), disimpan sebagai Data URL base64 di `pasFoto` (alias: `PUT`/`PATCH` & `/students/:id/pas-foto`). Role `student` hanya dapat mengunggah pas foto miliknya sendiri. |
 | `DELETE` | `/students/:id` | `admin` | Hapus siswa |
 
 ### 6. Classes (`/classes`)
