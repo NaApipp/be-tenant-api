@@ -221,33 +221,49 @@ export async function upsertReportCard(
 ): Promise<WithId<ReportCardDoc>> {
   const { reportCards } = getTenantCollections(db);
   const now = new Date();
+  const setFields: Record<string, unknown> = {
+    classId: doc.classId,
+    homeroomTeacherId: doc.homeroomTeacherId,
+    status: doc.status,
+    subjects: doc.subjects,
+    averageScore: doc.averageScore,
+    attendanceSummary: doc.attendanceSummary,
+    homeroomNotes: doc.homeroomNotes,
+    validatedBy: doc.validatedBy,
+    validatedAt: doc.validatedAt,
+    updatedAt: now,
+  };
+  const unsetFields: Record<string, ""> = {};
+
+  if (doc.promotionDecision !== undefined) {
+    setFields.promotionDecision = doc.promotionDecision;
+    if (doc.promotionDecision === "naik_kelas" && doc.promotedToGrade !== undefined) {
+      setFields.promotedToGrade = doc.promotedToGrade;
+    } else {
+      unsetFields.promotedToGrade = "";
+    }
+  } else if (doc.promotedToGrade !== undefined) {
+    setFields.promotedToGrade = doc.promotedToGrade;
+  }
+
+  const updateDoc: Record<string, unknown> = {
+    $set: setFields,
+    $setOnInsert: {
+      printCount: doc.printCount,
+      createdAt: now,
+    },
+  };
+  if (Object.keys(unsetFields).length > 0) {
+    updateDoc.$unset = unsetFields;
+  }
+
   const result = await reportCards.findOneAndUpdate(
     {
       studentId: doc.studentId,
       academicYearId: doc.academicYearId,
       semester: doc.semester,
     },
-    {
-      $set: {
-        classId: doc.classId,
-        homeroomTeacherId: doc.homeroomTeacherId,
-        status: doc.status,
-        subjects: doc.subjects,
-        averageScore: doc.averageScore,
-        attendanceSummary: doc.attendanceSummary,
-        homeroomNotes: doc.homeroomNotes,
-        ...(doc.promotionDecision !== undefined
-          ? { promotionDecision: doc.promotionDecision }
-          : {}),
-        validatedBy: doc.validatedBy,
-        validatedAt: doc.validatedAt,
-        updatedAt: now,
-      },
-      $setOnInsert: {
-        printCount: doc.printCount,
-        createdAt: now,
-      },
-    },
+    updateDoc,
     { upsert: true, returnDocument: "after" }
   );
   if (!result) {
