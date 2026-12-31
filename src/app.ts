@@ -7,6 +7,7 @@ import { tenantMiddleware } from "./middlewares/tenant";
 import { errorMiddleware } from "./middlewares/error";
 import apiV1Router from "./routes";
 import superServiceAuthRouter from "./modules/superService_auth/auth.routes";
+import superServiceSchoolsRouter from "./modules/superService_schools/schools.routes";
 
 
 const app = express();
@@ -41,6 +42,7 @@ app.get("/", (req: Request, res: Response) => {
 // app.use("/api", sidebarRoutes);
 
 app.use("/api/v1/super-service/auth", superServiceAuthRouter);
+app.use("/api/v1/super-service/schools", superServiceSchoolsRouter);
 app.use("/api/v1/:schoolSlug", tenantMiddleware, apiV1Router);
 
 app.use(swaggerRoutes);
