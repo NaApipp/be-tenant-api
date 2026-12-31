@@ -684,15 +684,18 @@ export async function validateHomeroomReportCards(
     term.academicYearId,
     term.semester
   );
-  if (
-    existingReportCards.some(
-      (rc) => rc.status === "forwarded_to_tu" || rc.status === "published"
-    )
-  ) {
+  const lockedStudentIds = new Set(
+    existingReportCards
+      .filter((rc) => rc.status === "forwarded_to_tu" || rc.status === "published")
+      .map((rc) => rc.studentId.toHexString())
+  );
+
+  const requestedStudentIds = (input.studentNotes ?? []).map((n) => n.studentId);
+  if (requestedStudentIds.some((sid) => lockedStudentIds.has(sid))) {
     throw new AppError(
       409,
       "REPORT_CARD_LOCKED",
-      "E-Rapor kelas ini sudah diteruskan ke TU atau diterbitkan."
+      "E-Rapor sebagian siswa yang dipilih sudah diteruskan ke TU atau diterbitkan."
     );
   }
 
@@ -759,6 +762,9 @@ export async function validateHomeroomReportCards(
 
   for (const sid of studentIds) {
     const sidHex = sid.toHexString();
+    if (lockedStudentIds.has(sidHex)) {
+      continue;
+    }
     const subjectEntries: ReportCardSubjectEntry[] = [];
 
     for (const sub of submissions) {
@@ -815,6 +821,14 @@ export async function validateHomeroomReportCards(
     });
 
     savedReportCards.push(saved);
+  }
+
+  if (savedReportCards.length === 0) {
+    throw new AppError(
+      409,
+      "REPORT_CARD_LOCKED",
+      "Seluruh E-Rapor siswa di kelas ini sudah diteruskan ke TU atau diterbitkan."
+    );
   }
 
   await markSubmissionsValidated(
