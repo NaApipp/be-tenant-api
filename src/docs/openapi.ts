@@ -968,7 +968,31 @@ export const openApiSpec = {
           printCount: { type: "integer", example: 0 },
           school: {
             type: "object",
-            properties: { id: { type: "string" }, name: { type: "string", example: "SMA TESTING" } },
+            properties: {
+              id: { type: "string" },
+              name: { type: "string", example: "SMA TESTING" },
+              schoolName: { type: "string", example: "SMA TESTING" },
+              npsn: {
+                type: "string",
+                nullable: true,
+                pattern: "^\\d{8}$",
+                description: "Nomor Pokok Satuan Pendidikan / Sekolah Nasional (8 digit angka).",
+                example: "20101234",
+              },
+              logoGaruda: {
+                type: "string",
+                description: "URL / Base64 Data URL logo Garuda Pancasila (fallback aset default backend).",
+              },
+              logoTutWuriHandayani: {
+                type: "string",
+                description: "URL / Base64 Data URL logo Tut Wuri Handayani (fallback aset default backend).",
+              },
+              nomenklaturKementerian: {
+                type: "string",
+                description: "Teks nomenklatur kementerian di bawah lambang Garuda.",
+                example: "KEMENTERIAN PENDIDIKAN DASAR DAN MENENGAH REPUBLIK INDONESIA",
+              },
+            },
           },
           administration: { $ref: "#/components/schemas/ReportCardSettingsDto" },
           academicYear: {
@@ -1206,10 +1230,31 @@ export const openApiSpec = {
           },
           school: {
             type: "object",
-            description: "Informasi identitas sekolah tenant.",
+            description: "Informasi identitas sekolah tenant beserta atribut cetak dokumen nasional.",
             properties: {
               id: { type: "string", example: "6b2d16687d43627f2158a4fe" },
               name: { type: "string", example: "SMA TESTING NEW" },
+              schoolName: { type: "string", example: "SMA TESTING NEW" },
+              npsn: {
+                type: "string",
+                nullable: true,
+                pattern: "^\\d{8}$",
+                description: "Nomor Pokok Satuan Pendidikan / Sekolah Nasional (8 digit angka).",
+                example: "20101234",
+              },
+              logoGaruda: {
+                type: "string",
+                description: "URL / Base64 Data URL logo Garuda Pancasila (fallback aset default backend).",
+              },
+              logoTutWuriHandayani: {
+                type: "string",
+                description: "URL / Base64 Data URL logo Tut Wuri Handayani (fallback aset default backend).",
+              },
+              nomenklaturKementerian: {
+                type: "string",
+                description: "Teks nomenklatur kementerian di bawah lambang Garuda.",
+                example: "KEMENTERIAN PENDIDIKAN DASAR DAN MENENGAH REPUBLIK INDONESIA",
+              },
             },
           },
           student: {
@@ -4164,6 +4209,12 @@ export const openApiSpec = {
                     school: {
                       id: "6b2d16687d43627f2158a4fe",
                       name: "SMA TESTING NEW",
+                      schoolName: "SMA TESTING NEW",
+                      npsn: "20101234",
+                      logoGaruda: "data:image/svg+xml;base64,...",
+                      logoTutWuriHandayani: "data:image/svg+xml;base64,...",
+                      nomenklaturKementerian:
+                        "KEMENTERIAN PENDIDIKAN DASAR DAN MENENGAH REPUBLIK INDONESIA",
                     },
                     student: {
                       studentId: "6b2e5bc9507a1a9b1bfe4fbe",
@@ -4271,6 +4322,12 @@ export const openApiSpec = {
                     school: {
                       id: "6b2d16687d43627f2158a4fe",
                       name: "SMA TESTING NEW",
+                      schoolName: "SMA TESTING NEW",
+                      npsn: "20101234",
+                      logoGaruda: "data:image/svg+xml;base64,...",
+                      logoTutWuriHandayani: "data:image/svg+xml;base64,...",
+                      nomenklaturKementerian:
+                        "KEMENTERIAN PENDIDIKAN DASAR DAN MENENGAH REPUBLIK INDONESIA",
                     },
                     student: {
                       studentId: "6b2e5bc9507a1a9b1bfe4fbe",
@@ -4543,9 +4600,31 @@ export const openApiSpec = {
                         id: { type: "string" },
                         schoolId: { type: "string", nullable: true },
                         schoolName: { type: "string", nullable: true },
+                        npsn: {
+                          type: "string",
+                          nullable: true,
+                          pattern: "^\\d{8}$",
+                          description: "Nomor Pokok Satuan Pendidikan (8 digit angka).",
+                          example: "20101234",
+                        },
                         fotoProfile: { type: "string", nullable: true },
                         logo_sekolah: { type: "string", nullable: true },
                         logoPemda: { type: "string", nullable: true },
+                        logoGaruda: {
+                          type: "string",
+                          description:
+                            "URL atau Base64 Data URL logo Garuda Pancasila. Mengembalikan aset default backend jika belum di-custom.",
+                        },
+                        logoTutWuriHandayani: {
+                          type: "string",
+                          description:
+                            "URL atau Base64 Data URL logo Tut Wuri Handayani. Mengembalikan aset default backend jika belum di-custom.",
+                        },
+                        nomenklaturKementerian: {
+                          type: "string",
+                          description:
+                            "Teks nomenklatur kementerian di bawah lambang Garuda. Default: KEMENTERIAN PENDIDIKAN DASAR DAN MENENGAH REPUBLIK INDONESIA.",
+                        },
                         visi: { type: "string", nullable: true },
                         misi: {
                           oneOf: [
@@ -4576,9 +4655,9 @@ export const openApiSpec = {
       },
       put: {
         tags: ["School Profile"],
-        summary: "Simpan / perbarui profil dan kop surat sekolah",
+        summary: "Simpan / perbarui profil, NPSN, kop surat, dan identitas cetak sekolah",
         description:
-          "Memerlukan Bearer token `super_service`. Minimal salah satu field profil/kop surat wajib diisi.",
+          "Memerlukan Bearer token `super_service` atau token tenant dengan role `admin` / `principal`. Minimal salah satu field profil/identitas wajib diisi. Isi `null` atau string kosong pada `logoGaruda`, `logoTutWuriHandayani`, atau `nomenklaturKementerian` untuk mereset ke nilai default backend.",
         security: [{ bearerAuth: [] }],
         parameters: [{ $ref: "#/components/parameters/SchoolSlug" }],
         requestBody: {
@@ -4589,6 +4668,12 @@ export const openApiSpec = {
                 type: "object",
                 additionalProperties: false,
                 properties: {
+                  npsn: {
+                    type: "string",
+                    pattern: "^\\d{8}$",
+                    description: "Nomor Pokok Satuan Pendidikan / Sekolah Nasional (tepat 8 digit angka).",
+                    example: "20101234",
+                  },
                   visi: { type: "string", maxLength: 5000 },
                   misi: {
                     oneOf: [
@@ -4604,6 +4689,25 @@ export const openApiSpec = {
                   kopBaris2: { type: "string", maxLength: 200 },
                   alamatLengkap: { type: "string", maxLength: 500 },
                   teleponEmailKop: { type: "string", maxLength: 200 },
+                  logoGaruda: {
+                    type: "string",
+                    nullable: true,
+                    maxLength: 5000000,
+                    description: "URL atau Base64 Data URL logo Garuda Pancasila (opsional, null untuk reset ke default).",
+                  },
+                  logoTutWuriHandayani: {
+                    type: "string",
+                    nullable: true,
+                    maxLength: 5000000,
+                    description: "URL atau Base64 Data URL logo Tut Wuri Handayani (opsional, null untuk reset ke default).",
+                  },
+                  nomenklaturKementerian: {
+                    type: "string",
+                    nullable: true,
+                    maxLength: 300,
+                    description: "Teks nomenklatur kementerian (opsional, null untuk reset ke default).",
+                    example: "KEMENTERIAN PENDIDIKAN DASAR DAN MENENGAH REPUBLIK INDONESIA",
+                  },
                 },
               },
             },
@@ -4619,7 +4723,7 @@ export const openApiSpec = {
       },
       patch: {
         tags: ["School Profile"],
-        summary: "Perbarui parsial profil dan kop surat sekolah",
+        summary: "Perbarui parsial profil, NPSN, kop surat, dan identitas cetak sekolah",
         description: "Alias `PUT /api/v1/{schoolSlug}/school-profile`.",
         security: [{ bearerAuth: [] }],
         parameters: [{ $ref: "#/components/parameters/SchoolSlug" }],
@@ -4631,6 +4735,12 @@ export const openApiSpec = {
                 type: "object",
                 additionalProperties: false,
                 properties: {
+                  npsn: {
+                    type: "string",
+                    pattern: "^\\d{8}$",
+                    description: "Nomor Pokok Satuan Pendidikan / Sekolah Nasional (tepat 8 digit angka).",
+                    example: "20101234",
+                  },
                   visi: { type: "string", maxLength: 5000 },
                   misi: {
                     oneOf: [
@@ -4646,6 +4756,9 @@ export const openApiSpec = {
                   kopBaris2: { type: "string", maxLength: 200 },
                   alamatLengkap: { type: "string", maxLength: 500 },
                   teleponEmailKop: { type: "string", maxLength: 200 },
+                  logoGaruda: { type: "string", nullable: true, maxLength: 5000000 },
+                  logoTutWuriHandayani: { type: "string", nullable: true, maxLength: 5000000 },
+                  nomenklaturKementerian: { type: "string", nullable: true, maxLength: 300 },
                 },
               },
             },
@@ -4860,6 +4973,126 @@ export const openApiSpec = {
         parameters: [{ $ref: "#/components/parameters/SchoolSlug" }],
         responses: {
           "200": { description: "Logo pemda berhasil diperbarui" },
+          "400": { $ref: "#/components/responses/ValidationError" },
+          "401": { $ref: "#/components/responses/UnauthorizedError" },
+          "403": { $ref: "#/components/responses/ForbiddenError" },
+          "404": { $ref: "#/components/responses/NotFoundError" },
+        },
+      },
+    },
+    "/api/v1/{schoolSlug}/school-profile/logo-garuda": {
+      post: {
+        tags: ["School Profile"],
+        summary: "Unggah logo Garuda Pancasila untuk blangko Ijazah (logoGaruda)",
+        description:
+          "Memerlukan Bearer token `super_service` atau token tenant role `admin` / `principal`. Upload `multipart/form-data` pada field `logoGaruda`, `logo_garuda`, atau `file` (`.jpg`, `.jpeg`, `.png`, `.webp`, maks 2 MB; disarankan PNG transparan min. 512x512 px). Disimpan sebagai Data URL base64 di field `logoGaruda`.",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ $ref: "#/components/parameters/SchoolSlug" }],
+        requestBody: {
+          required: true,
+          content: {
+            "multipart/form-data": {
+              schema: {
+                type: "object",
+                properties: {
+                  logoGaruda: { type: "string", format: "binary" },
+                  logo_garuda: { type: "string", format: "binary" },
+                  file: { type: "string", format: "binary" },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          "200": { description: "Logo Garuda berhasil diperbarui" },
+          "400": { $ref: "#/components/responses/ValidationError" },
+          "401": { $ref: "#/components/responses/UnauthorizedError" },
+          "403": { $ref: "#/components/responses/ForbiddenError" },
+          "404": { $ref: "#/components/responses/NotFoundError" },
+        },
+      },
+      put: {
+        tags: ["School Profile"],
+        summary: "Unggah / ganti logo Garuda (PUT)",
+        description: "Alias `POST /api/v1/{schoolSlug}/school-profile/logo-garuda`.",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ $ref: "#/components/parameters/SchoolSlug" }],
+        responses: {
+          "200": { description: "Logo Garuda berhasil diperbarui" },
+          "400": { $ref: "#/components/responses/ValidationError" },
+          "401": { $ref: "#/components/responses/UnauthorizedError" },
+          "403": { $ref: "#/components/responses/ForbiddenError" },
+          "404": { $ref: "#/components/responses/NotFoundError" },
+        },
+      },
+      patch: {
+        tags: ["School Profile"],
+        summary: "Unggah / ganti logo Garuda (PATCH)",
+        description: "Alias `POST /api/v1/{schoolSlug}/school-profile/logo-garuda`.",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ $ref: "#/components/parameters/SchoolSlug" }],
+        responses: {
+          "200": { description: "Logo Garuda berhasil diperbarui" },
+          "400": { $ref: "#/components/responses/ValidationError" },
+          "401": { $ref: "#/components/responses/UnauthorizedError" },
+          "403": { $ref: "#/components/responses/ForbiddenError" },
+          "404": { $ref: "#/components/responses/NotFoundError" },
+        },
+      },
+    },
+    "/api/v1/{schoolSlug}/school-profile/logo-tut-wuri": {
+      post: {
+        tags: ["School Profile"],
+        summary: "Unggah logo Tut Wuri Handayani untuk watermark Ijazah/SKL/Rapor (logoTutWuriHandayani)",
+        description:
+          "Memerlukan Bearer token `super_service` atau token tenant role `admin` / `principal`. Upload `multipart/form-data` pada field `logoTutWuriHandayani`, `logo_tut_wuri_handayani`, atau `file` (`.jpg`, `.jpeg`, `.png`, `.webp`, maks 2 MB; disarankan PNG transparan min. 512x512 px). Disimpan sebagai Data URL base64 di field `logoTutWuriHandayani`.",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ $ref: "#/components/parameters/SchoolSlug" }],
+        requestBody: {
+          required: true,
+          content: {
+            "multipart/form-data": {
+              schema: {
+                type: "object",
+                properties: {
+                  logoTutWuriHandayani: { type: "string", format: "binary" },
+                  logo_tut_wuri_handayani: { type: "string", format: "binary" },
+                  file: { type: "string", format: "binary" },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          "200": { description: "Logo Tut Wuri Handayani berhasil diperbarui" },
+          "400": { $ref: "#/components/responses/ValidationError" },
+          "401": { $ref: "#/components/responses/UnauthorizedError" },
+          "403": { $ref: "#/components/responses/ForbiddenError" },
+          "404": { $ref: "#/components/responses/NotFoundError" },
+        },
+      },
+      put: {
+        tags: ["School Profile"],
+        summary: "Unggah / ganti logo Tut Wuri Handayani (PUT)",
+        description: "Alias `POST /api/v1/{schoolSlug}/school-profile/logo-tut-wuri`.",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ $ref: "#/components/parameters/SchoolSlug" }],
+        responses: {
+          "200": { description: "Logo Tut Wuri Handayani berhasil diperbarui" },
+          "400": { $ref: "#/components/responses/ValidationError" },
+          "401": { $ref: "#/components/responses/UnauthorizedError" },
+          "403": { $ref: "#/components/responses/ForbiddenError" },
+          "404": { $ref: "#/components/responses/NotFoundError" },
+        },
+      },
+      patch: {
+        tags: ["School Profile"],
+        summary: "Unggah / ganti logo Tut Wuri Handayani (PATCH)",
+        description: "Alias `POST /api/v1/{schoolSlug}/school-profile/logo-tut-wuri`.",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ $ref: "#/components/parameters/SchoolSlug" }],
+        responses: {
+          "200": { description: "Logo Tut Wuri Handayani berhasil diperbarui" },
           "400": { $ref: "#/components/responses/ValidationError" },
           "401": { $ref: "#/components/responses/UnauthorizedError" },
           "403": { $ref: "#/components/responses/ForbiddenError" },
