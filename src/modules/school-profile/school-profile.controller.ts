@@ -4,10 +4,9 @@ import { sendSuccess } from "../../utils/response";
 import { UpdateSchoolProfileInput } from "./school-profile.schema";
 import * as schoolProfileService from "./school-profile.service";
 
-function getContext(res: Response) {
+function getTenantContext(res: Response) {
   const db = res.locals.db;
   const school = res.locals.school;
-  const superUser = res.locals.superServiceUser;
   if (!db) {
     throw new AppError(
       500,
@@ -15,6 +14,12 @@ function getContext(res: Response) {
       "Konteks database tenant tidak tersedia."
     );
   }
+  return { db, school };
+}
+
+function getContext(res: Response) {
+  const { db, school } = getTenantContext(res);
+  const superUser = res.locals.superServiceUser;
   if (!superUser) {
     throw new AppError(401, "UNAUTHORIZED", "Silakan login sebagai super_service.");
   }
@@ -27,7 +32,7 @@ export async function getSchoolProfileController(
   next: NextFunction
 ): Promise<void> {
   try {
-    const { db, school } = getContext(res);
+    const { db, school } = getTenantContext(res);
     const data = await schoolProfileService.getSchoolProfileData(db, school);
     sendSuccess(res, data, 200);
   } catch (err) {
