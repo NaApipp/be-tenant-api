@@ -2763,6 +2763,36 @@ Meluluskan siswa secara manual (otomatis mengubah `students.status` dan `users.s
     }
   }
   ```
+
+#### `GET /api/v1/super-service/schools` — Role: `super_service`
+- **Deskripsi:** Mengambil daftar sekolah dari DB admin beserta `schoolSlug` yang siap dipakai sebagai `:schoolSlug` pada endpoint tenant.
+- **Header:** `Authorization: Bearer <super_service_token>`
+- **Query Params** (`.strict()`):
+  - `page` (opsional, default `1`)
+  - `limit` (opsional, `1–100`, default `50`)
+  - `search` (opsional, max `100` karakter, filter nama sekolah)
+  - `status` (opsional, default `"paid"`; gunakan `"all"` untuk menampilkan semua status)
+- **Response `200`:**
+  ```json
+  {
+    "success": true,
+    "data": [
+      {
+        "id": "6b2e5bc6507a1a9b1bfe4fa1",
+        "name": "SMA Testing",
+        "schoolSlug": "sma-testing",
+        "status": "paid",
+        "dbName": "sims_6b2e5bc6507a1a9b1bfe4fa1"
+      }
+    ],
+    "meta": {
+      "page": 1,
+      "limit": 50,
+      "total": 1
+    }
+  }
+  ```
+- **Error:** `400 VALIDATION_ERROR`, `401 UNAUTHORIZED` / `INVALID_TOKEN` / `TOKEN_REVOKED`, `403 FORBIDDEN`
 - **Error:** `400 VALIDATION_ERROR` / `INVALID_OBJECT_ID` / `INVALID_OLD_PASSWORD`, `401 UNAUTHORIZED` / `TOKEN_REVOKED`, `403 FORBIDDEN`, `404 USER_NOT_FOUND`
 
 ---

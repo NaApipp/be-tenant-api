@@ -413,6 +413,17 @@ export const openApiSpec = {
           mustSetPassword: { type: "boolean", default: true, example: true },
         },
       },
+      CreateTuAdminRequest: {
+        type: "object",
+        required: ["identifier", "name", "password"],
+        properties: {
+          identifier: { type: "string", minLength: 3, maxLength: 100, example: "tu_sma_testing" },
+          name: { type: "string", minLength: 1, maxLength: 150, example: "Admin TU SMA Testing" },
+          email: { type: "string", format: "email", maxLength: 150, example: "tu@smatesting.sch.id" },
+          password: { type: "string", pattern: "^\\d{6}$", example: "150590" },
+          mustSetPassword: { type: "boolean", default: true, example: true },
+        },
+      },
       BulkAccountsRequest: {
         type: "object",
         required: ["ids", "action"],
@@ -4485,6 +4496,28 @@ export const openApiSpec = {
           "401": { $ref: "#/components/responses/UnauthorizedError" },
           "403": { $ref: "#/components/responses/ForbiddenError" },
           "404": { $ref: "#/components/responses/NotFoundError" },
+        },
+      },
+    },
+    "/api/v1/super-service/schools": {
+      get: {
+        tags: ["Super Service Auth"],
+        summary: "List sekolah beserta schoolSlug (super_service)",
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { $ref: "#/components/parameters/PageQuery" },
+          { name: "limit", in: "query", schema: { type: "integer", minimum: 1, maximum: 100, default: 50 } },
+          { name: "search", in: "query", schema: { type: "string", maxLength: 100 } },
+          { name: "status", in: "query", schema: { type: "string", default: "paid" } },
+        ],
+        responses: {
+          "200": {
+            description: "Daftar sekolah",
+            content: { "application/json": { schema: { $ref: "#/components/schemas/SuccessList" } } },
+          },
+          "400": { $ref: "#/components/responses/ValidationError" },
+          "401": { $ref: "#/components/responses/UnauthorizedError" },
+          "403": { $ref: "#/components/responses/ForbiddenError" },
         },
       },
     },

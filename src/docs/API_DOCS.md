@@ -247,6 +247,7 @@
 | `POST` | `/api/v1/super-service/auth/logout` | Publik / `super_service` | Revoke Bearer token aktif (jika dikirim) dan hapus cookie `token`. |
 | `GET` | `/api/v1/super-service/auth/me` | `super_service` | Mengambil profil user `super_service` yang sedang login. |
 | `POST` | `/api/v1/super-service/auth/change-password` | `super_service` | Ubah password (`oldPassword`, `newPassword` 6–100 karakter) dan langsung me-revoke token aktif. |
+| `GET` | `/api/v1/super-service/schools` | `super_service` | List sekolah dari DB admin beserta `schoolSlug` (query: `page`, `limit`, `search`, `status`, default `status=paid`). |
 
 ---
 
