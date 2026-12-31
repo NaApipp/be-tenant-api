@@ -5,6 +5,7 @@ import {
   ClassDoc,
   EnrollmentDoc,
   GradeDoc,
+  NotificationDoc,
   ReportCardDoc,
   ReportCardSettingsDoc,
   ReportCardStatus,
@@ -554,4 +555,30 @@ export async function createAuditLog(
     target,
     createdAt: new Date(),
   });
+}
+
+export async function findTeacherById(
+  db: Db,
+  id: ObjectId
+): Promise<WithId<TeacherDoc> | null> {
+  const { teachers } = getTenantCollections(db);
+  return teachers.findOne({ _id: id });
+}
+
+export async function findUserEmailById(
+  db: Db,
+  userId: ObjectId
+): Promise<string | null> {
+  const { users } = getTenantCollections(db);
+  const user = await users.findOne({ _id: userId }, { projection: { email: 1 } });
+  return typeof user?.email === "string" ? user.email : null;
+}
+
+export async function createNotification(
+  db: Db,
+  doc: Omit<NotificationDoc, "_id">
+): Promise<WithId<NotificationDoc>> {
+  const { notifications } = getTenantCollections(db);
+  const result = await notifications.insertOne(doc);
+  return { _id: result.insertedId, ...doc };
 }

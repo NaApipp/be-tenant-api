@@ -7,6 +7,7 @@ import {
   HomeroomValidateInput,
   ListReportCardsQuery,
   MyReportCardsQuery,
+  NotifyHomeroomInput,
   PrintClassReportCardsInput,
   PrintReportCardInput,
   SubmitSubjectGradesInput,
@@ -232,6 +233,26 @@ export async function printClassController(
       school
     );
     sendSuccess(res, result, 200);
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function notifyHomeroomController(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const { db, userId, role, school } = getContext(res);
+    const result = await reportCardsService.notifyHomeroomTeacher(
+      db,
+      userId,
+      role,
+      req.body as NotifyHomeroomInput,
+      school
+    );
+    sendSuccess(res, result, 201);
   } catch (err) {
     next(err);
   }

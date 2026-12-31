@@ -1,4 +1,5 @@
 import { Db, ObjectId, WithId } from "mongodb";
+import { Resend } from "resend";
 import {
   GradeDoc,
   PromotionDecision,
@@ -16,6 +17,7 @@ import { AppError } from "../../utils/errors";
 import { parseObjectId } from "../../utils/objectId";
 import {
   createAuditLog,
+  createNotification,
   findAcademicYearById,
   findActiveAcademicYear,
   findAttendancesByClassAndStudents,
@@ -34,9 +36,11 @@ import {
   findSubjectById,
   findSubjectsByIds,
   findSubmissionsByClassTerm,
+  findTeacherById,
   findTeacherByUserId,
   findTeachersByIds,
   findTeachingSchedule,
+  findUserEmailById,
   forwardClassReportCardsToTu,
   listReportCards,
   markReportCardPrinted,
@@ -51,6 +55,7 @@ import {
   HomeroomValidateInput,
   ListReportCardsQuery,
   MyReportCardsQuery,
+  NotifyHomeroomInput,
   PrintClassReportCardsInput,
   PrintReportCardInput,
   SubmitSubjectGradesInput,
@@ -1262,5 +1267,164 @@ export async function printClassReportCardsByHomeroom(
     totalPrinted: items.length,
     printedAt: now,
     items,
+  };
+}
+
+export async function notifyHomeroomTeacher(
+  db: Db,
+  actorUserIdHex: string,
+  actorRole: UserRole,
+  input: NotifyHomeroomInput,
+  school?: SchoolDoc
+) {
+  const actorUserId = new ObjectId(actorUserIdHex);
+  const classId = parseObjectId(input.classId, "classId");
+  const classDoc = await findClassById(db, classId);
+  if (!classDoc) {
+    throw new AppError(404, "CLASS_NOT_FOUND", "Kelas tidak ditemukan.");
+  }
+  if (!classDoc.homeroomTeacherId) {
+    throw new AppError(
+      400,
+      "HOMEROOM_NOT_ASSIGNED",
+      "Kelas ini belum memiliki wali kelas."
+    );
+  }
+
+  const homeroomTeacher = await findTeacherById(db, classDoc.homeroomTeacherId);
+  if (!homeroomTeacher) {
+    throw new AppError(404, "TEACHER_NOT_FOUND", "Data wali kelas tidak ditemukan.");
+  }
+
+  const term = await resolveTerm(db, input.academicYearId, input.semester);
+
+  let subjectDoc: { _id: ObjectId; code: string; name: string } | null = null;
+  if (input.subjectId) {
+    const subjectId = parseObjectId(input.subjectId, "subjectId");
+    const foundSubject = await findSubjectById(db, subjectId);
+    if (!foundSubject) {
+      throw new AppError(404, "SUBJECT_NOT_FOUND", "Mata pelajaran tidak ditemukan.");
+    }
+    subjectDoc = {
+      _id: foundSubject._id,
+      code: foundSubject.code,
+      name: foundSubject.name,
+    };
+  }
+
+  if (actorRole === "teacher") {
+    const actorTeacher = await findTeacherByUserId(db, actorUserId);
+    if (!actorTeacher) {
+      throw new AppError(403, "FORBIDDEN", "Profil guru untuk akun ini tidak ditemukan.");
+    }
+    const isHomeroom = homeroomTeacher._id.equals(actorTeacher._id);
+    if (!isHomeroom) {
+      const classSchedules = await findSchedulesByClassTerm(
+        db,
+        classId,
+        term.academicYearId,
+        term.semester
+      );
+      const teachesInClass = classSchedules.some((s) => {
+        if (!s.teacherId.equals(actorTeacher._id)) return false;
+        return subjectDoc ? s.subjectId.equals(subjectDoc._id) : true;
+      });
+      if (!teachesInClass) {
+        throw new AppError(
+          403,
+          "FORBIDDEN",
+          "Anda tidak mengajar di kelas/mata pelajaran ini."
+        );
+      }
+    }
+  }
+
+  const title = subjectDoc
+    ? `Pengajuan Nilai E-Rapor: ${subjectDoc.name} (${classDoc.name})`
+    : `Pengingat E-Rapor Kelas ${classDoc.name}`;
+
+  const defaultMessage = subjectDoc
+    ? `Nilai mata pelajaran ${subjectDoc.name} untuk kelas ${classDoc.name} (${term.year} - ${term.semester}) telah dikirim dan menunggu validasi wali kelas.`
+    : `Mohon segera memeriksa dan memvalidasi E-Rapor kelas ${classDoc.name} (${term.year} - ${term.semester}).`;
+
+  const message = input.message ?? defaultMessage;
+  const now = new Date();
+
+  const notification = await createNotification(db, {
+    recipientUserId: homeroomTeacher.userId,
+    senderUserId: actorUserId,
+    type: "report_card_notify",
+    title,
+    message,
+    data: {
+      classId: classDoc._id,
+      className: classDoc.name,
+      academicYearId: term.academicYearId,
+      academicYear: term.year,
+      semester: term.semester,
+      ...(subjectDoc
+        ? { subjectId: subjectDoc._id, subjectName: subjectDoc.name }
+        : {}),
+    },
+    isRead: false,
+    createdAt: now,
+  });
+
+  let emailSent = false;
+  const resendApiKey = process.env.RESEND_API_KEY;
+  if (resendApiKey) {
+    const recipientEmail = await findUserEmailById(db, homeroomTeacher.userId);
+    if (recipientEmail) {
+      try {
+        const resend = new Resend(resendApiKey);
+        await resend.emails.send({
+          from: process.env.RESEND_FROM_EMAIL || "SIMS <no-reply@resend.dev>",
+          to: recipientEmail,
+          subject: school?.name ? `[${school.name}] ${title}` : title,
+          text: `Yth. ${homeroomTeacher.name},\n\n${message}\n\nSalam,\nSIMS`,
+        });
+        emailSent = true;
+      } catch {
+        emailSent = false;
+      }
+    }
+  }
+
+  await createAuditLog(
+    db,
+    actorUserId,
+    "REPORT_CARD_HOMEROOM_NOTIFIED",
+    `class:${classDoc._id.toHexString()}:${term.academicYearId.toHexString()}:${term.semester}`
+  );
+
+  return {
+    notificationId: notification._id.toHexString(),
+    class: {
+      id: classDoc._id.toHexString(),
+      name: classDoc.name,
+      grade: classDoc.grade,
+      major: classDoc.major ?? null,
+    },
+    homeroomTeacher: {
+      id: homeroomTeacher._id.toHexString(),
+      userId: homeroomTeacher.userId.toHexString(),
+      name: homeroomTeacher.name,
+    },
+    academicYearId: term.academicYearId.toHexString(),
+    academicYear: term.year,
+    semester: term.semester,
+    ...(subjectDoc
+      ? {
+          subject: {
+            id: subjectDoc._id.toHexString(),
+            code: subjectDoc.code,
+            name: subjectDoc.name,
+          },
+        }
+      : {}),
+    title,
+    message,
+    emailSent,
+    createdAt: now,
   };
 }

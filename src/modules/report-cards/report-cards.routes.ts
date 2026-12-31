@@ -10,6 +10,7 @@ import {
   homeroomValidateController,
   listController,
   myReportCardsController,
+  notifyHomeroomController,
   printClassController,
   printController,
   submitSubjectController,
@@ -22,6 +23,7 @@ import {
   homeroomValidateSchema,
   listReportCardsSchema,
   myReportCardsQuerySchema,
+  notifyHomeroomSchema,
   printClassReportCardsSchema,
   printReportCardSchema,
   reportCardIdSchema,
@@ -59,6 +61,12 @@ reportCardsRouter.post(
   requireRole("teacher"),
   validate(homeroomForwardSchema),
   homeroomForwardController
+);
+reportCardsRouter.post(
+  "/notify-homeroom",
+  requireRole("admin", "principal", "teacher"),
+  validate(notifyHomeroomSchema),
+  notifyHomeroomController
 );
 
 // 3. Pengaturan administrasi & pengesahan rapor sekolah

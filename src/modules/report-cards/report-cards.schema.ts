@@ -187,6 +187,20 @@ export const printClassReportCardsSchema = z.object({
     .optional(),
 });
 
+export const notifyHomeroomSchema = z.object({
+  params: tenantParams,
+  query: z.object({}).strict(),
+  body: z
+    .object({
+      classId: objectIdStringSchema,
+      academicYearId: objectIdStringSchema.optional(),
+      semester: semesterSchema.optional(),
+      subjectId: objectIdStringSchema.optional(),
+      message: z.string().trim().min(1).max(1000).optional(),
+    })
+    .strict(),
+});
+
 export type SubmitSubjectGradesInput = z.infer<typeof submitSubjectGradesSchema>["body"];
 export type HomeroomSubmissionsQuery = z.infer<typeof homeroomSubmissionsQuerySchema>["query"];
 export type HomeroomValidateInput = z.infer<typeof homeroomValidateSchema>["body"];
@@ -196,3 +210,4 @@ export type MyReportCardsQuery = z.infer<typeof myReportCardsQuerySchema>["query
 export type UpdateReportCardSettingsInput = z.infer<typeof updateReportCardSettingsSchema>["body"];
 export type PrintReportCardInput = z.infer<typeof printReportCardSchema>["body"];
 export type PrintClassReportCardsInput = z.infer<typeof printClassReportCardsSchema>["body"];
+export type NotifyHomeroomInput = z.infer<typeof notifyHomeroomSchema>["body"];
