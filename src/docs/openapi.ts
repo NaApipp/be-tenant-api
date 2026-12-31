@@ -41,6 +41,8 @@ export const openApiSpec = {
     { name: "Principal", description: "Ringkasan dashboard kepala sekolah" },
     { name: "Student Portal", description: "Portal agregat siswa (self-service)" },
     { name: "Alumni", description: "Arsip kelulusan, nomor ijazah/SKL, dan cetak dokumen alumni" },
+    { name: "School Profile", description: "Manajemen foto profil, logo sekolah (logo_sekolah), visi, dan misi sekolah (super_service)" },
+    { name: "Super Service Auth", description: "Autentikasi akun super_service lintas tenant (/api/v1/super-service/auth)" },
     { name: "Public", description: "Endpoint publik tanpa autentikasi" },
   ],
   components: {
@@ -546,6 +548,13 @@ export const openApiSpec = {
                   type: "string",
                   enum: ["naik_kelas", "tinggal_kelas", "lulus", "tidak_lulus"],
                 },
+                promotedToGrade: {
+                  type: "string",
+                  maxLength: 20,
+                  description:
+                    "Opsional override tingkat kelas tujuan saat promotionDecision = 'naik_kelas' (misal 'XI' atau '11'). Jika tidak diisi, dihitung otomatis +1 dari class.grade.",
+                  example: "XI",
+                },
               },
             },
           },
@@ -701,6 +710,11 @@ export const openApiSpec = {
           previousEducation: { type: "object", nullable: true },
           parents: { type: "object", nullable: true },
           guardian: { type: "object", nullable: true },
+          pasFoto: {
+            type: "string",
+            nullable: true,
+            description: "Data URL base64 pas foto siswa",
+          },
           createdAt: { type: "string", format: "date-time", nullable: true },
           updatedAt: { type: "string", format: "date-time", nullable: true },
         },
@@ -920,6 +934,13 @@ export const openApiSpec = {
             type: "string",
             enum: ["naik_kelas", "tinggal_kelas", "lulus", "tidak_lulus"],
             nullable: true,
+          },
+          promotedToGrade: {
+            type: "string",
+            nullable: true,
+            description:
+              "Tingkat kelas tujuan saat promotionDecision = 'naik_kelas' (dari override wali kelas atau otomatis +1 dari class.grade untuk angka '1'-'11' maupun Romawi 'I'-'XI'). Bernilai null jika bukan 'naik_kelas', atau jika class.grade sudah '12'/'XII' tanpa override.",
+            example: "XI",
           },
           printCount: { type: "integer", example: 0 },
           school: {
@@ -2146,6 +2167,85 @@ export const openApiSpec = {
         },
       },
     },
+    "/api/v1/{schoolSlug}/students/{id}/photo": {
+      post: {
+        tags: ["Students"],
+        summary: "Unggah pas foto siswa (admin) — alias /students/{id}/pas-foto",
+        description:
+          "Upload `multipart/form-data` pada field `pasFoto`, `photo`, `foto`, atau `file` (`.jpg`, `.jpeg`, `.png`, `.webp`, maks 2 MB). Disimpan sebagai Data URL base64 di field `pasFoto`.",
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { $ref: "#/components/parameters/SchoolSlug" },
+          { $ref: "#/components/parameters/ResourceId" },
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            "multipart/form-data": {
+              schema: {
+                type: "object",
+                properties: {
+                  pasFoto: { type: "string", format: "binary" },
+                  photo: { type: "string", format: "binary" },
+                  foto: { type: "string", format: "binary" },
+                  file: { type: "string", format: "binary" },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          "200": {
+            description: "Pas foto siswa berhasil diperbarui",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    success: { type: "boolean", example: true },
+                    data: { $ref: "#/components/schemas/StudentDto" },
+                  },
+                },
+              },
+            },
+          },
+          "400": { $ref: "#/components/responses/ValidationError" },
+          "401": { $ref: "#/components/responses/UnauthorizedError" },
+          "403": { $ref: "#/components/responses/ForbiddenError" },
+          "404": { $ref: "#/components/responses/NotFoundError" },
+        },
+      },
+      put: {
+        tags: ["Students"],
+        summary: "Unggah / ganti pas foto siswa (PUT)",
+        description: "Alias `POST /api/v1/{schoolSlug}/students/{id}/photo`.",
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { $ref: "#/components/parameters/SchoolSlug" },
+          { $ref: "#/components/parameters/ResourceId" },
+        ],
+        responses: {
+          "200": { description: "Pas foto siswa berhasil diperbarui" },
+          "400": { $ref: "#/components/responses/ValidationError" },
+          "404": { $ref: "#/components/responses/NotFoundError" },
+        },
+      },
+      patch: {
+        tags: ["Students"],
+        summary: "Unggah / ganti pas foto siswa (PATCH)",
+        description: "Alias `POST /api/v1/{schoolSlug}/students/{id}/photo`.",
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { $ref: "#/components/parameters/SchoolSlug" },
+          { $ref: "#/components/parameters/ResourceId" },
+        ],
+        responses: {
+          "200": { description: "Pas foto siswa berhasil diperbarui" },
+          "400": { $ref: "#/components/responses/ValidationError" },
+          "404": { $ref: "#/components/responses/NotFoundError" },
+        },
+      },
+    },
 
     // 6. Classes
     "/api/v1/{schoolSlug}/classes": {
@@ -2999,6 +3099,8 @@ export const openApiSpec = {
       post: {
         tags: ["Report Cards"],
         summary: "Validasi nilai mapel & rekap absensi oleh wali kelas (teacher wali kelas)",
+        description:
+          "Memvalidasi seluruh nilai mapel kelas yang sudah disubmit dan menghitung rekap absensi siswa. Pada `studentNotes`, wali kelas dapat mengisi `homeroomNotes`, `promotionDecision`, serta opsional `promotedToGrade` saat `promotionDecision = 'naik_kelas'` (jika tidak diisi, tingkat kelas tujuan dihitung otomatis +1 dari `class.grade`).",
         security: [{ bearerAuth: [] }],
         parameters: [{ $ref: "#/components/parameters/SchoolSlug" }],
         requestBody: {
@@ -4122,6 +4224,464 @@ export const openApiSpec = {
               },
             },
           },
+          "400": { $ref: "#/components/responses/ValidationError" },
+          "401": { $ref: "#/components/responses/UnauthorizedError" },
+          "403": { $ref: "#/components/responses/ForbiddenError" },
+          "404": { $ref: "#/components/responses/NotFoundError" },
+        },
+      },
+    },
+    "/api/v1/super-service/auth/login": {
+      post: {
+        tags: ["Super Service Auth"],
+        summary: "Login akun super_service",
+        description:
+          "Autentikasi user dengan role `super_service` pada koleksi `vendor_admin` di DB admin. Minimal salah satu `username` atau `email` wajib diisi.",
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["password"],
+                properties: {
+                  username: { type: "string", example: "superservice" },
+                  email: { type: "string", format: "email", example: "superservice@sims.id" },
+                  password: { type: "string", format: "password", example: "password123" },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          "200": {
+            description: "Login berhasil",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    success: { type: "boolean", example: true },
+                    data: {
+                      type: "object",
+                      properties: {
+                        message: { type: "string", example: "Login berhasil." },
+                        user: {
+                          type: "object",
+                          properties: {
+                            id: { type: "string" },
+                            _id: { type: "string" },
+                            username: { type: "string", nullable: true },
+                            email: { type: "string", nullable: true },
+                            fullName: { type: "string", nullable: true },
+                            role: { type: "string", example: "super_service" },
+                          },
+                        },
+                        token: { type: "string" },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+          "400": { $ref: "#/components/responses/ValidationError" },
+          "401": { $ref: "#/components/responses/UnauthorizedError" },
+          "403": { $ref: "#/components/responses/ForbiddenError" },
+        },
+      },
+    },
+    "/api/v1/super-service/auth/logout": {
+      post: {
+        tags: ["Super Service Auth"],
+        summary: "Logout akun super_service",
+        description:
+          "Me-revoke Bearer token aktif (jika dikirim pada header `Authorization`) ke `super_service_revoked_tokens` dan menghapus cookie `token`.",
+        security: [{ bearerAuth: [] }, {}],
+        responses: {
+          "200": {
+            description: "Logout berhasil",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    success: { type: "boolean", example: true },
+                    data: {
+                      type: "object",
+                      properties: {
+                        loggedOut: { type: "boolean", example: true },
+                        message: { type: "string", example: "Logout berhasil." },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+    "/api/v1/super-service/auth/me": {
+      get: {
+        tags: ["Super Service Auth"],
+        summary: "Profil user super_service yang sedang login",
+        security: [{ bearerAuth: [] }],
+        responses: {
+          "200": {
+            description: "Profil super_service",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    success: { type: "boolean", example: true },
+                    data: {
+                      type: "object",
+                      properties: {
+                        user: {
+                          type: "object",
+                          properties: {
+                            id: { type: "string" },
+                            _id: { type: "string" },
+                            username: { type: "string", nullable: true },
+                            email: { type: "string", nullable: true },
+                            fullName: { type: "string", nullable: true },
+                            role: { type: "string", example: "super_service" },
+                          },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+          "401": { $ref: "#/components/responses/UnauthorizedError" },
+          "403": { $ref: "#/components/responses/ForbiddenError" },
+          "404": { $ref: "#/components/responses/NotFoundError" },
+        },
+      },
+    },
+    "/api/v1/super-service/auth/change-password": {
+      post: {
+        tags: ["Super Service Auth"],
+        summary: "Ubah password super_service",
+        description:
+          "Memverifikasi `oldPassword`, memperbarui `passwordHash`, dan langsung me-revoke token aktif saat ini.",
+        security: [{ bearerAuth: [] }],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["oldPassword", "newPassword"],
+                properties: {
+                  oldPassword: { type: "string", format: "password" },
+                  newPassword: { type: "string", format: "password", minLength: 6, maxLength: 100 },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          "200": {
+            description: "Password berhasil diubah",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    success: { type: "boolean", example: true },
+                    data: {
+                      type: "object",
+                      properties: {
+                        changed: { type: "boolean", example: true },
+                        message: {
+                          type: "string",
+                          example: "Password berhasil diubah, silakan login ulang.",
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+          "400": { $ref: "#/components/responses/ValidationError" },
+          "401": { $ref: "#/components/responses/UnauthorizedError" },
+          "403": { $ref: "#/components/responses/ForbiddenError" },
+          "404": { $ref: "#/components/responses/NotFoundError" },
+        },
+      },
+    },
+    "/api/v1/{schoolSlug}/school-profile": {
+      get: {
+        tags: ["School Profile"],
+        summary: "Ambil profil sekolah (fotoProfile, visi, misi)",
+        description: "Memerlukan Bearer token `super_service`.",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ $ref: "#/components/parameters/SchoolSlug" }],
+        responses: {
+          "200": {
+            description: "Profil sekolah",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    success: { type: "boolean", example: true },
+                    data: {
+                      type: "object",
+                      properties: {
+                        id: { type: "string" },
+                        schoolId: { type: "string", nullable: true },
+                        schoolName: { type: "string", nullable: true },
+                        fotoProfile: { type: "string", nullable: true },
+                        logo_sekolah: { type: "string", nullable: true },
+                        visi: { type: "string", nullable: true },
+                        misi: {
+                          oneOf: [
+                            { type: "string" },
+                            { type: "array", items: { type: "string" } },
+                          ],
+                          nullable: true,
+                        },
+                        updatedBy: { type: "string", nullable: true },
+                        createdAt: { type: "string", format: "date-time", nullable: true },
+                        updatedAt: { type: "string", format: "date-time", nullable: true },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+          "400": { $ref: "#/components/responses/ValidationError" },
+          "401": { $ref: "#/components/responses/UnauthorizedError" },
+          "403": { $ref: "#/components/responses/ForbiddenError" },
+          "404": { $ref: "#/components/responses/NotFoundError" },
+        },
+      },
+      put: {
+        tags: ["School Profile"],
+        summary: "Simpan / perbarui visi dan misi sekolah",
+        description:
+          "Memerlukan Bearer token `super_service`. Minimal salah satu dari `visi` atau `misi` wajib diisi.",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ $ref: "#/components/parameters/SchoolSlug" }],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                additionalProperties: false,
+                properties: {
+                  visi: { type: "string", maxLength: 5000 },
+                  misi: {
+                    oneOf: [
+                      { type: "string", maxLength: 5000 },
+                      {
+                        type: "array",
+                        maxItems: 50,
+                        items: { type: "string", minLength: 1, maxLength: 1000 },
+                      },
+                    ],
+                  },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          "200": { description: "Profil sekolah berhasil diperbarui" },
+          "400": { $ref: "#/components/responses/ValidationError" },
+          "401": { $ref: "#/components/responses/UnauthorizedError" },
+          "403": { $ref: "#/components/responses/ForbiddenError" },
+          "404": { $ref: "#/components/responses/NotFoundError" },
+        },
+      },
+      patch: {
+        tags: ["School Profile"],
+        summary: "Perbarui parsial visi dan misi sekolah",
+        description: "Alias `PUT /api/v1/{schoolSlug}/school-profile`.",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ $ref: "#/components/parameters/SchoolSlug" }],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                additionalProperties: false,
+                properties: {
+                  visi: { type: "string", maxLength: 5000 },
+                  misi: {
+                    oneOf: [
+                      { type: "string", maxLength: 5000 },
+                      {
+                        type: "array",
+                        maxItems: 50,
+                        items: { type: "string", minLength: 1, maxLength: 1000 },
+                      },
+                    ],
+                  },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          "200": { description: "Profil sekolah berhasil diperbarui" },
+          "400": { $ref: "#/components/responses/ValidationError" },
+          "401": { $ref: "#/components/responses/UnauthorizedError" },
+          "403": { $ref: "#/components/responses/ForbiddenError" },
+          "404": { $ref: "#/components/responses/NotFoundError" },
+        },
+      },
+    },
+    "/api/v1/{schoolSlug}/school-profile/foto": {
+      post: {
+        tags: ["School Profile"],
+        summary: "Unggah foto profil sekolah",
+        description:
+          "Memerlukan Bearer token `super_service`. Upload `multipart/form-data` pada field `fotoProfile` atau `file` (`.jpg`, `.jpeg`, `.png`, `.webp`, maks 2 MB). Disimpan sebagai Data URL base64.",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ $ref: "#/components/parameters/SchoolSlug" }],
+        requestBody: {
+          required: true,
+          content: {
+            "multipart/form-data": {
+              schema: {
+                type: "object",
+                properties: {
+                  fotoProfile: { type: "string", format: "binary" },
+                  file: { type: "string", format: "binary" },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          "200": { description: "Foto profil sekolah berhasil diperbarui" },
+          "400": { $ref: "#/components/responses/ValidationError" },
+          "401": { $ref: "#/components/responses/UnauthorizedError" },
+          "403": { $ref: "#/components/responses/ForbiddenError" },
+          "404": { $ref: "#/components/responses/NotFoundError" },
+        },
+      },
+      put: {
+        tags: ["School Profile"],
+        summary: "Unggah / ganti foto profil sekolah (PUT)",
+        description: "Alias `POST /api/v1/{schoolSlug}/school-profile/foto`.",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ $ref: "#/components/parameters/SchoolSlug" }],
+        requestBody: {
+          required: true,
+          content: {
+            "multipart/form-data": {
+              schema: {
+                type: "object",
+                properties: {
+                  fotoProfile: { type: "string", format: "binary" },
+                  file: { type: "string", format: "binary" },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          "200": { description: "Foto profil sekolah berhasil diperbarui" },
+          "400": { $ref: "#/components/responses/ValidationError" },
+          "401": { $ref: "#/components/responses/UnauthorizedError" },
+          "403": { $ref: "#/components/responses/ForbiddenError" },
+          "404": { $ref: "#/components/responses/NotFoundError" },
+        },
+      },
+      patch: {
+        tags: ["School Profile"],
+        summary: "Unggah / ganti foto profil sekolah (PATCH)",
+        description: "Alias `POST /api/v1/{schoolSlug}/school-profile/foto`.",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ $ref: "#/components/parameters/SchoolSlug" }],
+        requestBody: {
+          required: true,
+          content: {
+            "multipart/form-data": {
+              schema: {
+                type: "object",
+                properties: {
+                  fotoProfile: { type: "string", format: "binary" },
+                  file: { type: "string", format: "binary" },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          "200": { description: "Foto profil sekolah berhasil diperbarui" },
+          "400": { $ref: "#/components/responses/ValidationError" },
+          "401": { $ref: "#/components/responses/UnauthorizedError" },
+          "403": { $ref: "#/components/responses/ForbiddenError" },
+          "404": { $ref: "#/components/responses/NotFoundError" },
+        },
+      },
+    },
+    "/api/v1/{schoolSlug}/school-profile/logo": {
+      post: {
+        tags: ["School Profile"],
+        summary: "Unggah logo sekolah (logo_sekolah)",
+        description:
+          "Memerlukan Bearer token `super_service`. Upload `multipart/form-data` pada field `logo_sekolah`, `logo`, atau `file` (`.jpg`, `.jpeg`, `.png`, `.webp`, maks 2 MB). Disimpan sebagai Data URL base64 di field `logo_sekolah`.",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ $ref: "#/components/parameters/SchoolSlug" }],
+        requestBody: {
+          required: true,
+          content: {
+            "multipart/form-data": {
+              schema: {
+                type: "object",
+                properties: {
+                  logo_sekolah: { type: "string", format: "binary" },
+                  logo: { type: "string", format: "binary" },
+                  file: { type: "string", format: "binary" },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          "200": { description: "Logo sekolah berhasil diperbarui" },
+          "400": { $ref: "#/components/responses/ValidationError" },
+          "401": { $ref: "#/components/responses/UnauthorizedError" },
+          "403": { $ref: "#/components/responses/ForbiddenError" },
+          "404": { $ref: "#/components/responses/NotFoundError" },
+        },
+      },
+      put: {
+        tags: ["School Profile"],
+        summary: "Unggah / ganti logo sekolah (PUT)",
+        description: "Alias `POST /api/v1/{schoolSlug}/school-profile/logo`.",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ $ref: "#/components/parameters/SchoolSlug" }],
+        responses: {
+          "200": { description: "Logo sekolah berhasil diperbarui" },
+          "400": { $ref: "#/components/responses/ValidationError" },
+          "401": { $ref: "#/components/responses/UnauthorizedError" },
+          "403": { $ref: "#/components/responses/ForbiddenError" },
+          "404": { $ref: "#/components/responses/NotFoundError" },
+        },
+      },
+      patch: {
+        tags: ["School Profile"],
+        summary: "Unggah / ganti logo sekolah (PATCH)",
+        description: "Alias `POST /api/v1/{schoolSlug}/school-profile/logo`.",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ $ref: "#/components/parameters/SchoolSlug" }],
+        responses: {
+          "200": { description: "Logo sekolah berhasil diperbarui" },
           "400": { $ref: "#/components/responses/ValidationError" },
           "401": { $ref: "#/components/responses/UnauthorizedError" },
           "403": { $ref: "#/components/responses/ForbiddenError" },
