@@ -89,6 +89,7 @@ export const homeroomValidateSchema = z.object({
             studentId: objectIdStringSchema,
             homeroomNotes: z.string().trim().max(1000).optional(),
             promotionDecision: promotionDecisionSchema.optional(),
+            promotedToGrade: z.string().trim().min(1).max(20).optional(),
           })
         )
         .optional(),
