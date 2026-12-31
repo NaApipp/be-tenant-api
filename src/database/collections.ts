@@ -339,6 +339,17 @@ export interface ReportCardSettingsDoc {
   updatedAt?: Date;
 }
 
+export interface SchoolProfileDoc {
+  _id?: ObjectId;
+  fotoProfile?: string;
+  visi?: string;
+  misi?: string | string[];
+  updatedBy?: string;
+  createdAt?: Date;
+  updatedAt?: Date;
+  [key: string]: unknown;
+}
+
 export const ADMIN_COLLECTIONS = {
   schools: "schools",
   invoices: "invoices",
@@ -362,6 +373,7 @@ export const TENANT_COLLECTIONS = {
   reportCardSubmissions: "report_card_submissions",
   reportCards: "report_cards",
   reportCardSettings: "report_card_settings",
+  schoolProfile: "school_profile",
 } as const;
 
 export function getAdminCollections(adminDb: Db): {
@@ -397,5 +409,6 @@ export function getTenantCollections(db: Db) {
     reportCardSettings: db.collection<ReportCardSettingsDoc>(
       TENANT_COLLECTIONS.reportCardSettings
     ),
+    schoolProfile: db.collection<SchoolProfileDoc>(TENANT_COLLECTIONS.schoolProfile),
   };
 }
