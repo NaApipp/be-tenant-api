@@ -127,6 +127,7 @@ Role yang tersedia: `admin`, `principal`, `teacher`, `student`, plus endpoint `P
 | **Students** | `GET`, `POST`, `GET /:id`, `PATCH`, `POST\|PUT\|PATCH /:id/photo`, `DELETE /students` | ✅ | ❌ | ❌ | ❌ | ❌ |
 | **Classes** | `GET /classes`, `GET /classes/:id/students` | ✅ | ❌ | ✅ (wali/yg diajar) | ❌ | ❌ |
 | **Classes** | `POST`, `PATCH`, `DELETE /classes`, `PUT /:id/homeroom`, `POST /:id/students` | ✅ | ❌ | ❌ | ❌ | ❌ |
+| **Accounts** | `POST /accounts/admin` | ❌ | ❌ | ❌ | ❌ | ✅ (`super_service`) |
 | **Accounts** | `GET /accounts`, `POST /accounts/bulk`, `PATCH /accounts/:id`, `POST /accounts/:id/reset-password` | ✅ | ❌ | ❌ | ❌ | ❌ |
 | **Invoices** | `GET /invoices`, `GET /invoices/:id` | ✅ | ❌ | ❌ | ❌ | ❌ |
 | **Schedules** | `GET /schedules` | ✅ (all) | ✅ (all) | ✅ (miliknya) | ✅ (kelasnya) | ❌ |
@@ -1165,7 +1166,44 @@ Seluruh path di bawah relatif terhadap `/api/v1/:schoolSlug`.
 
 ---
 
-### 6.7 Accounts (`/accounts`) — Role: `admin`
+### 6.7 Accounts (`/accounts`) — Role: `admin` (kecuali `POST /accounts/admin` untuk `super_service`)
+
+#### `POST /accounts/admin` (Auth: `super_service`)
+- **Header:** `Authorization: Bearer <super_service_token>`
+- **Path Params:** `schoolSlug`
+- **Request Body** (`.strict()`):
+  ```json
+  {
+    "identifier": "tu_sma_testing",
+    "name": "Admin TU SMA Testing",
+    "email": "tu@smatesting.sch.id",
+    "password": "150590",
+    "mustSetPassword": true
+  }
+  ```
+  - `identifier`: string wajib (3–100 karakter), unik per sekolah.
+  - `name`: string wajib (1–150 karakter).
+  - `email`: string opsional format email (max 150 karakter), unik per sekolah.
+  - `password`: string wajib, 6 digit angka (`ddmmyy`).
+  - `mustSetPassword`: boolean opsional (default `true`).
+- **Response `201`:**
+  ```json
+  {
+    "success": true,
+    "data": {
+      "id": "6b2e5bc9507a1a9b1bfe4fbd",
+      "identifier": "tu_sma_testing",
+      "name": "Admin TU SMA Testing",
+      "email": "tu@smatesting.sch.id",
+      "role": "admin",
+      "status": "active",
+      "mustSetPassword": true,
+      "createdAt": "2026-12-31T05:55:00.000Z",
+      "updatedAt": "2026-12-31T05:55:00.000Z"
+    }
+  }
+  ```
+- **Error:** `400 VALIDATION_ERROR`, `401 UNAUTHORIZED`, `403 FORBIDDEN`, `404 TENANT_NOT_FOUND`, `409 IDENTIFIER_EXISTS` / `EMAIL_EXISTS`
 
 #### `GET /accounts`
 - **Query Params** (`.strict()`): `page` (default `1`), `limit` (1–100, default `20`), `search` (opsional, max 100), `role` (`admin|principal|teacher|student`), `status` (`active|inactive`)

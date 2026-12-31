@@ -402,6 +402,17 @@ export const openApiSpec = {
           mustSetPassword: { type: "boolean" },
         },
       },
+      CreateTuAdminRequest: {
+        type: "object",
+        required: ["identifier", "name", "password"],
+        properties: {
+          identifier: { type: "string", minLength: 3, maxLength: 100, example: "tu_sma_testing" },
+          name: { type: "string", minLength: 1, maxLength: 150, example: "Admin TU SMA Testing" },
+          email: { type: "string", format: "email", maxLength: 150, example: "tu@smatesting.sch.id" },
+          password: { type: "string", pattern: "^\\d{6}$", example: "150590" },
+          mustSetPassword: { type: "boolean", default: true, example: true },
+        },
+      },
       BulkAccountsRequest: {
         type: "object",
         required: ["ids", "action"],
@@ -2455,6 +2466,31 @@ export const openApiSpec = {
     },
 
     // 7. Accounts
+    "/api/v1/{schoolSlug}/accounts/admin": {
+      post: {
+        tags: ["Accounts"],
+        summary: "Tambah akun TU admin sekolah oleh super_service",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ $ref: "#/components/parameters/SchoolSlug" }],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": { schema: { $ref: "#/components/schemas/CreateTuAdminRequest" } },
+          },
+        },
+        responses: {
+          "201": {
+            description: "Akun TU admin berhasil dibuat",
+            content: { "application/json": { schema: { $ref: "#/components/schemas/SuccessObject" } } },
+          },
+          "400": { $ref: "#/components/responses/ValidationError" },
+          "401": { $ref: "#/components/responses/UnauthorizedError" },
+          "403": { $ref: "#/components/responses/ForbiddenError" },
+          "404": { $ref: "#/components/responses/NotFoundError" },
+          "409": { $ref: "#/components/responses/ConflictError" },
+        },
+      },
+    },
     "/api/v1/{schoolSlug}/accounts": {
       get: {
         tags: ["Accounts"],

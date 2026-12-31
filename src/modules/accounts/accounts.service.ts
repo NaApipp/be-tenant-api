@@ -8,7 +8,9 @@ import {
   createAuditLog,
   findAccountByEmail,
   findAccountById,
+  findAccountByIdentifier,
   findDefaultDobPasswordByUserId,
+  insertAccount,
   listAccounts,
   revokeTokensForUsers,
   syncStudentStatusByUserId,
@@ -16,6 +18,7 @@ import {
 } from "./accounts.repository";
 import {
   BulkAccountsInput,
+  CreateTuAdminInput,
   ListAccountsQuery,
   ResetAccountPasswordInput,
   UpdateAccountInput,
@@ -212,4 +215,56 @@ export async function resetAccountPassword(
     ...formatAccount(updated),
     resetToDefault,
   };
+}
+
+export async function createTuAdminAccount(
+  db: Db,
+  actorSuperUserId: string,
+  input: CreateTuAdminInput
+) {
+  const existingIdentifier = await findAccountByIdentifier(db, input.identifier);
+  if (existingIdentifier) {
+    throw new AppError(
+      409,
+      "IDENTIFIER_EXISTS",
+      `Identifier ${input.identifier} sudah digunakan.`
+    );
+  }
+
+  if (input.email) {
+    const existingEmail = await findAccountByEmail(db, input.email);
+    if (existingEmail) {
+      throw new AppError(
+        409,
+        "EMAIL_EXISTS",
+        `Email ${input.email} sudah digunakan akun lain.`
+      );
+    }
+  }
+
+  const now = new Date();
+  const passwordHash = await hashPassword(input.password);
+
+  const created = await insertAccount(db, {
+    identifier: input.identifier,
+    name: input.name,
+    ...(input.email ? { email: input.email } : {}),
+    passwordHash,
+    role: "admin",
+    status: "active",
+    mustSetPassword: input.mustSetPassword ?? true,
+    createdAt: now,
+    updatedAt: now,
+  });
+
+  if (ObjectId.isValid(actorSuperUserId)) {
+    await createAuditLog(
+      db,
+      new ObjectId(actorSuperUserId),
+      "account.create_tu_admin",
+      `user:${created._id.toHexString()}`
+    );
+  }
+
+  return formatAccount(created);
 }

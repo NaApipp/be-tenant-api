@@ -80,7 +80,28 @@ export const resetPasswordSchema = z.object({
     .default({}),
 });
 
+export const createTuAdminSchema = z.object({
+  params: tenantParams,
+  query: z.object({}).strict(),
+  body: z
+    .object({
+      identifier: z.string().trim().min(3, "Identifier minimal 3 karakter.").max(100),
+      name: z.string().trim().min(1, "Nama wajib diisi.").max(150),
+      email: z
+        .string()
+        .trim()
+        .email("Format email tidak valid.")
+        .max(150)
+        .transform((v) => v.toLowerCase())
+        .optional(),
+      password: dobPasswordSchema,
+      mustSetPassword: z.boolean().optional().default(true),
+    })
+    .strict(),
+});
+
 export type ListAccountsQuery = z.infer<typeof listAccountsSchema>["query"];
 export type UpdateAccountInput = z.infer<typeof updateAccountSchema>["body"];
 export type BulkAccountsInput = z.infer<typeof bulkAccountsSchema>["body"];
 export type ResetAccountPasswordInput = z.infer<typeof resetPasswordSchema>["body"];
+export type CreateTuAdminInput = z.infer<typeof createTuAdminSchema>["body"];

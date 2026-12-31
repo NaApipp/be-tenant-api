@@ -57,6 +57,27 @@ export async function findAccountByEmail(
   return users.findOne({ email });
 }
 
+export async function findAccountByIdentifier(
+  db: Db,
+  identifier: string
+): Promise<WithId<UserDoc> | null> {
+  const { users } = getTenantCollections(db);
+  const normalized = identifier.trim();
+  const normalizedLower = normalized.toLowerCase();
+  return users.findOne({
+    $or: [{ identifier: normalized }, { identifier: normalizedLower }],
+  });
+}
+
+export async function insertAccount(
+  db: Db,
+  doc: Omit<UserDoc, "_id">
+): Promise<WithId<UserDoc>> {
+  const { users } = getTenantCollections(db);
+  const result = await users.insertOne(doc);
+  return { _id: result.insertedId, ...doc };
+}
+
 export async function updateAccountById(
   db: Db,
   id: ObjectId,

@@ -116,6 +116,7 @@
 ### 7. Accounts (`/accounts`)
 | Method | Endpoint | Auth / Role | Keterangan |
 |---|---|---|---|
+| `POST` | `/accounts/admin` | `super_service` | Tambah akun TU admin (`role: "admin"`) untuk sekolah berdasarkan `:schoolSlug` |
 | `GET` | `/accounts` | `admin` | List akun user |
 | `POST` | `/accounts/bulk` | `admin` | Aksi massal akun (`activate`, `deactivate`, `revoke_tokens`) |
 | `PATCH` | `/accounts/:id` | `admin` | Ubah status / data akun |
