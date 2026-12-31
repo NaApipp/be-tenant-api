@@ -217,7 +217,7 @@
 ### 18. School Profile (`/school-profile`)
 | Method | Endpoint | Auth / Role | Query / Aturan Penting |
 |---|---|---|---|
-| `GET` | `/school-profile` | `super_service` | Mengambil profil & kop surat sekolah (`fotoProfile`, `logo_sekolah`, `logoPemda`, `visi`, `misi`, `kopBaris1`, `kopBaris2`, `alamatLengkap`, `teleponEmailKop`, `schoolId`, `schoolName`). |
+| `GET` | `/school-profile` | `admin`, `principal`, `teacher`, `student`, `super_service` | Mengambil profil & kop surat sekolah (`fotoProfile`, `logo_sekolah`, `logoPemda`, `visi`, `misi`, `kopBaris1`, `kopBaris2`, `alamatLengkap`, `teleponEmailKop`, `schoolId`, `schoolName`). |
 | `PUT` | `/school-profile` | `super_service` | Upsert `visi`, `misi`, `kopBaris1`, `kopBaris2`, `alamatLengkap`, `teleponEmailKop`. Minimal satu field wajib diisi. |
 | `PATCH` | `/school-profile` | `super_service` | Alias `PUT /school-profile` untuk pembaruan parsial profil / kop surat. |
 | `POST` | `/school-profile/foto` | `super_service` | Upload foto profil sekolah (`multipart/form-data`, field `fotoProfile` atau `file`, `.jpg`/`.jpeg`/`.png`/`.webp`, maks 2 MB), disimpan sebagai Data URL base64. |

@@ -4525,7 +4525,7 @@ export const openApiSpec = {
       get: {
         tags: ["School Profile"],
         summary: "Ambil profil sekolah (fotoProfile, visi, misi)",
-        description: "Memerlukan Bearer token `super_service`.",
+        description: "Memerlukan Bearer token tenant dengan schoolId yang cocok dengan schoolSlug (role admin, principal, teacher, atau student), atau token `super_service`.",
         security: [{ bearerAuth: [] }],
         parameters: [{ $ref: "#/components/parameters/SchoolSlug" }],
         responses: {

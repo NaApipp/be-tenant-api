@@ -2538,11 +2538,11 @@ Meluluskan siswa secara manual (otomatis mengubah `students.status` dan `users.s
 
 ---
 
-### 6.18 School Profile (`/school-profile`) — Role: `super_service`
+### 6.18 School Profile (`/school-profile`)
 
-> Seluruh endpoint `/school-profile` membutuhkan token `super_service` dari `POST /api/v1/super-service/auth/login` pada header `Authorization: Bearer <token>`.
+> `GET /school-profile` dapat menggunakan token role `admin`, `principal`, `teacher`, atau `student` yang cocok dengan `:schoolSlug`; token `super_service` juga tetap didukung. Endpoint pembaruan profil dan upload tetap membutuhkan token `super_service` dari `POST /api/v1/super-service/auth/login`.
 
-#### `GET /school-profile` — Role: `super_service`
+#### `GET /school-profile` — Role: seluruh role tenant & `super_service`
 - **Deskripsi:** Mengambil profil dan bahan kop surat sekolah (`fotoProfile`, `logo_sekolah`, `logoPemda`, `visi`, `misi`, `kopBaris1`, `kopBaris2`, `alamatLengkap`, `teleponEmailKop`) dari koleksi `school_profile` tenant. Jika belum pernah diisi, mengembalikan field bernilai `null` beserta `schoolId` dan `schoolName`.
 - **Response `200`:**
   ```json
