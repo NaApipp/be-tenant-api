@@ -141,6 +141,8 @@ Role yang tersedia: `admin`, `principal`, `teacher`, `student`, plus endpoint `P
 | **E-Rapor** | `GET /report-cards/my` | ❌ | ❌ | ❌ | ✅ (`published`) | ❌ |
 | **E-Rapor** | `GET /report-cards/settings`, `PUT /report-cards/settings` | ✅ (`GET`/`PUT`) | ✅ (`GET`/`PUT`) | ✅ (`GET`) | ❌ | ❌ |
 | **E-Rapor** | `POST /report-cards/:id/print`, `POST /report-cards/class/:classId/print` | ❌ | ❌ | ✅ (wali kelas) | ❌ | ❌ |
+| **E-Rapor** | `POST /report-cards/notify-homeroom` (alias `/report-card/notify-homeroom`) | ✅ | ✅ | ✅ (wali/yg diajar) | ❌ | ❌ |
+| **Notifications** | `GET /notifications`, `GET /notifications/unread-count`, `PATCH /notifications/read-all`, `PATCH /notifications/:id/read` | ✅ | ✅ | ✅ | ✅ | ❌ |
 | **Journals** | `GET /journals` | ✅ (all) | ✅ (all) | ✅ (miliknya) | ❌ | ❌ |
 | **Journals** | `POST`, `PATCH`, `DELETE /journals` | ❌ | ❌ | ✅ (miliknya) | ❌ | ❌ |
 | **Announcements** | `GET /announcements` | ✅ (all) | ✅ (all) | ✅ (miliknya + `teacher`) | ✅ (global + kelasnya) | ❌ |
@@ -1745,6 +1747,41 @@ Mengirim nilai mapel untuk satu kelas & semester ke wali kelas. Nilai `tugas`, `
   ```
 - **Error:** `400 VALIDATION_ERROR` / `INVALID_OBJECT_ID` / `ACTIVE_ACADEMIC_YEAR_NOT_FOUND` / `REPORT_CARDS_NOT_VALIDATED`, `403 FORBIDDEN` / `NOT_HOMEROOM_TEACHER`, `404 ACADEMIC_YEAR_NOT_FOUND` / `CLASS_NOT_FOUND`, `409 ALREADY_FORWARDED`
 
+#### `POST /report-cards/notify-homeroom` (Alias: `POST /report-card/notify-homeroom`) — Role: `admin`, `principal`, `teacher`
+- **Deskripsi:** Mengirim notifikasi pengingat/pengajuan validasi E-Rapor ke wali kelas (`recipientUserId` dari `classes.homeroomTeacherId`). Notifikasi disimpan di koleksi `notifications` (in-app) dan juga dikirim via email (Resend) jika `RESEND_API_KEY` dikonfigurasi dan wali kelas memiliki `email`.
+- **Aturan Role `teacher`:** Guru hanya dapat mengirim notifikasi untuk kelas yang diwalikan atau kelas/mapel yang diajar pada tahun ajaran & semester terkait.
+- **Request Body** (`.strict()`):
+  ```json
+  {
+    "classId": "6b2e5bc8507a1a9b1bfe4fb9",
+    "academicYearId": "6b2e5bc6507a1a9b1bfe4fa9",
+    "semester": "genap",
+    "subjectId": "6b2e5bc7507a1a9b1bfe4faf",
+    "message": "Nilai Matematika sudah dikirim, mohon divalidasi."
+  }
+  ```
+  - `classId` wajib; `academicYearId`, `semester`, `subjectId`, dan `message` (1–1000 karakter) opsional.
+- **Response `201`:**
+  ```json
+  {
+    "success": true,
+    "data": {
+      "notificationId": "6b3400112233445566778899",
+      "class": { "id": "6b2e5bc8507a1a9b1bfe4fb9", "name": "X IPA 1", "grade": "10", "major": "IPA" },
+      "homeroomTeacher": { "id": "6b2e5bc7507a1a9b1bfe4fb6", "userId": "6b2e5bc7507a1a9b1bfe4fb5", "name": "Budi Santoso" },
+      "academicYearId": "6b2e5bc6507a1a9b1bfe4fa9",
+      "academicYear": "2026/2027",
+      "semester": "genap",
+      "subject": { "id": "6b2e5bc7507a1a9b1bfe4faf", "code": "MTK", "name": "Matematika" },
+      "title": "Pengajuan Nilai E-Rapor: Matematika (X IPA 1)",
+      "message": "Nilai Matematika sudah dikirim, mohon divalidasi.",
+      "emailSent": false,
+      "createdAt": "2026-12-31T03:20:00.000Z"
+    }
+  }
+  ```
+- **Error:** `400 VALIDATION_ERROR` / `INVALID_OBJECT_ID` / `HOMEROOM_NOT_ASSIGNED` / `ACTIVE_ACADEMIC_YEAR_NOT_FOUND`, `403 FORBIDDEN`, `404 CLASS_NOT_FOUND` / `TEACHER_NOT_FOUND` / `SUBJECT_NOT_FOUND` / `ACADEMIC_YEAR_NOT_FOUND`
+
 #### `GET /report-cards` — Role: `admin` (TU), `principal`, `teacher`
 - **Query Params** (`.strict()`):
   - `page` (default `1`), `limit` (1–100, default `20`)
@@ -2530,7 +2567,79 @@ Meluluskan siswa secara manual (otomatis mengubah `students.status` dan `users.s
 
 ---
 
-### 6.19 Super Service Auth (`/api/v1/super-service/auth`)
+### 6.19 Notifications (`/notifications`) — Role: Semua Role Login (`admin`, `principal`, `teacher`, `student`)
+
+> Endpoint notifikasi in-app untuk membaca notifikasi milik user yang sedang login (termasuk notifikasi wali kelas dari `POST /report-cards/notify-homeroom`).
+
+#### `GET /notifications`
+- **Query Params** (`.strict()`):
+  - `page` (number, default `1`), `limit` (number, 1–100, default `20`)
+  - `unreadOnly` (`"true" | "false"`, opsional — jika `"true"`, hanya mengembalikan notifikasi yang belum dibaca)
+- **Response `200`:**
+  ```json
+  {
+    "success": true,
+    "data": [
+      {
+        "id": "6b3400112233445566778899",
+        "recipientUserId": "6b2e5bc7507a1a9b1bfe4fb5",
+        "senderUserId": "6b2e5bc7507a1a9b1bfe4fb1",
+        "type": "report_card_notify",
+        "title": "Pengajuan Nilai E-Rapor: Matematika (X IPA 1)",
+        "message": "Nilai Matematika sudah dikirim, mohon divalidasi.",
+        "data": {
+          "classId": "6b2e5bc8507a1a9b1bfe4fb9",
+          "className": "X IPA 1",
+          "academicYearId": "6b2e5bc6507a1a9b1bfe4fa9",
+          "academicYear": "2026/2027",
+          "semester": "genap",
+          "subjectId": "6b2e5bc7507a1a9b1bfe4faf",
+          "subjectName": "Matematika"
+        },
+        "isRead": false,
+        "readAt": null,
+        "createdAt": "2026-12-31T03:20:00.000Z"
+      }
+    ],
+    "meta": {
+      "page": 1,
+      "limit": 20,
+      "total": 1
+    }
+  }
+  ```
+
+#### `GET /notifications/unread-count`
+- **Response `200`:**
+  ```json
+  {
+    "success": true,
+    "data": {
+      "unreadCount": 1
+    }
+  }
+  ```
+
+#### `PATCH /notifications/read-all`
+- **Deskripsi:** Menandai semua notifikasi milik user yang belum dibaca menjadi sudah dibaca.
+- **Response `200`:**
+  ```json
+  {
+    "success": true,
+    "data": {
+      "updatedCount": 1
+    }
+  }
+  ```
+
+#### `PATCH /notifications/:id/read`
+- **Path Params:** `id` (ObjectId 24 hex)
+- **Response `200`:** objek notifikasi terbaru dengan `isRead: true` dan `readAt` terisi.
+- **Error:** `400 INVALID_OBJECT_ID`, `401 UNAUTHORIZED`, `404 NOTIFICATION_NOT_FOUND`
+
+---
+
+### 6.19b Super Service Auth (`/api/v1/super-service/auth`)
 
 > Prefix endpoint ini berada langsung di `/api/v1/super-service/auth` (**tanpa** `:schoolSlug`).
 

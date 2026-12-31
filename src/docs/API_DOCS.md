@@ -161,6 +161,7 @@
 | `GET` | `/report-cards/homeroom/submissions` | `teacher` (wali kelas) | Wali kelas melihat status pengiriman nilai tiap mapel terjadwal di kelasnya (`pending`, `submitted`, `validated`). Query: `classId`, `academicYearId`, `semester`. |
 | `POST` | `/report-cards/homeroom/validate` | `teacher` (wali kelas) | Wali kelas memvalidasi nilai mapel yang masuk (`classId`, opsional `academicYearId`, `semester`, `studentNotes`). Tiap item `studentNotes` mendukung `homeroomNotes`, `promotionDecision` (`naik_kelas`, `tinggal_kelas`, `lulus`, `tidak_lulus`), dan `promotedToGrade` (opsional override saat `naik_kelas`; jika kosong otomatis +1 dari `class.grade`). Menghitung rekap absensi otomatis (`hadir`, `izin`, `sakit`, `alpa`) dan membuat E-Rapor berstatus `validated`. |
 | `POST` | `/report-cards/homeroom/forward-to-tu` | `teacher` (wali kelas) | Wali kelas meneruskan E-Rapor kelas berstatus `validated` ke TU (`forwarded_to_tu`). |
+| `POST` | `/report-cards/notify-homeroom` | `admin`, `principal`, `teacher` | Kirim notifikasi in-app (dan email via Resend jika `RESEND_API_KEY` aktif) ke wali kelas untuk pengajuan/pengingat validasi E-Rapor (`classId`, opsional `academicYearId`, `semester`, `subjectId`, `message`). Alias: `/report-card/notify-homeroom`. |
 | `GET` | `/report-cards/settings` | `admin`, `principal`, `teacher` | Ambil pengaturan rapor sekolah: mode aktif dasbor TU (`raporMode`: `semester` \| `promotion`, default `semester`) dan administrasi pengesahan rapor (tempat/tanggal pengesahan, jabatan, nama, NIP, dan TTD kepala sekolah). |
 | `PUT` | `/report-cards/settings` | `admin`, `principal` | Simpan/perbarui pengaturan rapor sekolah (`raporMode` global per sekolah dan/atau administrasi pengesahan rapor). |
 | `GET` | `/report-cards` | `admin` (TU), `principal`, `teacher` | List E-Rapor (termasuk `promotionDecision` & `promotedToGrade` yang bersifat *read-only* di TU). Query: `page`, `limit`, `classId`, `academicYearId`, `semester`, `status` (`validated`, `forwarded_to_tu`, `published`), `studentId`, `search`. `teacher` hanya melihat kelas wali-nya. |
@@ -224,6 +225,14 @@
 | `POST` | `/school-profile/logo` | `super_service` | Upload logo sekolah (`multipart/form-data`, field `logo_sekolah`, `logo`, atau `file`, `.jpg`/`.jpeg`/`.png`/`.webp`, maks 2 MB), disimpan sebagai Data URL base64 di `logo_sekolah`. |
 | `PUT` | `/school-profile/logo` | `super_service` | Alias `POST /school-profile/logo`. |
 | `PATCH` | `/school-profile/logo` | `super_service` | Alias `POST /school-profile/logo`. |
+
+### 19. Notifications (`/notifications`)
+| Method | Endpoint | Auth / Role | Query / Aturan Penting |
+|---|---|---|---|
+| `GET` | `/notifications` | Login (semua role) | List notifikasi in-app milik user yang sedang login. Query: `page`, `limit`, `unreadOnly` (`"true"` \| `"false"`). |
+| `GET` | `/notifications/unread-count` | Login (semua role) | Mengembalikan jumlah notifikasi yang belum dibaca (`{ unreadCount }`). |
+| `PATCH` | `/notifications/read-all` | Login (semua role) | Menandai seluruh notifikasi milik user sebagai sudah dibaca (`{ updatedCount }`). |
+| `PATCH` | `/notifications/:id/read` | Login (semua role) | Menandai satu notifikasi sebagai sudah dibaca (`isRead: true`, `readAt`). |
 
 ---
 

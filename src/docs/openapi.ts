@@ -42,6 +42,7 @@ export const openApiSpec = {
     { name: "Student Portal", description: "Portal agregat siswa (self-service)" },
     { name: "Alumni", description: "Arsip kelulusan, nomor ijazah/SKL, dan cetak dokumen alumni" },
     { name: "School Profile", description: "Manajemen foto profil, logo sekolah (logo_sekolah), visi, dan misi sekolah (super_service)" },
+    { name: "Notifications", description: "Notifikasi in-app untuk user sekolah (termasuk notifikasi wali kelas)" },
     { name: "Super Service Auth", description: "Autentikasi akun super_service lintas tenant (/api/v1/super-service/auth)" },
     { name: "Public", description: "Endpoint publik tanpa autentikasi" },
   ],
@@ -3184,6 +3185,41 @@ export const openApiSpec = {
         },
       },
     },
+    "/api/v1/{schoolSlug}/report-cards/notify-homeroom": {
+      post: {
+        tags: ["Report Cards"],
+        summary: "Kirim notifikasi ke wali kelas untuk validasi E-Rapor (alias /report-card/notify-homeroom)",
+        description:
+          "Menyimpan notifikasi in-app di koleksi `notifications` untuk wali kelas dan mengirim email via Resend jika `RESEND_API_KEY` dikonfigurasi. Role: `admin`, `principal`, atau `teacher` (khusus pengampu/wali kelas tersebut).",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ $ref: "#/components/parameters/SchoolSlug" }],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["classId"],
+                additionalProperties: false,
+                properties: {
+                  classId: { type: "string", example: "6b2e5bc8507a1a9b1bfe4fb9" },
+                  academicYearId: { type: "string", example: "6b2e5bc6507a1a9b1bfe4fa9" },
+                  semester: { type: "string", enum: ["ganjil", "genap"] },
+                  subjectId: { type: "string", example: "6b2e5bc7507a1a9b1bfe4faf" },
+                  message: { type: "string", minLength: 1, maxLength: 1000 },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          "201": { description: "Notifikasi berhasil dikirim ke wali kelas" },
+          "400": { $ref: "#/components/responses/ValidationError" },
+          "403": { $ref: "#/components/responses/ForbiddenError" },
+          "404": { $ref: "#/components/responses/NotFoundError" },
+        },
+      },
+    },
     "/api/v1/{schoolSlug}/report-cards": {
       get: {
         tags: ["Report Cards"],
@@ -4685,6 +4721,69 @@ export const openApiSpec = {
           "400": { $ref: "#/components/responses/ValidationError" },
           "401": { $ref: "#/components/responses/UnauthorizedError" },
           "403": { $ref: "#/components/responses/ForbiddenError" },
+          "404": { $ref: "#/components/responses/NotFoundError" },
+        },
+      },
+    },
+    "/api/v1/{schoolSlug}/notifications": {
+      get: {
+        tags: ["Notifications"],
+        summary: "List notifikasi in-app milik user yang sedang login",
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { $ref: "#/components/parameters/SchoolSlug" },
+          { $ref: "#/components/parameters/PageQuery" },
+          { $ref: "#/components/parameters/LimitQuery" },
+          {
+            name: "unreadOnly",
+            in: "query",
+            schema: { type: "string", enum: ["true", "false"] },
+          },
+        ],
+        responses: {
+          "200": { description: "Daftar notifikasi user" },
+          "400": { $ref: "#/components/responses/ValidationError" },
+          "401": { $ref: "#/components/responses/UnauthorizedError" },
+        },
+      },
+    },
+    "/api/v1/{schoolSlug}/notifications/unread-count": {
+      get: {
+        tags: ["Notifications"],
+        summary: "Jumlah notifikasi yang belum dibaca",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ $ref: "#/components/parameters/SchoolSlug" }],
+        responses: {
+          "200": { description: "Jumlah notifikasi unread" },
+          "401": { $ref: "#/components/responses/UnauthorizedError" },
+        },
+      },
+    },
+    "/api/v1/{schoolSlug}/notifications/read-all": {
+      patch: {
+        tags: ["Notifications"],
+        summary: "Tandai seluruh notifikasi sebagai sudah dibaca",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ $ref: "#/components/parameters/SchoolSlug" }],
+        responses: {
+          "200": { description: "Seluruh notifikasi ditandai sudah dibaca" },
+          "401": { $ref: "#/components/responses/UnauthorizedError" },
+        },
+      },
+    },
+    "/api/v1/{schoolSlug}/notifications/{id}/read": {
+      patch: {
+        tags: ["Notifications"],
+        summary: "Tandai satu notifikasi sebagai sudah dibaca",
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { $ref: "#/components/parameters/SchoolSlug" },
+          { $ref: "#/components/parameters/ResourceId" },
+        ],
+        responses: {
+          "200": { description: "Notifikasi ditandai sudah dibaca" },
+          "400": { $ref: "#/components/responses/ValidationError" },
+          "401": { $ref: "#/components/responses/UnauthorizedError" },
           "404": { $ref: "#/components/responses/NotFoundError" },
         },
       },
