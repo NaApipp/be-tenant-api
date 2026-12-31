@@ -1,8 +1,8 @@
 # API Documentation — Multi-Tenant School Platform (SIMS)
 
 > **Status:** `READY`  
-> **Terakhir diperbarui:** 2026-12-29  
-> **Base Path:** `/api/v1/:schoolSlug`  
+> **Terakhir diperbarui:** 2026-12-31  
+> **Base Path:** `/api/v1/:schoolSlug` (dan `/api/v1/super-service/auth` untuk autentikasi `super_service`)  
 > **Timezone:** `Asia/Jakarta`  
 > **Format Tanggal / Jam:** `YYYY-MM-DD` / `HH:mm`  
 > **Detail Request & Response JSON:** Lihat [FE_INTEGRATION_API.md](./FE_INTEGRATION_API.md) untuk contoh lengkap payload request, query params, response, dan error code setiap endpoint.
@@ -18,7 +18,7 @@
   ```
 - `:schoolSlug` menentukan sekolah aktif (`status: "paid"` berdasarkan field `name` di DB admin) dan database tenant sekolah (`school.dbName` atau fallback `sims_<schoolId>`).
 - `schoolId` di dalam JWT **wajib sama** dengan sekolah dari `:schoolSlug` (jika tidak → `403 TENANT_MISMATCH`).
-- Role yang tersedia: `admin`, `principal`, `teacher`, `student`.
+- Role yang tersedia: `admin`, `principal`, `teacher`, `student`, serta `super_service` (autentikasi lintas tenant via `/api/v1/super-service/auth` untuk mengelola profil sekolah).
 
 ### Format Response
 **Sukses:**
@@ -99,6 +99,7 @@
 | `POST` | `/students/bulk` | `admin` | Import massal via JSON `{ students: [...] }`, partial success, maks 500 baris |
 | `GET` | `/students/:id` | `admin` | Detail siswa |
 | `PATCH` | `/students/:id` | `admin` | Ubah data & biodata siswa |
+| `POST` | `/students/:id/photo` | `admin` | Upload pas foto siswa (`multipart/form-data`, field `pasFoto` / `photo` / `foto` / `file`, `.jpg`/`.jpeg`/`.png`/`.webp`, maks 2 MB), disimpan sebagai Data URL base64 di `pasFoto` (alias: `PUT`/`PATCH` & `/students/:id/pas-foto`) |
 | `DELETE` | `/students/:id` | `admin` | Hapus siswa |
 
 ### 6. Classes (`/classes`)
@@ -158,13 +159,13 @@
 |---|---|---|---|
 | `POST` | `/report-cards/submit-subject` | `teacher` | Guru mapel kirim nilai mapel ke wali kelas (`classId`, `subjectId`, opsional `academicYearId`, `semester`, `weights`, `descriptions`). Menghitung otomatis nilai akhir & predikat dari `grades` (`tugas`, `uts`, `uas`). |
 | `GET` | `/report-cards/homeroom/submissions` | `teacher` (wali kelas) | Wali kelas melihat status pengiriman nilai tiap mapel terjadwal di kelasnya (`pending`, `submitted`, `validated`). Query: `classId`, `academicYearId`, `semester`. |
-| `POST` | `/report-cards/homeroom/validate` | `teacher` (wali kelas) | Wali kelas memvalidasi nilai mapel yang masuk (`classId`, opsional `academicYearId`, `semester`, `studentNotes`). Tiap item `studentNotes` mendukung `homeroomNotes` dan `promotionDecision` (`naik_kelas`, `tinggal_kelas`, `lulus`, `tidak_lulus`) opsional. Menghitung rekap absensi otomatis (`hadir`, `izin`, `sakit`, `alpa`) dan membuat E-Rapor berstatus `validated`. |
+| `POST` | `/report-cards/homeroom/validate` | `teacher` (wali kelas) | Wali kelas memvalidasi nilai mapel yang masuk (`classId`, opsional `academicYearId`, `semester`, `studentNotes`). Tiap item `studentNotes` mendukung `homeroomNotes`, `promotionDecision` (`naik_kelas`, `tinggal_kelas`, `lulus`, `tidak_lulus`), dan `promotedToGrade` (opsional override saat `naik_kelas`; jika kosong otomatis +1 dari `class.grade`). Menghitung rekap absensi otomatis (`hadir`, `izin`, `sakit`, `alpa`) dan membuat E-Rapor berstatus `validated`. |
 | `POST` | `/report-cards/homeroom/forward-to-tu` | `teacher` (wali kelas) | Wali kelas meneruskan E-Rapor kelas berstatus `validated` ke TU (`forwarded_to_tu`). |
 | `GET` | `/report-cards/settings` | `admin`, `principal`, `teacher` | Ambil pengaturan rapor sekolah: mode aktif dasbor TU (`raporMode`: `semester` \| `promotion`, default `semester`) dan administrasi pengesahan rapor (tempat/tanggal pengesahan, jabatan, nama, NIP, dan TTD kepala sekolah). |
 | `PUT` | `/report-cards/settings` | `admin`, `principal` | Simpan/perbarui pengaturan rapor sekolah (`raporMode` global per sekolah dan/atau administrasi pengesahan rapor). |
-| `GET` | `/report-cards` | `admin` (TU), `principal`, `teacher` | List E-Rapor (termasuk `promotionDecision` yang bersifat *read-only* di TU). Query: `page`, `limit`, `classId`, `academicYearId`, `semester`, `status` (`validated`, `forwarded_to_tu`, `published`), `studentId`, `search`. `teacher` hanya melihat kelas wali-nya. |
-| `GET` | `/report-cards/my` | `student` | Siswa melihat daftar E-Rapor miliknya yang sudah berstatus `published`. Query: `academicYearId`, `semester`. |
-| `GET` | `/report-cards/:id` | `admin`, `principal`, `teacher`, `student` | Detail E-Rapor per ID beserta `promotionDecision` (`student` hanya miliknya yang berstatus `published`; `teacher` hanya kelas wali-nya; TU hanya *read-only*). |
+| `GET` | `/report-cards` | `admin` (TU), `principal`, `teacher` | List E-Rapor (termasuk `promotionDecision` & `promotedToGrade` yang bersifat *read-only* di TU). Query: `page`, `limit`, `classId`, `academicYearId`, `semester`, `status` (`validated`, `forwarded_to_tu`, `published`), `studentId`, `search`. `teacher` hanya melihat kelas wali-nya. |
+| `GET` | `/report-cards/my` | `student` | Siswa melihat daftar E-Rapor miliknya yang sudah berstatus `published` (termasuk `promotionDecision` & `promotedToGrade`). Query: `academicYearId`, `semester`. |
+| `GET` | `/report-cards/:id` | `admin`, `principal`, `teacher`, `student` | Detail E-Rapor per ID beserta `promotionDecision` & `promotedToGrade` (`student` hanya miliknya yang berstatus `published`; `teacher` hanya kelas wali-nya; TU hanya *read-only*). `promotedToGrade` bernilai tingkat tujuan saat `naik_kelas` (override wali kelas atau otomatis +1 dari `class.grade` angka `"1"`–`"11"` / Romawi `"I"`–`"XI"`), dan `null` jika bukan `naik_kelas`. |
 | `POST` | `/report-cards/:id/print` | `teacher` (wali kelas) | Wali kelas mencetak E-Rapor siswa (bisa langsung setelah `validate`), menambah `printCount`, mengubah status ke `published`, dan mengembalikan JSON siap cetak lengkap dengan biodata siswa & administrasi pengesahan. |
 | `POST` | `/report-cards/class/:classId/print` | `teacher` (wali kelas) | Wali kelas mencetak massal semua E-Rapor dalam kelas yang diampunya. Body opsional: `academicYearId`, `semester`, serta override administrasi pengesahan. |
 
@@ -211,6 +212,32 @@
 | `GET` | `/alumni/:studentId/print` | `admin`, `principal` | Query: `type` (`skl` default \| `ijazah`). Pratinjau payload JSON siap cetak SKL/Ijazah (sama dengan `/certificate`, tanpa mencatat audit log). |
 | `POST` | `/alumni/:studentId/print` | `admin`, `principal` | Cetak SKL/Ijazah sekaligus mencatat audit log `alumni.print`. Opsional body `{ type: "skl" \| "ijazah" }` atau query `type` (prioritas: `body.type` -> `query.type` -> `"skl"`). |
 
+### 18. School Profile (`/school-profile`)
+| Method | Endpoint | Auth / Role | Query / Aturan Penting |
+|---|---|---|---|
+| `GET` | `/school-profile` | `super_service` | Mengambil profil sekolah (`fotoProfile`, `logo_sekolah`, `visi`, `misi`, `schoolId`, `schoolName`). |
+| `PUT` | `/school-profile` | `super_service` | Upsert `visi` (string, maks 5000) dan/atau `misi` (string atau array string). Minimal satu field wajib diisi. |
+| `PATCH` | `/school-profile` | `super_service` | Alias `PUT /school-profile` untuk pembaruan parsial `visi` / `misi`. |
+| `POST` | `/school-profile/foto` | `super_service` | Upload foto profil sekolah (`multipart/form-data`, field `fotoProfile` atau `file`, `.jpg`/`.jpeg`/`.png`/`.webp`, maks 2 MB), disimpan sebagai Data URL base64. |
+| `PUT` | `/school-profile/foto` | `super_service` | Alias `POST /school-profile/foto`. |
+| `PATCH` | `/school-profile/foto` | `super_service` | Alias `POST /school-profile/foto`. |
+| `POST` | `/school-profile/logo` | `super_service` | Upload logo sekolah (`multipart/form-data`, field `logo_sekolah`, `logo`, atau `file`, `.jpg`/`.jpeg`/`.png`/`.webp`, maks 2 MB), disimpan sebagai Data URL base64 di `logo_sekolah`. |
+| `PUT` | `/school-profile/logo` | `super_service` | Alias `POST /school-profile/logo`. |
+| `PATCH` | `/school-profile/logo` | `super_service` | Alias `POST /school-profile/logo`. |
+
+---
+
+## Daftar Endpoint — Super Service Auth (`/api/v1/super-service/auth`)
+
+> Endpoint di bawah ini tidak menggunakan `:schoolSlug` (autentikasi terhadap `vendor_admin` di DB admin).
+
+| Method | Endpoint | Auth / Role | Keterangan |
+|---|---|---|---|
+| `POST` | `/api/v1/super-service/auth/login` | Publik (`super_service` only) | Login dengan `username` atau `email` + `password`; mengembalikan `user` dan `token` JWT. |
+| `POST` | `/api/v1/super-service/auth/logout` | Publik / `super_service` | Revoke Bearer token aktif (jika dikirim) dan hapus cookie `token`. |
+| `GET` | `/api/v1/super-service/auth/me` | `super_service` | Mengambil profil user `super_service` yang sedang login. |
+| `POST` | `/api/v1/super-service/auth/change-password` | `super_service` | Ubah password (`oldPassword`, `newPassword` 6–100 karakter) dan langsung me-revoke token aktif. |
+
 ---
 
 ## Catatan Error Code Umum
@@ -219,7 +246,8 @@
 | `400` | `VALIDATION_ERROR` | Payload / query / params tidak sesuai skema Zod |
 | `400` | `INVALID_JSON` | Format JSON pada request body tidak valid |
 | `400` | `INVALID_OBJECT_ID` | Format ObjectId tidak valid |
-| `401` | `UNAUTHORIZED` / `INVALID_TOKEN` | Token tidak ada / tidak valid / kadaluarsa |
+| `400` | `FILE_REQUIRED` / `INVALID_IMAGE_TYPE` | File gambar wajib diunggah atau format/ukuran tidak valid (maks 2 MB) |
+| `401` | `UNAUTHORIZED` / `INVALID_TOKEN` / `TOKEN_REVOKED` | Token tidak ada / tidak valid / kadaluarsa / sudah logout |
 | `403` | `TENANT_MISMATCH` | `schoolId` token tidak cocok dengan `:schoolSlug` |
 | `403` | `FORBIDDEN` | Role atau kepemilikan data tidak diizinkan |
 | `404` | `TENANT_NOT_FOUND` | Sekolah tidak ditemukan atau tidak aktif |
