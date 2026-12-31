@@ -6,6 +6,7 @@ import {
   getSchoolProfileController,
   updateSchoolProfileController,
   upsertSchoolLogoController,
+  upsertSchoolPemdaLogoController,
   upsertSchoolProfilePhotoController,
 } from "./school-profile.controller";
 import {
@@ -67,6 +68,24 @@ schoolProfileRouter.patch(
   validate(schoolProfileParamsSchema),
   uploadImageSingle(["logo_sekolah", "logo", "file"]),
   upsertSchoolLogoController
+);
+schoolProfileRouter.post(
+  "/logo-pemda",
+  validate(schoolProfileParamsSchema),
+  uploadImageSingle(["logoPemda", "logo_pemda", "file"]),
+  upsertSchoolPemdaLogoController
+);
+schoolProfileRouter.put(
+  "/logo-pemda",
+  validate(schoolProfileParamsSchema),
+  uploadImageSingle(["logoPemda", "logo_pemda", "file"]),
+  upsertSchoolPemdaLogoController
+);
+schoolProfileRouter.patch(
+  "/logo-pemda",
+  validate(schoolProfileParamsSchema),
+  uploadImageSingle(["logoPemda", "logo_pemda", "file"]),
+  upsertSchoolPemdaLogoController
 );
 
 export default schoolProfileRouter;

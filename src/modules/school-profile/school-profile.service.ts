@@ -27,8 +27,13 @@ function formatSchoolProfile(
       schoolName: school?.name ?? null,
       fotoProfile: null,
       logo_sekolah: null,
+      logoPemda: null,
       visi: null,
       misi: null,
+      kopBaris1: null,
+      kopBaris2: null,
+      alamatLengkap: null,
+      teleponEmailKop: null,
       updatedAt: null,
     };
   }
@@ -37,8 +42,13 @@ function formatSchoolProfile(
     _id,
     fotoProfile,
     logo_sekolah,
+    logoPemda,
     visi,
     misi,
+    kopBaris1,
+    kopBaris2,
+    alamatLengkap,
+    teleponEmailKop,
     updatedBy,
     createdAt,
     updatedAt,
@@ -50,8 +60,13 @@ function formatSchoolProfile(
     schoolName: school?.name ?? null,
     fotoProfile: fotoProfile ?? null,
     logo_sekolah: logo_sekolah ?? null,
+    logoPemda: logoPemda ?? null,
     visi: visi ?? null,
     misi: misi ?? null,
+    kopBaris1: kopBaris1 ?? null,
+    kopBaris2: kopBaris2 ?? null,
+    alamatLengkap: alamatLengkap ?? null,
+    teleponEmailKop: teleponEmailKop ?? null,
     ...rest,
     updatedBy: updatedBy ?? null,
     createdAt: createdAt ?? null,
@@ -70,9 +85,18 @@ export async function updateSchoolProfileData(
   input: UpdateSchoolProfileInput,
   school?: SchoolDoc
 ) {
-  const fields: Partial<Pick<SchoolProfileDoc, "visi" | "misi">> = {};
+  const fields: Partial<
+    Pick<
+      SchoolProfileDoc,
+      "visi" | "misi" | "kopBaris1" | "kopBaris2" | "alamatLengkap" | "teleponEmailKop"
+    >
+  > = {};
   if (input.visi !== undefined) fields.visi = input.visi;
   if (input.misi !== undefined) fields.misi = input.misi;
+  if (input.kopBaris1 !== undefined) fields.kopBaris1 = input.kopBaris1;
+  if (input.kopBaris2 !== undefined) fields.kopBaris2 = input.kopBaris2;
+  if (input.alamatLengkap !== undefined) fields.alamatLengkap = input.alamatLengkap;
+  if (input.teleponEmailKop !== undefined) fields.teleponEmailKop = input.teleponEmailKop;
 
   const updated = await upsertSchoolProfile(db, fields, actorUserId);
   return formatSchoolProfile(updated, school);
@@ -111,6 +135,25 @@ export async function updateSchoolLogo(
   const updated = await upsertSchoolProfile(
     db,
     { logo_sekolah: dataUrl },
+    actorUserId
+  );
+  return formatSchoolProfile(updated, school);
+}
+
+export async function updateSchoolPemdaLogo(
+  db: Db,
+  actorUserId: string,
+  file: Express.Multer.File,
+  school?: SchoolDoc
+) {
+  if (!file || !file.buffer || file.buffer.length === 0) {
+    throw new AppError(400, "FILE_REQUIRED", "File gambar logo pemda wajib diunggah.");
+  }
+
+  const dataUrl = toDataUrl(file);
+  const updated = await upsertSchoolProfile(
+    db,
+    { logoPemda: dataUrl },
     actorUserId
   );
   return formatSchoolProfile(updated, school);

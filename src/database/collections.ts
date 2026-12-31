@@ -345,8 +345,13 @@ export interface SchoolProfileDoc {
   _id?: ObjectId;
   fotoProfile?: string;
   logo_sekolah?: string;
+  logoPemda?: string;
   visi?: string;
   misi?: string | string[];
+  kopBaris1?: string;
+  kopBaris2?: string;
+  alamatLengkap?: string;
+  teleponEmailKop?: string;
   updatedBy?: string;
   createdAt?: Date;
   updatedAt?: Date;

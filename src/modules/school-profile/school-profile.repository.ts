@@ -11,7 +11,18 @@ export async function findSchoolProfile(
 export async function upsertSchoolProfile(
   db: Db,
   fields: Partial<
-    Pick<SchoolProfileDoc, "fotoProfile" | "logo_sekolah" | "visi" | "misi">
+    Pick<
+      SchoolProfileDoc,
+      | "fotoProfile"
+      | "logo_sekolah"
+      | "logoPemda"
+      | "visi"
+      | "misi"
+      | "kopBaris1"
+      | "kopBaris2"
+      | "alamatLengkap"
+      | "teleponEmailKop"
+    >
   >,
   updatedBy: string
 ): Promise<WithId<SchoolProfileDoc>> {

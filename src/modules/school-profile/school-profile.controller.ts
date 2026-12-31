@@ -105,3 +105,29 @@ export async function upsertSchoolLogoController(
     next(err);
   }
 }
+
+export async function upsertSchoolPemdaLogoController(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const { db, school, actorId } = getContext(res);
+    if (!req.file) {
+      throw new AppError(
+        400,
+        "FILE_REQUIRED",
+        "File gambar logo pemda wajib diunggah pada field 'logoPemda', 'logo_pemda', atau 'file'."
+      );
+    }
+    const data = await schoolProfileService.updateSchoolPemdaLogo(
+      db,
+      actorId,
+      req.file,
+      school
+    );
+    sendSuccess(res, data, 200);
+  } catch (err) {
+    next(err);
+  }
+}
