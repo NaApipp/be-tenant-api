@@ -343,9 +343,13 @@ export interface ReportCardSettingsDoc {
 
 export interface SchoolProfileDoc {
   _id?: ObjectId;
+  npsn?: string;
   fotoProfile?: string;
   logo_sekolah?: string;
   logoPemda?: string;
+  logoGaruda?: string;
+  logoTutWuriHandayani?: string;
+  nomenklaturKementerian?: string;
   visi?: string;
   misi?: string | string[];
   kopBaris1?: string;

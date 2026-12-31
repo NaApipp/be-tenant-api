@@ -20,10 +20,16 @@ function getTenantContext(res: Response) {
 function getContext(res: Response) {
   const { db, school } = getTenantContext(res);
   const superUser = res.locals.superServiceUser;
-  if (!superUser) {
-    throw new AppError(401, "UNAUTHORIZED", "Silakan login sebagai super_service.");
+  const tenantUser = res.locals.user;
+  const actorId = superUser?._id ?? tenantUser?.sub;
+  if (!actorId) {
+    throw new AppError(
+      401,
+      "UNAUTHORIZED",
+      "Silakan login sebagai super_service, admin, atau kepala sekolah."
+    );
   }
-  return { db, school, actorId: superUser._id };
+  return { db, school, actorId };
 }
 
 export async function getSchoolProfileController(
@@ -126,6 +132,58 @@ export async function upsertSchoolPemdaLogoController(
       );
     }
     const data = await schoolProfileService.updateSchoolPemdaLogo(
+      db,
+      actorId,
+      req.file,
+      school
+    );
+    sendSuccess(res, data, 200);
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function upsertSchoolGarudaLogoController(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const { db, school, actorId } = getContext(res);
+    if (!req.file) {
+      throw new AppError(
+        400,
+        "FILE_REQUIRED",
+        "File gambar logo Garuda wajib diunggah pada field 'logoGaruda', 'logo_garuda', atau 'file'."
+      );
+    }
+    const data = await schoolProfileService.updateSchoolGarudaLogo(
+      db,
+      actorId,
+      req.file,
+      school
+    );
+    sendSuccess(res, data, 200);
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function upsertSchoolTutWuriLogoController(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const { db, school, actorId } = getContext(res);
+    if (!req.file) {
+      throw new AppError(
+        400,
+        "FILE_REQUIRED",
+        "File gambar logo Tut Wuri Handayani wajib diunggah pada field 'logoTutWuriHandayani', 'logo_tut_wuri_handayani', atau 'file'."
+      );
+    }
+    const data = await schoolProfileService.updateSchoolTutWuriLogo(
       db,
       actorId,
       req.file,
