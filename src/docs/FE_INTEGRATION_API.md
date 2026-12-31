@@ -446,7 +446,7 @@ Seluruh path di bawah relatif terhadap `/api/v1/:schoolSlug`.
   ```
 - **Error:** `400 VALIDATION_ERROR`, `401 INVALID_CREDENTIALS`, `404 USER_NOT_FOUND`
 
-#### `POST /auth/security-pin` (Login: `admin`)
+#### `POST /auth/security-pin` (Login: `admin`, `principal`, `teacher`)
 - **Header:** `Authorization: Bearer <accessToken>`
 - **Request Body** (`.strict()`):
   ```json
@@ -456,7 +456,7 @@ Seluruh path di bawah relatif terhadap `/api/v1/:schoolSlug`.
   }
   ```
   - `currentPassword`: string wajib, 6 digit angka (`ddmmyy`).
-  - `securityPin`: string wajib, 4–32 karakter (khusus akun `admin` untuk reset password via `/auth/forgot-password`).
+  - `securityPin`: string wajib, 4–32 karakter (untuk akun `admin`, `principal`, atau `teacher` guna reset password via `/auth/forgot-password`).
 - **Response `200`:**
   ```json
   {
@@ -468,7 +468,7 @@ Seluruh path di bawah relatif terhadap `/api/v1/:schoolSlug`.
   ```
 - **Error:** `400 VALIDATION_ERROR`, `401 INVALID_CREDENTIALS`, `403 FORBIDDEN` / `ACCOUNT_INACTIVE`, `404 USER_NOT_FOUND`
 
-#### `POST /auth/forgot-password` (Publik — khusus akun `admin`)
+#### `POST /auth/forgot-password` (Publik — `admin`, `principal`, `teacher`)
 - **Request Body** (`.strict()`):
   ```json
   {
@@ -477,7 +477,7 @@ Seluruh path di bawah relatif terhadap `/api/v1/:schoolSlug`.
     "newPassword": "010191"
   }
   ```
-  - `identifier`: string wajib, 1–150 karakter (harus milik akun ber-role `admin`).
+  - `identifier`: string wajib, 1–150 karakter (harus milik akun ber-role `admin`, `principal`, atau `teacher`).
   - `securityPin`: string wajib, 4–32 karakter.
   - `newPassword`: string wajib, 6 digit angka (`ddmmyy`).
 - **Response `200`:**
@@ -489,7 +489,7 @@ Seluruh path di bawah relatif terhadap `/api/v1/:schoolSlug`.
     }
   }
   ```
-- **Error:** `400 VALIDATION_ERROR`, `400 SECURITY_PIN_NOT_SET`, `401 INVALID_CREDENTIALS`, `403 FORBIDDEN` (jika bukan `admin`) / `ACCOUNT_INACTIVE`
+- **Error:** `400 VALIDATION_ERROR`, `400 SECURITY_PIN_NOT_SET`, `401 INVALID_CREDENTIALS`, `403 FORBIDDEN` (jika `student`) / `ACCOUNT_INACTIVE`
 
 ---
 

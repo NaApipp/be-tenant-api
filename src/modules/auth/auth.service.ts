@@ -1,6 +1,6 @@
 import { Db, ObjectId } from "mongodb";
 import { env } from "../../config/env";
-import { UserDoc } from "../../database/collections";
+import { UserDoc, UserRole } from "../../database/collections";
 import {
   generateRefreshToken,
   hashPassword,
@@ -32,6 +32,13 @@ import {
   RefreshInput,
   SetSecurityPinInput,
 } from "./auth.schema";
+
+const SECURITY_PIN_ALLOWED_ROLES: ReadonlySet<UserRole> = new Set([
+  "admin",
+  "principal",
+  "teacher",
+  "student",
+]);
 
 function getRefreshTokenExpiry(): Date {
   const expiresAt = new Date();
@@ -254,11 +261,11 @@ export async function setSecurityPin(
     throw new AppError(404, "USER_NOT_FOUND", "Akun tidak ditemukan.");
   }
 
-  if (user.role !== "admin") {
+  if (!SECURITY_PIN_ALLOWED_ROLES.has(user.role)) {
     throw new AppError(
       403,
       "FORBIDDEN",
-      "Pengaturan Security PIN hanya tersedia untuk role admin."
+      "Pengaturan Security PIN hanya tersedia untuk role admin, kepala sekolah, dan guru."
     );
   }
 
@@ -285,11 +292,11 @@ export async function forgotPassword(db: Db, input: ForgotPasswordInput) {
     throw new AppError(401, "INVALID_CREDENTIALS", "Identifier atau security PIN salah.");
   }
 
-  if (user.role !== "admin") {
+  if (!SECURITY_PIN_ALLOWED_ROLES.has(user.role)) {
     throw new AppError(
       403,
       "FORBIDDEN",
-      "Reset password hanya dapat dilakukan oleh admin. Hubungi admin sekolah."
+      "Reset password hanya dapat dilakukan oleh admin, kepala sekolah, atau guru. Hubungi admin sekolah."
     );
   }
 
