@@ -353,6 +353,27 @@ export interface SchoolProfileDoc {
   [key: string]: unknown;
 }
 
+export interface NotificationDoc {
+  _id?: ObjectId;
+  recipientUserId: ObjectId;
+  senderUserId: ObjectId;
+  type: "report_card_notify";
+  title: string;
+  message: string;
+  data?: {
+    classId: ObjectId;
+    className: string;
+    academicYearId: ObjectId;
+    academicYear: string;
+    semester: Semester;
+    subjectId?: ObjectId;
+    subjectName?: string;
+  };
+  isRead: boolean;
+  readAt?: Date;
+  createdAt: Date;
+}
+
 export const ADMIN_COLLECTIONS = {
   schools: "schools",
   invoices: "invoices",
@@ -377,6 +398,7 @@ export const TENANT_COLLECTIONS = {
   reportCards: "report_cards",
   reportCardSettings: "report_card_settings",
   schoolProfile: "school_profile",
+  notifications: "notifications",
 } as const;
 
 export function getAdminCollections(adminDb: Db): {
@@ -413,5 +435,6 @@ export function getTenantCollections(db: Db) {
       TENANT_COLLECTIONS.reportCardSettings
     ),
     schoolProfile: db.collection<SchoolProfileDoc>(TENANT_COLLECTIONS.schoolProfile),
+    notifications: db.collection<NotificationDoc>(TENANT_COLLECTIONS.notifications),
   };
 }

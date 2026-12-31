@@ -166,5 +166,11 @@ export async function ensureTenantIndexes(db: Db): Promise<void> {
       { status: 1, updatedAt: -1 },
       { name: "idx_report_cards_status_updated" }
     ),
+
+    // notifications
+    c.notifications.createIndex(
+      { recipientUserId: 1, isRead: 1, createdAt: -1 },
+      { name: "idx_notifications_recipient_read_created" }
+    ),
   ]);
 }
