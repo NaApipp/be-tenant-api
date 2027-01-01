@@ -244,6 +244,14 @@
 | `PATCH` | `/notifications/read-all` | Login (semua role) | Menandai seluruh notifikasi milik user sebagai sudah dibaca (`{ updatedCount }`). |
 | `PATCH` | `/notifications/:id/read` | Login (semua role) | Menandai satu notifikasi sebagai sudah dibaca (`isRead: true`, `readAt`). |
 
+### 20. Monitoring Penilaian (`/monitoring`)
+| Method | Endpoint | Auth / Role | Query / Aturan Penting |
+|---|---|---|---|
+| `GET` | `/monitoring/penilaian` | `admin`, `principal` | Ringkasan monitoring input nilai guru dikelompokkan per kelas & mapel beserta `deadline` & `summary`. Query opsional: `academicYearId`, `semester`. |
+| `GET` | `/monitoring/penilaian/classes/:classId/subjects/:subjectId/scores` | `admin`, `principal` | Detail hasil inputan nilai siswa per kelas & mapel (`formativeScore`, `summativeScore`, `examScore`, `finalScore`, `description`). Query opsional: `academicYearId`, `semester`. |
+| `POST` | `/monitoring/penilaian/reminders` | `admin`, `principal` | Kirim pengingat in-app (`type: "report_card_notify"`) ke guru mapel (`teacherIds`/`teacherUserIds`) dan wali kelas (`classIds`). |
+| `GET` / `PUT` | `/report-cards/settings` | `admin`, `principal` | Menyimpan/mengambil `assessmentDeadline` (`YYYY-MM-DD`, opsional `academicYearId` & `semester` di body `PUT`). |
+
 ---
 
 ## Daftar Endpoint — Super Service Auth (`/api/v1/super-service/auth`)

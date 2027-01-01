@@ -144,6 +144,7 @@ Role yang tersedia: `admin`, `principal`, `teacher`, `student`, plus endpoint `P
 | **E-Rapor** | `GET /report-cards/settings`, `PUT /report-cards/settings` | ✅ (`GET`/`PUT`) | ✅ (`GET`/`PUT`) | ✅ (`GET`) | ❌ | ❌ |
 | **E-Rapor** | `POST /report-cards/:id/print`, `POST /report-cards/class/:classId/print` | ❌ | ❌ | ✅ (wali kelas) | ❌ | ❌ |
 | **E-Rapor** | `POST /report-cards/notify-homeroom` (alias `/report-card/notify-homeroom`) | ✅ | ✅ | ✅ (wali/yg diajar) | ❌ | ❌ |
+| **Monitoring Penilaian** | `GET /monitoring/penilaian`, `GET /monitoring/penilaian/classes/:classId/subjects/:subjectId/scores`, `POST /monitoring/penilaian/reminders` | ✅ | ✅ | ❌ | ❌ | ❌ |
 | **Notifications** | `GET /notifications`, `GET /notifications/unread-count`, `PATCH /notifications/read-all`, `PATCH /notifications/:id/read` | ✅ | ✅ | ✅ | ✅ | ❌ |
 | **Journals** | `GET /journals` | ✅ (all) | ✅ (all) | ✅ (miliknya) | ❌ | ❌ |
 | **Journals** | `POST`, `PATCH`, `DELETE /journals` | ❌ | ❌ | ✅ (miliknya) | ❌ | ❌ |
@@ -1911,10 +1912,13 @@ Mengirim nilai mapel untuk satu kelas & semester ke wali kelas. Nilai `tugas`, `
   ```
 
 #### `PUT /report-cards/settings` — Role: `admin`, `principal`
-- **Request Body** (`.strict()`, minimal 1 field):
+- **Request Body** (`.strict()`, minimal 1 field pengaturan):
   ```json
   {
+    "academicYearId": "6b30ce95051be6c26a61910f",
+    "semester": "genap",
     "raporMode": "promotion",
+    "assessmentDeadline": "2026-12-30",
     "endorsementPlace": "Jakarta",
     "endorsementDate": "20 Desember 2026",
     "principalTitle": "Kepala Sekolah",
@@ -1923,7 +1927,9 @@ Mengirim nilai mapel untuk satu kelas & semester ke wali kelas. Nilai `tugas`, `
     "principalSignature": "data:image/png;base64,..."
   }
   ```
-- **Response `200`:** objek settings terbaru (sama seperti `GET /report-cards/settings`).
+  - `assessmentDeadline`: string `YYYY-MM-DD` atau `null` (batas tanggal input nilai guru).
+  - `academicYearId` & `semester`: opsional (diterima agar kompatibel dengan payload FE).
+- **Response `200`:** objek settings terbaru (termasuk `assessmentDeadline`).
 - **Error:** `400 VALIDATION_ERROR`
 
 #### `POST /report-cards/:id/print` — Role: `teacher` (Wali Kelas)
@@ -2730,6 +2736,108 @@ Meluluskan siswa secara manual (otomatis mengubah `students.status` dan `users.s
 - **Path Params:** `id` (ObjectId 24 hex)
 - **Response `200`:** objek notifikasi terbaru dengan `isRead: true` dan `readAt` terisi.
 - **Error:** `400 INVALID_OBJECT_ID`, `401 UNAUTHORIZED`, `404 NOTIFICATION_NOT_FOUND`
+
+---
+
+### 6.20 Monitoring Penilaian (`/monitoring`) — Role: `admin`, `principal`
+
+> Endpoint untuk memantau progres input nilai guru (`tugas`, `uts`, `uas` & pengajuan E-Rapor) per kelas dan mata pelajaran, melihat rincian nilai siswa, serta mengirim pengingat in-app (`type: "report_card_notify"`) ke guru mapel dan wali kelas.
+
+#### `GET /monitoring/penilaian`
+- **Query Params** (`.strict()`, opsional):
+  - `academicYearId` (ObjectId 24 hex, default tahun ajaran aktif)
+  - `semester` (`"ganjil" | "genap"`, default semester aktif)
+- **Aturan Perhitungan:**
+  - `progress`: persentase `0–100` dari `(komponen tugas+uts+uas terisi / (totalSiswaEnrolled * 3)) * 100`.
+  - `status`: `"Tervalidasi"` (`report_card_submissions.status === "validated"`), `"Terkirim"` (`"submitted"`), `"Draf"` (ada minimal 1 nilai di `grades`), atau `"Belum Mulai"`.
+  - `finalizedCount`: jumlah paket mapel yang sudah berstatus `"Terkirim"` atau `"Tervalidasi"`.
+- **Response `200`:**
+  ```json
+  {
+    "success": true,
+    "data": {
+      "deadline": "2026-12-30",
+      "summary": {
+        "totalPackages": 20,
+        "finalizedCount": 4,
+        "pendingCount": 16,
+        "classCount": 12
+      },
+      "classes": [
+        {
+          "classId": "6b352b9124b0bb8eb993bae4",
+          "className": "X-1",
+          "grade": "X",
+          "major": "",
+          "homeroomTeacherName": "Drs. H. Miftahul Huda, M.Pd.I.",
+          "subjects": [
+            {
+              "id": "6b352b9224b0bb8eb993bb99",
+              "scheduleId": "6b352b9224b0bb8eb993bb99",
+              "classId": "6b352b9124b0bb8eb993bae4",
+              "className": "X-1",
+              "subjectId": "6b352b9224b0bb8eb993bba1",
+              "subjectName": "Matematika",
+              "teacherId": "6b352b9224b0bb8eb993bbb2",
+              "teacherUserId": "6b352b9224b0bb8eb993bbc3",
+              "teacherName": "Ratna Dewi, S.Pd",
+              "progress": 68,
+              "status": "Draf"
+            }
+          ]
+        }
+      ]
+    }
+  }
+  ```
+
+#### `GET /monitoring/penilaian/classes/:classId/subjects/:subjectId/scores`
+- **Path Params:** `classId`, `subjectId` (ObjectId 24 hex)
+- **Query Params** (`.strict()`, opsional): `academicYearId`, `semester` (`"ganjil" | "genap"`)
+- **Deskripsi:** Mengembalikan seluruh siswa yang terdaftar di kelas beserta `formativeScore` (`tugas`), `summativeScore` (`uts`), `examScore` (`uas`), `finalScore` (dari submission jika sudah dikirim, atau dihitung dengan bobot `30/35/35` jika ketiga komponen lengkap, atau `null`), dan `description` (`null` jika masih draf).
+- **Response `200`:**
+  ```json
+  {
+    "success": true,
+    "data": [
+      {
+        "studentId": "6b352b9224b0bb8eb993bbd4",
+        "nisn": "0071234567",
+        "studentName": "Budi Santoso",
+        "formativeScore": 84,
+        "summativeScore": 88,
+        "examScore": 86,
+        "finalScore": 86,
+        "description": "Penguasaan materi baik."
+      }
+    ]
+  }
+  ```
+
+#### `POST /monitoring/penilaian/reminders`
+- **Request Body** (`.strict()`, minimal salah satu dari `classIds`, `teacherIds`, atau `teacherUserIds` wajib diisi):
+  ```json
+  {
+    "academicYearId": "6b30ce95051be6c26a61910f",
+    "semester": "genap",
+    "classIds": ["6b352b9124b0bb8eb993bae4"],
+    "teacherIds": ["6b352b9224b0bb8eb993bbb2"],
+    "teacherUserIds": ["6b352b9224b0bb8eb993bbc3"],
+    "message": "Pengingat input nilai semester Genap sebelum batas 30 Des 2026."
+  }
+  ```
+- **Behavior:** Menyimpan notifikasi in-app (`type: "report_card_notify"`) untuk guru mapel (diduplikasi otomatis dari `teacherUserIds` + lookup `teacherIds`) dan wali kelas dari `classIds` tanpa mengirim email.
+- **Response `201`:**
+  ```json
+  {
+    "success": true,
+    "data": {
+      "homeroomNotifiedCount": 1,
+      "teacherNotifiedCount": 1,
+      "createdAt": "2027-01-01T03:30:00.000Z"
+    }
+  }
+  ```
 
 ---
 

@@ -935,6 +935,13 @@ export const openApiSpec = {
         type: "object",
         properties: {
           raporMode: { type: "string", enum: ["semester", "promotion"], example: "semester" },
+          assessmentDeadline: {
+            type: "string",
+            nullable: true,
+            pattern: "^\\d{4}-\\d{2}-\\d{2}$",
+            description: "Batas tanggal input nilai guru (YYYY-MM-DD).",
+            example: "2026-12-30",
+          },
           endorsementPlace: { type: "string", nullable: true, example: "Jakarta" },
           endorsementDate: { type: "string", nullable: true, example: "20 Desember 2026" },
           principalTitle: { type: "string", example: "Kepala Sekolah" },
@@ -3402,6 +3409,77 @@ export const openApiSpec = {
           },
           "403": { $ref: "#/components/responses/ForbiddenError" },
           "404": { $ref: "#/components/responses/NotFoundError" },
+        },
+      },
+    },
+    "/api/v1/{schoolSlug}/monitoring/penilaian": {
+      get: {
+        tags: ["Monitoring"],
+        summary: "Ambil ringkasan monitoring input nilai guru per kelas & mapel (admin, principal)",
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { $ref: "#/components/parameters/SchoolSlug" },
+          { name: "academicYearId", in: "query", required: false, schema: { type: "string", pattern: "^[a-fA-F0-9]{24}$" } },
+          { name: "semester", in: "query", required: false, schema: { type: "string", enum: ["ganjil", "genap"] } },
+        ],
+        responses: {
+          "200": { description: "Ringkasan monitoring penilaian berhasil diambil" },
+          "401": { $ref: "#/components/responses/UnauthorizedError" },
+          "403": { $ref: "#/components/responses/ForbiddenError" },
+          "404": { $ref: "#/components/responses/NotFoundError" },
+        },
+      },
+    },
+    "/api/v1/{schoolSlug}/monitoring/penilaian/classes/{classId}/subjects/{subjectId}/scores": {
+      get: {
+        tags: ["Monitoring"],
+        summary: "Ambil detail nilai siswa per kelas & mapel untuk monitoring (admin, principal)",
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { $ref: "#/components/parameters/SchoolSlug" },
+          { name: "classId", in: "path", required: true, schema: { type: "string", pattern: "^[a-fA-F0-9]{24}$" } },
+          { name: "subjectId", in: "path", required: true, schema: { type: "string", pattern: "^[a-fA-F0-9]{24}$" } },
+          { name: "academicYearId", in: "query", required: false, schema: { type: "string", pattern: "^[a-fA-F0-9]{24}$" } },
+          { name: "semester", in: "query", required: false, schema: { type: "string", enum: ["ganjil", "genap"] } },
+        ],
+        responses: {
+          "200": { description: "Detail nilai siswa berhasil diambil" },
+          "401": { $ref: "#/components/responses/UnauthorizedError" },
+          "403": { $ref: "#/components/responses/ForbiddenError" },
+          "404": { $ref: "#/components/responses/NotFoundError" },
+        },
+      },
+    },
+    "/api/v1/{schoolSlug}/monitoring/penilaian/reminders": {
+      post: {
+        tags: ["Monitoring"],
+        summary: "Kirim pengingat in-app input nilai ke wali kelas & guru mapel (admin, principal)",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ $ref: "#/components/parameters/SchoolSlug" }],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["message"],
+                properties: {
+                  academicYearId: { type: "string", pattern: "^[a-fA-F0-9]{24}$" },
+                  semester: { type: "string", enum: ["ganjil", "genap"] },
+                  classIds: { type: "array", items: { type: "string", pattern: "^[a-fA-F0-9]{24}$" } },
+                  teacherIds: { type: "array", items: { type: "string", pattern: "^[a-fA-F0-9]{24}$" } },
+                  teacherUserIds: { type: "array", items: { type: "string", pattern: "^[a-fA-F0-9]{24}$" } },
+                  message: { type: "string", minLength: 1, maxLength: 1000 },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          "201": { description: "Pengingat berhasil dikirim ke inbox notifikasi" },
+          "400": { $ref: "#/components/responses/ValidationError" },
+          "401": { $ref: "#/components/responses/UnauthorizedError" },
+          "403": { $ref: "#/components/responses/ForbiddenError" },
         },
       },
     },
