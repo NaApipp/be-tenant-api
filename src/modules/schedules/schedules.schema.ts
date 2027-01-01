@@ -38,31 +38,50 @@ export const listSchedulesSchema = z.object({
       classId: objectIdStringSchema.optional(),
       subjectId: objectIdStringSchema.optional(),
       teacherId: objectIdStringSchema.optional(),
+      roomId: objectIdStringSchema.optional(),
+      room: z.string().trim().max(100).optional(),
       day: dayOfWeekSchema.optional(),
       search: z.string().trim().max(100).optional(),
     })
     .strict(),
 });
 
+const scheduleBodyItemSchema = z
+  .object({
+    academicYearId: objectIdStringSchema,
+    semester: semesterSchema,
+    classId: objectIdStringSchema,
+    subjectId: objectIdStringSchema,
+    teacherId: objectIdStringSchema,
+    roomId: objectIdStringSchema.optional(),
+    room: z.string().trim().max(100).optional(),
+    day: dayOfWeekSchema,
+    startTime: timeStringSchema,
+    endTime: timeStringSchema,
+  })
+  .strict()
+  .refine((data) => data.endTime > data.startTime, {
+    message: "endTime harus lebih besar dari startTime.",
+    path: ["endTime"],
+  });
+
 export const createScheduleSchema = z.object({
+  params: tenantParams,
+  query: z.object({}).strict(),
+  body: scheduleBodyItemSchema,
+});
+
+export const bulkCreateSchedulesSchema = z.object({
   params: tenantParams,
   query: z.object({}).strict(),
   body: z
     .object({
-      academicYearId: objectIdStringSchema,
-      semester: semesterSchema,
-      classId: objectIdStringSchema,
-      subjectId: objectIdStringSchema,
-      teacherId: objectIdStringSchema,
-      day: dayOfWeekSchema,
-      startTime: timeStringSchema,
-      endTime: timeStringSchema,
+      items: z
+        .array(scheduleBodyItemSchema)
+        .min(1, "Minimal 1 jadwal harus dikirim.")
+        .max(200, "Maksimal 200 jadwal per bulk request."),
     })
-    .strict()
-    .refine((data) => data.endTime > data.startTime, {
-      message: "endTime harus lebih besar dari startTime.",
-      path: ["endTime"],
-    }),
+    .strict(),
 });
 
 export const updateScheduleSchema = z.object({
@@ -75,6 +94,8 @@ export const updateScheduleSchema = z.object({
       classId: objectIdStringSchema.optional(),
       subjectId: objectIdStringSchema.optional(),
       teacherId: objectIdStringSchema.optional(),
+      roomId: objectIdStringSchema.nullable().optional(),
+      room: z.string().trim().max(100).nullable().optional(),
       day: dayOfWeekSchema.optional(),
       startTime: timeStringSchema.optional(),
       endTime: timeStringSchema.optional(),
@@ -92,4 +113,5 @@ export const deleteScheduleSchema = z.object({
 
 export type ListSchedulesQuery = z.infer<typeof listSchedulesSchema>["query"];
 export type CreateScheduleInput = z.infer<typeof createScheduleSchema>["body"];
+export type BulkCreateSchedulesInput = z.infer<typeof bulkCreateSchedulesSchema>["body"];
 export type UpdateScheduleInput = z.infer<typeof updateScheduleSchema>["body"];

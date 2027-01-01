@@ -1,7 +1,9 @@
 import { Db, ObjectId, WithId } from "mongodb";
-import { ScheduleDoc, UserRole } from "../../database/collections";
+import { DayOfWeek, ScheduleDoc, UserRole } from "../../database/collections";
 import { AppError } from "../../utils/errors";
 import { parseObjectId } from "../../utils/objectId";
+import { findRoomById } from "../rooms/rooms.repository";
+import { findScheduleSettings } from "../schedule-settings/schedule-settings.repository";
 import {
   ScheduleListFilter,
   createAuditLog,
@@ -21,6 +23,7 @@ import {
   updateScheduleById,
 } from "./schedules.repository";
 import {
+  BulkCreateSchedulesInput,
   CreateScheduleInput,
   ListSchedulesQuery,
   UpdateScheduleInput,
@@ -70,6 +73,8 @@ async function enrichSchedules(db: Db, docs: WithId<ScheduleDoc>[]) {
       day: doc.day,
       startTime: doc.startTime,
       endTime: doc.endTime,
+      roomId: doc.roomId ? doc.roomId.toHexString() : null,
+      room: doc.room ?? null,
       academicYear: academicYear
         ? {
             id: academicYear._id.toHexString(),
@@ -179,6 +184,12 @@ export async function getAllSchedules(
   if (query.day) {
     filter.day = query.day;
   }
+  if (query.roomId) {
+    filter.roomId = new ObjectId(query.roomId);
+  }
+  if (query.room) {
+    filter.room = query.room;
+  }
   if (query.search) {
     filter.search = query.search;
   }
@@ -257,6 +268,63 @@ export async function getAllSchedules(
   };
 }
 
+async function validateAgainstScheduleSettings(
+  db: Db,
+  day: DayOfWeek,
+  startTime: string,
+  endTime: string
+): Promise<void> {
+  const settings = await findScheduleSettings(db);
+  if (!settings) return;
+
+  if (!settings.activeDays.includes(day)) {
+    throw new AppError(
+      400,
+      "INACTIVE_SCHOOL_DAY",
+      `Hari "${day}" tidak termasuk hari aktif sekolah pada konfigurasi jadwal.`
+    );
+  }
+
+  for (const slot of settings.slots) {
+    if (slot.isBreak && startTime < slot.endTime && endTime > slot.startTime) {
+      throw new AppError(
+        400,
+        "SCHEDULE_IN_BREAK_SLOT",
+        `Jam jadwal (${startTime}-${endTime}) bertumpuk dengan slot istirahat "${slot.label}" (${slot.startTime}-${slot.endTime}).`
+      );
+    }
+  }
+}
+
+async function resolveRoomFields(
+  db: Db,
+  roomIdStr?: string | null,
+  roomStr?: string | null
+): Promise<{ roomId: ObjectId | null; room: string | null }> {
+  if (roomIdStr) {
+    const roomId = parseObjectId(roomIdStr, "roomId");
+    const roomDoc = await findRoomById(db, roomId);
+    if (!roomDoc) {
+      throw new AppError(404, "ROOM_NOT_FOUND", "Ruang tidak ditemukan.");
+    }
+    if (!roomDoc.isActive) {
+      throw new AppError(400, "ROOM_INACTIVE", `Ruang "${roomDoc.name}" sedang nonaktif.`);
+    }
+    return { roomId, room: roomStr ?? roomDoc.name };
+  }
+  return { roomId: null, room: roomStr ?? null };
+}
+
+function getConflictReason(
+  conflict: WithId<ScheduleDoc>,
+  classId: ObjectId,
+  teacherId: ObjectId
+): string {
+  if (conflict.classId.equals(classId)) return "kelas";
+  if (conflict.teacherId.equals(teacherId)) return "guru";
+  return "ruang";
+}
+
 export async function addSchedule(
   db: Db,
   actorUserIdHex: string,
@@ -267,12 +335,17 @@ export async function addSchedule(
   const subjectId = new ObjectId(input.subjectId);
   const teacherId = new ObjectId(input.teacherId);
 
-  await ensureReferencesExist(db, {
-    academicYearId,
-    classId,
-    subjectId,
-    teacherId,
-  });
+  await Promise.all([
+    ensureReferencesExist(db, {
+      academicYearId,
+      classId,
+      subjectId,
+      teacherId,
+    }),
+    validateAgainstScheduleSettings(db, input.day, input.startTime, input.endTime),
+  ]);
+
+  const resolvedRoom = await resolveRoomFields(db, input.roomId, input.room);
 
   const conflict = await findOverlappingSchedule(db, {
     academicYearId,
@@ -280,12 +353,14 @@ export async function addSchedule(
     day: input.day,
     classId,
     teacherId,
+    roomId: resolvedRoom.roomId,
+    room: resolvedRoom.room,
     startTime: input.startTime,
     endTime: input.endTime,
   });
 
   if (conflict) {
-    const reason = conflict.classId.equals(classId) ? "kelas" : "guru";
+    const reason = getConflictReason(conflict, classId, teacherId);
     throw new AppError(
       409,
       "SCHEDULE_CONFLICT",
@@ -300,6 +375,8 @@ export async function addSchedule(
     classId,
     subjectId,
     teacherId,
+    ...(resolvedRoom.roomId ? { roomId: resolvedRoom.roomId } : {}),
+    ...(resolvedRoom.room ? { room: resolvedRoom.room } : {}),
     day: input.day,
     startTime: input.startTime,
     endTime: input.endTime,
@@ -316,6 +393,54 @@ export async function addSchedule(
 
   const [enriched] = await enrichSchedules(db, [created]);
   return enriched;
+}
+
+export async function bulkAddSchedules(
+  db: Db,
+  actorUserIdHex: string,
+  input: BulkCreateSchedulesInput
+) {
+  const created: unknown[] = [];
+  const failed: Array<{
+    index: number;
+    code: string;
+    message: string;
+    item: CreateScheduleInput;
+  }> = [];
+
+  for (let i = 0; i < input.items.length; i += 1) {
+    const item = input.items[i];
+    try {
+      const result = await addSchedule(db, actorUserIdHex, item);
+      created.push(result);
+    } catch (err) {
+      if (err instanceof AppError) {
+        failed.push({
+          index: i,
+          code: err.code,
+          message: err.message,
+          item,
+        });
+      } else {
+        failed.push({
+          index: i,
+          code: "INTERNAL_ERROR",
+          message: err instanceof Error ? err.message : "Gagal membuat jadwal.",
+          item,
+        });
+      }
+    }
+  }
+
+  return {
+    created,
+    failed,
+    summary: {
+      total: input.items.length,
+      createdCount: created.length,
+      failedCount: failed.length,
+    },
+  };
 }
 
 export async function editSchedule(
@@ -345,12 +470,26 @@ export async function editSchedule(
     throw new AppError(400, "INVALID_TIME_RANGE", "endTime harus lebih besar dari startTime.");
   }
 
-  await ensureReferencesExist(db, {
-    ...(input.academicYearId ? { academicYearId: nextAcademicYearId } : {}),
-    ...(input.classId ? { classId: nextClassId } : {}),
-    ...(input.subjectId ? { subjectId: nextSubjectId } : {}),
-    ...(input.teacherId ? { teacherId: nextTeacherId } : {}),
-  });
+  const nextRoomIdInput =
+    input.roomId !== undefined
+      ? input.roomId
+      : existing.roomId
+        ? existing.roomId.toHexString()
+        : null;
+  const nextRoomInput =
+    input.room !== undefined ? input.room : (existing.room ?? null);
+
+  await Promise.all([
+    ensureReferencesExist(db, {
+      ...(input.academicYearId ? { academicYearId: nextAcademicYearId } : {}),
+      ...(input.classId ? { classId: nextClassId } : {}),
+      ...(input.subjectId ? { subjectId: nextSubjectId } : {}),
+      ...(input.teacherId ? { teacherId: nextTeacherId } : {}),
+    }),
+    validateAgainstScheduleSettings(db, nextDay, nextStartTime, nextEndTime),
+  ]);
+
+  const resolvedRoom = await resolveRoomFields(db, nextRoomIdInput, nextRoomInput);
 
   const conflict = await findOverlappingSchedule(db, {
     academicYearId: nextAcademicYearId,
@@ -358,13 +497,15 @@ export async function editSchedule(
     day: nextDay,
     classId: nextClassId,
     teacherId: nextTeacherId,
+    roomId: resolvedRoom.roomId,
+    room: resolvedRoom.room,
     startTime: nextStartTime,
     endTime: nextEndTime,
     excludeId: id,
   });
 
   if (conflict) {
-    const reason = conflict.classId.equals(nextClassId) ? "kelas" : "guru";
+    const reason = getConflictReason(conflict, nextClassId, nextTeacherId);
     throw new AppError(
       409,
       "SCHEDULE_CONFLICT",
@@ -378,6 +519,10 @@ export async function editSchedule(
   if (input.classId !== undefined) setFields.classId = nextClassId;
   if (input.subjectId !== undefined) setFields.subjectId = nextSubjectId;
   if (input.teacherId !== undefined) setFields.teacherId = nextTeacherId;
+  if (input.roomId !== undefined) setFields.roomId = resolvedRoom.roomId;
+  if (input.room !== undefined || input.roomId !== undefined) {
+    setFields.room = resolvedRoom.room;
+  }
   if (input.day !== undefined) setFields.day = nextDay;
   if (input.startTime !== undefined) setFields.startTime = nextStartTime;
   if (input.endTime !== undefined) setFields.endTime = nextEndTime;

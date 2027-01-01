@@ -20,6 +20,8 @@ export interface ScheduleListFilter {
   classIds?: ObjectId[];
   subjectId?: ObjectId;
   teacherId?: ObjectId;
+  roomId?: ObjectId;
+  room?: string;
   day?: DayOfWeek;
   search?: string;
 }
@@ -48,6 +50,12 @@ export async function listSchedules(
   }
   if (filterParams.teacherId) {
     filter.teacherId = filterParams.teacherId;
+  }
+  if (filterParams.roomId) {
+    filter.roomId = filterParams.roomId;
+  }
+  if (filterParams.room) {
+    filter.room = { $regex: `^${escapeRegex(filterParams.room)}$`, $options: "i" };
   }
   if (filterParams.day) {
     filter.day = filterParams.day;
@@ -110,6 +118,8 @@ export async function findOverlappingSchedule(
     day: DayOfWeek;
     classId: ObjectId;
     teacherId: ObjectId;
+    roomId?: ObjectId | null;
+    room?: string | null;
     startTime: string;
     endTime: string;
     excludeId?: ObjectId;
@@ -117,11 +127,23 @@ export async function findOverlappingSchedule(
 ): Promise<WithId<ScheduleDoc> | null> {
   const { schedules } = getTenantCollections(db);
 
+  const conflictOr: Filter<ScheduleDoc>[] = [
+    { classId: params.classId },
+    { teacherId: params.teacherId },
+  ];
+  if (params.roomId) {
+    conflictOr.push({ roomId: params.roomId });
+  } else if (params.room) {
+    conflictOr.push({
+      room: { $regex: `^${escapeRegex(params.room)}$`, $options: "i" },
+    });
+  }
+
   const filter: Filter<ScheduleDoc> = {
     academicYearId: params.academicYearId,
     semester: params.semester,
     day: params.day,
-    $or: [{ classId: params.classId }, { teacherId: params.teacherId }],
+    $or: conflictOr,
     startTime: { $lt: params.endTime },
     endTime: { $gt: params.startTime },
   };
@@ -153,6 +175,8 @@ export async function updateScheduleById(
       | "classId"
       | "subjectId"
       | "teacherId"
+      | "roomId"
+      | "room"
       | "day"
       | "startTime"
       | "endTime"

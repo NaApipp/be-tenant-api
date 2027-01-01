@@ -2,6 +2,7 @@ import { Request, Response, NextFunction } from "express";
 import { AppError } from "../../utils/errors";
 import { sendSuccess } from "../../utils/response";
 import {
+  BulkCreateSchedulesInput,
   CreateScheduleInput,
   ListSchedulesQuery,
   UpdateScheduleInput,
@@ -52,6 +53,24 @@ export async function createController(
       req.body as CreateScheduleInput
     );
     sendSuccess(res, created, 201);
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function bulkCreateController(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const { db, userId } = getContext(res);
+    const result = await schedulesService.bulkAddSchedules(
+      db,
+      userId,
+      req.body as BulkCreateSchedulesInput
+    );
+    sendSuccess(res, result, 200);
   } catch (err) {
     next(err);
   }

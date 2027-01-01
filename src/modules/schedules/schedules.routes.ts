@@ -3,12 +3,14 @@ import { authMiddleware } from "../../middlewares/auth";
 import { requireRole } from "../../middlewares/role";
 import { validate } from "../../middlewares/validate";
 import {
+  bulkCreateController,
   createController,
   deleteController,
   listController,
   updateController,
 } from "./schedules.controller";
 import {
+  bulkCreateSchedulesSchema,
   createScheduleSchema,
   deleteScheduleSchema,
   listSchedulesSchema,
@@ -30,6 +32,12 @@ schedulesRouter.post(
   requireRole("admin"),
   validate(createScheduleSchema),
   createController
+);
+schedulesRouter.post(
+  "/bulk",
+  requireRole("admin"),
+  validate(bulkCreateSchedulesSchema),
+  bulkCreateController
 );
 schedulesRouter.patch(
   "/:id",
