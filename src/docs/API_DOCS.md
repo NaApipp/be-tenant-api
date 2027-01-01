@@ -1,7 +1,7 @@
 # API Documentation — Multi-Tenant School Platform (SIMS)
 
 > **Status:** `READY`  
-> **Terakhir diperbarui:** 2026-12-31  
+> **Terakhir diperbarui:** 2027-01-01  
 > **Base Path:** `/api/v1/:schoolSlug` (dan `/api/v1/super-service/auth` untuk autentikasi `super_service`)  
 > **Timezone:** `Asia/Jakarta`  
 > **Format Tanggal / Jam:** `YYYY-MM-DD` / `HH:mm`  
@@ -120,6 +120,7 @@
 | `GET` | `/accounts` | `admin` | List akun user |
 | `POST` | `/accounts/bulk` | `admin` | Aksi massal akun (`activate`, `deactivate`, `revoke_tokens`) |
 | `PATCH` | `/accounts/:id` | `admin` | Ubah status / data akun |
+| `DELETE` | `/accounts/:id` | `admin` | Hapus permanen (*hard delete*) akun user & `auth_tokens` miliknya (ditolak `400 CANNOT_DELETE_SELF` jika menghapus akun sendiri) |
 | `POST` | `/accounts/:id/reset-password` | `admin` | Reset password akun ke `tanggal_lahir` (guru/siswa) atau `newPassword` & revoke token |
 
 ### 8. Invoices (`/invoices`)
@@ -135,15 +136,31 @@
 ### 9. Schedules (`/schedules`)
 | Method | Endpoint | Auth / Role | Query / Aturan Penting |
 |---|---|---|---|
-| `GET` | `/schedules` | `admin`, `principal`, `teacher`, `student` | Query: `page`, `limit`, `academicYearId`, `semester`, `classId`, `subjectId`, `teacherId`, `day`. `teacher` hanya melihat jadwalnya sendiri; `student` hanya jadwal kelasnya dari `enrollments`. |
-| `POST` | `/schedules` | `admin` | Wajib `academicYearId`, `semester`, `classId`, `subjectId`, `teacherId`, `day`, `startTime`, `endTime` (`endTime > startTime`). Ditolak `409` jika bentrok kelas atau guru di hari/tahun/semester yang sama. |
-| `PATCH` | `/schedules/:id` | `admin` | Ubah jadwal; tetap cek bentrok `409` (kecuali dirinya sendiri). |
+| `GET` | `/schedules` | `admin`, `principal`, `teacher`, `student` | Query: `page`, `limit`, `academicYearId`, `semester`, `classId`, `subjectId`, `teacherId`, `roomId`, `room`, `day`, `search`. `teacher` hanya melihat jadwalnya sendiri; `student` hanya jadwal kelasnya dari `enrollments`. |
+| `POST` | `/schedules` | `admin` | Wajib `academicYearId`, `semester`, `classId`, `subjectId`, `teacherId`, `day`, `startTime`, `endTime` (`endTime > startTime`), opsional `roomId` & `room`. Divalidasi terhadap `schedule-settings` (hari aktif & tidak bertumpuk slot istirahat) dan ditolak `409` jika bentrok kelas, guru, atau ruang di hari/tahun/semester yang sama. |
+| `POST` | `/schedules/bulk` | `admin` | Buat/salin jadwal massal (`items: [...]`, maks 200 item). Mengembalikan laporan *partial success* (`created`, `failed`, `summary`). |
+| `PATCH` | `/schedules/:id` | `admin` | Ubah jadwal (termasuk `roomId`/`room`); tetap validasi `schedule-settings` & cek bentrok `409` (kecuali dirinya sendiri). |
 | `DELETE` | `/schedules/:id` | `admin` | Hapus jadwal. |
+
+### 9b. Schedule Settings (`/schedule-settings`)
+| Method | Endpoint | Auth / Role | Query / Aturan Penting |
+|---|---|---|---|
+| `GET` | `/schedule-settings` | `admin`, `principal`, `teacher`, `student` | Ambil konfigurasi `activeDays` dan `slots` jam pelajaran/istirahat. Jika belum disimpan, mengembalikan default `activeDays: ["senin", ..., "sabtu"]`, `slots: []`, `isDefault: true`. |
+| `PUT` | `/schedule-settings` | `admin` | Simpan/perbarui `activeDays` (tanpa duplikat) dan `slots` (`label`, `startTime`, `endTime`, `isBreak`). Menolak `400 SLOT_OVERLAP` jika ada slot bertumpuk. |
+
+### 9c. Rooms (`/rooms`)
+| Method | Endpoint | Auth / Role | Query / Aturan Penting |
+|---|---|---|---|
+| `GET` | `/rooms` | `admin`, `principal`, `teacher`, `student` | List master ruang (`page`, `limit`, `type`: `kelas`\|`lab`\|`lapangan`\|`aula`\|`lainnya`, `isActive`, `search`). |
+| `POST` | `/rooms` | `admin` | Tambah master ruang (`name`, opsional `code`, `capacity`, `type`, `isActive`). Menolak `409 ROOM_ALREADY_EXISTS` jika nama duplikat. |
+| `PATCH` | `/rooms/:id` | `admin` | Ubah data ruang. |
+| `DELETE` | `/rooms/:id` | `admin` | Hapus ruang. |
 
 ### 10. Attendances (`/attendances`)
 | Method | Endpoint | Auth / Role | Query / Aturan Penting |
 |---|---|---|---|
 | `GET` | `/attendances` | `admin`, `principal`, `teacher`, `student` | Query: `page`, `limit`, `classId`, `studentId`, `date`, `startDate`, `endDate`, `status`. `teacher` hanya kelas yang ia walikan; `student` hanya miliknya sendiri. |
+| `GET` | `/attendances/export` | `admin`, `principal`, `teacher` | Ekspor rekap absensi ke file binary `.xlsx` atau `.csv` (`?format=xlsx\|csv`, default `xlsx`). Filter opsional: `classId`, `academicYearId`, `semester`, `date`, `startDate`, `endDate`, `status`. `teacher` hanya kelas yang ia walikan. |
 | `POST` | `/attendances` | `teacher` (wali kelas), `admin` | Input massal harian per kelas (`classId`, `date`, `records: [{ studentId, status }]`). Status: `hadir`, `izin`, `sakit`, `alpa`. Bersifat **upsert** (unik: `studentId + date`). `recordedBy` dari token. |
 | `PATCH` | `/attendances/:id` | `teacher` (wali kelas), `admin` | Koreksi `status` satu data absensi. |
 
@@ -198,10 +215,11 @@
 |---|---|---|---|
 | `GET` | `/student/portal` | `student` | Mengambil profil siswa, kelas aktif, jadwal kelas, ringkasan & riwayat absensi, nilai semester aktif, dan pengumuman `student` yang sesuai dengan kelas aktif siswa atau bersifat global (identitas strictly dari token, tanpa param `studentId`). |
 
-### 16. Public Schedule (`/public`)
+### 16. Public Endpoints (`/public`)
 | Method | Endpoint | Auth / Role | Query / Aturan Penting |
 |---|---|---|---|
-| `GET` | `/public/schedule` | Publik (tanpa login) | Query: `page`, `limit`, `academicYearId`, `semester`, `classId`, `day`. Default tahun ajaran & semester aktif. **Tidak memuat** data siswa, NIP, email, tanggal lahir, atau ID akun. |
+| `GET` | `/public/schedule` | Publik (tanpa login) | Query: `page`, `limit`, `academicYearId`, `semester`, `classId`, `day`. Default tahun ajaran & semester aktif. Menyertakan `roomId`/`room` tanpa data sensitif siswa/guru. |
+| `GET` | `/public/school-profile` | Publik (tanpa login) | Mengembalikan `schoolId`, `schoolName`, `npsn`, `fotoProfile`, `logo_sekolah`, `logoPemda`, `logoGaruda`, `logoTutWuriHandayani`, `nomenklaturKementerian`, `visi`, `misi`, `kopBaris1`, `kopBaris2`, `alamatLengkap`, `teleponEmailKop`. |
 
 ### 17. Alumni (`/alumni`)
 | Method | Endpoint | Auth / Role | Query / Aturan Penting |
@@ -252,6 +270,28 @@
 | `POST` | `/monitoring/penilaian/reminders` | `admin`, `principal` | Kirim pengingat in-app (`type: "report_card_notify"`) ke guru mapel (`teacherIds`/`teacherUserIds`) dan wali kelas (`classIds`). |
 | `GET` / `PUT` | `/report-cards/settings` | `admin`, `principal` | Menyimpan/mengambil `assessmentDeadline` (`YYYY-MM-DD`, opsional `academicYearId` & `semester` di body `PUT`). |
 
+### 21. Promotions (`/promotions`)
+| Method | Endpoint | Auth / Role | Query / Aturan Penting |
+|---|---|---|---|
+| `POST` | `/promotions/batch` | `admin` | Eksekusi kenaikan kelas / kelulusan massal (`sourceAcademicYearId`, opsional `targetAcademicYearId`, `defaultGraduationDate`, `items` maks 500 siswa). Untuk `lulus`, otomatis mengisi `students.graduation` (`status: "graduated"`) agar masuk modul `/alumni`. |
+
+### 22. Student Mutations (`/student-mutations`)
+| Method | Endpoint | Auth / Role | Query / Aturan Penting |
+|---|---|---|---|
+| `GET` | `/student-mutations` | `admin`, `principal` | List arsip mutasi siswa (`page`, `limit`, `studentId`, `academicYearId`, `type`: `masuk`\|`keluar`\|`pindah_kelas`, `startDate`, `endDate`, `search`). |
+| `POST` | `/student-mutations` | `admin` | Catat mutasi siswa (`studentId`, `type`, `mutationDate`, opsional `academicYearId`, `fromClassId`, `toClassId`, `targetSchool`, `originSchool`, `letterNumber`, `reason`, `notes`). Otomatis sinkronkan `status` siswa/akun (`keluar` -> `inactive`, `masuk` -> `active`) dan `enrollments` (`pindah_kelas`/`masuk`). |
+| `PATCH` | `/student-mutations/:id` | `admin` | Perbarui metadata mutasi (`mutationDate`, `targetSchool`, `originSchool`, `letterNumber`, `reason`, `notes`). |
+| `DELETE` | `/student-mutations/:id` | `admin` | Hapus arsip mutasi siswa. |
+
+### 23. Expenses (`/expenses`)
+| Method | Endpoint | Auth / Role | Query / Aturan Penting |
+|---|---|---|---|
+| `GET` | `/expenses` | `admin`, `principal` | List pengeluaran operasional sekolah di tenant DB (`page`, `limit`, `category`: `operasional`\|`sarpras`\|`gaji_honor`\|`kegiatan`\|`lainnya`, `startDate`, `endDate`, `search`). |
+| `GET` | `/expenses/:id` | `admin`, `principal` | Detail satu pengeluaran. |
+| `POST` | `/expenses` | `admin` | Catat pengeluaran operasional baru (`title`, `category`, `amount`, `expenseDate`, opsional `vendor`, `referenceNumber`, `notes`). |
+| `PATCH` | `/expenses/:id` | `admin` | Ubah data pengeluaran. |
+| `DELETE` | `/expenses/:id` | `admin` | Hapus data pengeluaran. |
+
 ---
 
 ## Daftar Endpoint — Super Service Auth (`/api/v1/super-service/auth`)
@@ -275,11 +315,12 @@
 | `400` | `INVALID_JSON` | Format JSON pada request body tidak valid |
 | `400` | `INVALID_OBJECT_ID` | Format ObjectId tidak valid |
 | `400` | `FILE_REQUIRED` / `INVALID_IMAGE_TYPE` | File gambar wajib diunggah atau format/ukuran tidak valid (maks 2 MB) |
+| `400` | `CANNOT_DELETE_SELF` / `INACTIVE_SCHOOL_DAY` / `SCHEDULE_IN_BREAK_SLOT` / `SLOT_OVERLAP` | Menghapus akun sendiri, hari/jam jadwal tidak sesuai `schedule-settings`, atau slot bertumpuk |
 | `401` | `UNAUTHORIZED` / `INVALID_TOKEN` / `TOKEN_REVOKED` | Token tidak ada / tidak valid / kadaluarsa / sudah logout |
 | `403` | `TENANT_MISMATCH` | `schoolId` token tidak cocok dengan `:schoolSlug` |
 | `403` | `FORBIDDEN` | Role atau kepemilikan data tidak diizinkan |
 | `404` | `TENANT_NOT_FOUND` | Sekolah tidak ditemukan atau tidak aktif |
 | `404` | `*_NOT_FOUND` | Resource tidak ditemukan |
-| `409` | `SCHEDULE_CONFLICT` | Jadwal bentrok untuk kelas atau guru yang sama |
+| `409` | `SCHEDULE_CONFLICT` | Jadwal bentrok untuk kelas, guru, atau ruang yang sama |
 | `409` | `DUPLICATE_JOURNAL` / `DUPLICATE_DATA` | Data melanggar unique constraint |
 | `500` | `INTERNAL_SERVER_ERROR` | Kesalahan tak terduga pada server |

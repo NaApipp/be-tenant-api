@@ -2961,6 +2961,233 @@ Meluluskan siswa secara manual (otomatis mengubah `students.status` dan `users.s
 
 ---
 
+## 6b. Detail Integrasi Endpoint Baru & Pembaruan (2027-01-01)
+
+### A. Profil Sekolah Publik (`GET /public/school-profile`) — Publik (Tanpa Login)
+- **Deskripsi:** Mengambil informasi identitas dan kop publik non-sensitif untuk halaman login, favicon, dan jadwal publik tanpa memerlukan token.
+- **Response `200`:**
+  ```json
+  {
+    "success": true,
+    "data": {
+      "schoolId": "6b2e5bc6507a1a9b1bfe4fa1",
+      "schoolName": "SMA Testing",
+      "npsn": "20109999",
+      "fotoProfile": "data:image/png;base64,...",
+      "logo_sekolah": "data:image/png;base64,...",
+      "logoPemda": "data:image/png;base64,...",
+      "logoGaruda": "data:image/png;base64,...",
+      "logoTutWuriHandayani": "data:image/png;base64,...",
+      "nomenklaturKementerian": "KEMENTERIAN PENDIDIKAN DASAR DAN MENENGAH",
+      "visi": "Unggul dalam prestasi...",
+      "misi": ["Meningkatkan kualitas pembelajaran..."],
+      "kopBaris1": "PEMERINTAH PROVINSI DKI JAKARTA",
+      "kopBaris2": "DINAS PENDIDIKAN",
+      "alamatLengkap": "Jl. Pendidikan No. 1, Jakarta",
+      "teleponEmailKop": "(021) 555-1234 | info@smatesting.sch.id"
+    }
+  }
+  ```
+
+---
+
+### B. Pengaturan Jadwal Sekolah (`/schedule-settings`)
+#### `GET /api/v1/:schoolSlug/schedule-settings` — Role: `admin`, `principal`, `teacher`, `student`
+- **Deskripsi:** Mengambil hari aktif sekolah dan daftar slot jam pelajaran/istirahat. Jika belum pernah disimpan, backend mengembalikan konfigurasi default (`isDefault: true`).
+- **Response `200`:**
+  ```json
+  {
+    "success": true,
+    "data": {
+      "activeDays": ["senin", "selasa", "rabu", "kamis", "jumat", "sabtu"],
+      "slots": [
+        { "label": "Jam ke-1", "startTime": "07:00", "endTime": "07:45", "isBreak": false },
+        { "label": "Istirahat 1 (Pagi)", "startTime": "08:30", "endTime": "09:00", "isBreak": true }
+      ],
+      "isDefault": false,
+      "updatedAt": "2027-01-01T04:00:00.000Z"
+    }
+  }
+  ```
+
+#### `PUT /api/v1/:schoolSlug/schedule-settings` — Role: `admin`
+- **Request Body:**
+  ```json
+  {
+    "activeDays": ["senin", "selasa", "rabu", "kamis", "jumat"],
+    "slots": [
+      { "label": "Jam ke-1", "startTime": "07:00", "endTime": "07:45", "isBreak": false },
+      { "label": "Istirahat 1 (Pagi)", "startTime": "08:30", "endTime": "09:00", "isBreak": true },
+      { "label": "Istirahat 2 (Ishoma)", "startTime": "12:00", "endTime": "12:30", "isBreak": true }
+    ]
+  }
+  ```
+- **Aturan Validasi:**
+  - `activeDays`: minimal 1 hari, tanpa duplikat (`senin` s/d `sabtu`).
+  - `slots`: format jam `HH:mm`, `startTime < endTime`, dan tidak boleh ada slot yang bertumpuk (`400 SLOT_OVERLAP`).
+  - Setelah disimpan, `POST /schedules`, `POST /schedules/bulk`, dan `PATCH /schedules/:id` akan memvalidasi hari (`400 INACTIVE_SCHOOL_DAY`) dan melarang jadwal bertumpuk dengan slot `isBreak: true` (`400 SCHEDULE_IN_BREAK_SLOT`).
+
+---
+
+### C. Master Ruang (`/rooms`) & Field `roomId` / `room` pada `/schedules`
+#### `GET /api/v1/:schoolSlug/rooms` — Role: `admin`, `principal`, `teacher`, `student`
+- **Query Params:** `page`, `limit`, `type` (`kelas` | `lab` | `lapangan` | `aula` | `lainnya`), `isActive` (`"true"` | `"false"`), `search`.
+
+#### `POST /api/v1/:schoolSlug/rooms` — Role: `admin`
+- **Request Body:**
+  ```json
+  {
+    "name": "Lab Komputer 1",
+    "code": "LAB-KOM-1",
+    "capacity": 36,
+    "type": "lab",
+    "isActive": true
+  }
+  ```
+- **Response `201`:** Mengembalikan objek ruang dengan `id`, `name`, `code`, `capacity`, `type`, `isActive`.
+- **Error:** `409 ROOM_ALREADY_EXISTS`.
+
+#### `PATCH /api/v1/:schoolSlug/rooms/:id` & `DELETE /api/v1/:schoolSlug/rooms/:id` — Role: `admin`
+- Mengubah atau menghapus data master ruang.
+
+#### Pembaruan `/schedules` (Field `roomId` & `room` + `POST /schedules/bulk`)
+- **`POST /schedules` & `PATCH /schedules/:id`:** Kini menerima field opsional `roomId` (ObjectId dari `/rooms`) dan/atau `room` (string nama ruang, maks 100 karakter). Jika `roomId` diisi dan `room` dikosongkan, `room` otomatis diisi dari `rooms.name`. Bentrok ruangan pada hari & jam yang sama akan ditolak dengan `409 SCHEDULE_CONFLICT`.
+- **`GET /schedules`:** Mendukung filter query tambahan `roomId`, `room`, dan `search`.
+- **`POST /api/v1/:schoolSlug/schedules/bulk` — Role: `admin`:**
+  - **Request Body** (maks `200` item):
+    ```json
+    {
+      "items": [
+        {
+          "academicYearId": "6b2e5bc6507a1a9b1bfe4fa2",
+          "semester": "ganjil",
+          "classId": "6b2e5bc6507a1a9b1bfe4fa3",
+          "subjectId": "6b2e5bc6507a1a9b1bfe4fa4",
+          "teacherId": "6b2e5bc6507a1a9b1bfe4fa5",
+          "roomId": "6b2e5bc6507a1a9b1bfe4fa6",
+          "day": "senin",
+          "startTime": "07:00",
+          "endTime": "07:45"
+        }
+      ]
+    }
+    ```
+  - **Response `200` (Partial Success):**
+    ```json
+    {
+      "success": true,
+      "data": {
+        "created": [ { "id": "...", "day": "senin", "room": "Lab Komputer 1" } ],
+        "failed": [
+          {
+            "index": 1,
+            "code": "SCHEDULE_CONFLICT",
+            "message": "Jadwal bentrok untuk ruang yang sama pada hari senin (07:00-07:45).",
+            "item": { ... }
+          }
+        ],
+        "summary": {
+          "total": 2,
+          "createdCount": 1,
+          "failedCount": 1
+        }
+      }
+    }
+    ```
+
+---
+
+### D. Ekspor Rekap Absensi (`GET /attendances/export`) — Role: `admin`, `principal`, `teacher`
+- **Query Params:**
+  - `format`: `"xlsx"` (default) atau `"csv"`
+  - `classId`, `academicYearId`, `semester` (`ganjil` | `genap`), `date` (`YYYY-MM-DD`), `startDate`, `endDate`, `status` (`hadir` | `izin` | `sakit` | `alpa`).
+- **Response `200`:** File binary stream dengan header `Content-Disposition: attachment; filename="rekap-absensi-YYYY-MM-DD.xlsx"` (atau `.csv`).
+- **Catatan Role:** `teacher` hanya dapat mengekspor data kelas yang ia walikan (`403 FORBIDDEN` jika meminta `classId` lain).
+
+---
+
+### E. Hapus Akun (`DELETE /accounts/:id`) — Role: `admin`
+- **Deskripsi:** Menghapus permanen (*hard delete*) akun user dan seluruh `auth_tokens` miliknya.
+- **Response `200`:**
+  ```json
+  {
+    "success": true,
+    "data": { "deleted": true, "id": "6b2e5bc6507a1a9b1bfe4fa9" }
+  }
+  ```
+- **Error:** `400 CANNOT_DELETE_SELF` (tidak dapat menghapus akun yang sedang dipakai login), `404 ACCOUNT_NOT_FOUND`.
+
+---
+
+### F. Kenaikan Kelas & Kelulusan Massal (`POST /promotions/batch`) — Role: `admin`
+- **Request Body** (maks `500` siswa):
+  ```json
+  {
+    "sourceAcademicYearId": "6b2e5bc6507a1a9b1bfe4fa2",
+    "targetAcademicYearId": "6b2e5bc6507a1a9b1bfe4fb0",
+    "defaultGraduationDate": "2027-06-15",
+    "items": [
+      {
+        "studentId": "6b2e5bc6507a1a9b1bfe4fc1",
+        "decision": "naik_kelas",
+        "targetClassId": "6b2e5bc6507a1a9b1bfe4fd1"
+      },
+      {
+        "studentId": "6b2e5bc6507a1a9b1bfe4fc2",
+        "decision": "lulus",
+        "graduationDate": "2027-06-15",
+        "notes": "Lulus dengan predikat baik"
+      }
+    ]
+  }
+  ```
+- **Perilaku Otomatis:**
+  - `naik_kelas` / `tinggal_kelas`: otomatis melakukan *upsert* ke `enrollments` pada `targetAcademicYearId` & `targetClassId`.
+  - `lulus`: otomatis mengisi `students.graduation` (`status: "graduated"`) menggunakan kelas siswa pada `sourceAcademicYearId` sehingga siswa langsung muncul di modul `/alumni`.
+- **Response `200`:** `{ processed: [...], failed: [...], summary: { total, processedCount, failedCount } }`.
+
+---
+
+### G. Mutasi Siswa (`/student-mutations`)
+- **`GET /api/v1/:schoolSlug/student-mutations` (`admin`, `principal`):** Query `page`, `limit`, `studentId`, `academicYearId`, `type` (`masuk` | `keluar` | `pindah_kelas`), `startDate`, `endDate`, `search`.
+- **`POST /api/v1/:schoolSlug/student-mutations` (`admin`):**
+  ```json
+  {
+    "studentId": "6b2e5bc6507a1a9b1bfe4fc1",
+    "academicYearId": "6b2e5bc6507a1a9b1bfe4fa2",
+    "type": "pindah_kelas",
+    "mutationDate": "2027-01-10",
+    "fromClassId": "6b2e5bc6507a1a9b1bfe4fd1",
+    "toClassId": "6b2e5bc6507a1a9b1bfe4fd2",
+    "letterNumber": "421/102/MUT/2027",
+    "reason": "Penyesuaian jurusan"
+  }
+  ```
+  - Otomatis menyinkronkan status siswa & user (`keluar` -> `"inactive"`, `masuk` -> `"active"`) serta memperbarui `enrollments` bila `toClassId` diisi pada mutasi `masuk` / `pindah_kelas`.
+- **`PATCH /student-mutations/:id` & `DELETE /student-mutations/:id` (`admin`).**
+
+---
+
+### H. Pengeluaran Operasional Sekolah (`/expenses`)
+> Catatan: `/invoices` tetap bersifat **read-only** karena berasal dari Admin DB (tagihan platform SaaS). Pengeluaran operasional internal sekolah dicatat melalui `/expenses` di database tenant.
+- **`GET /api/v1/:schoolSlug/expenses` (`admin`, `principal`):** Query `page`, `limit`, `category` (`operasional` | `sarpras` | `gaji_honor` | `kegiatan` | `lainnya`), `startDate`, `endDate`, `search`.
+- **`GET /api/v1/:schoolSlug/expenses/:id` (`admin`, `principal`).**
+- **`POST /api/v1/:schoolSlug/expenses` (`admin`):**
+  ```json
+  {
+    "title": "Pembelian Kertas & ATK Ujian",
+    "category": "operasional",
+    "amount": 1500000,
+    "expenseDate": "2027-01-10",
+    "vendor": "Toko Makmur",
+    "referenceNumber": "INV-ATK-001",
+    "notes": "Untuk kebutuhan PTS"
+  }
+  ```
+- **`PATCH /expenses/:id` & `DELETE /expenses/:id` (`admin`).**
+
+---
+
 ## 7. Happy Path Flow per Role
 
 1. **`admin`:** Login → Setup `academic-years` (aktif) & `subjects` → Tambah `teachers` & `students` → Buat `classes` → Set `homeroom` → Enroll `students` ke kelas → Buat `schedules` → Kelola `accounts` / `invoices` / `announcements` → Luluskan siswa (`POST /alumni`), lengkapi no. ijazah/SKL (`PATCH /alumni/:studentId`), & cetak SKL/Ijazah (`GET|POST /alumni/:studentId/print`).
@@ -2982,6 +3209,8 @@ Meluluskan siswa secara manual (otomatis mengubah `students.status` dan `users.s
 | `400` | `TARGET_CLASSES_REQUIRED` / `TARGET_ROLES_REQUIRED` | Guru wajib mengirim `targetClassIds`, atau admin/principal belum mengisi `targetRoles`/`targetClassIds`. |
 | `400` | `FILE_REQUIRED` / `INVALID_IMAGE_TYPE` / `FILE_TOO_LARGE` | File gambar tidak dikirim, format bukan `.jpg`/`.jpeg`/`.png`/`.webp`, atau ukuran melebihi 2 MB. |
 | `400` | `INVALID_OLD_PASSWORD` | Password lama pada endpoint ganti password tidak cocok. |
+| `400` | `CANNOT_DELETE_SELF` | Admin mencoba menghapus akunnya sendiri via `DELETE /accounts/:id`. |
+| `400` | `SLOT_OVERLAP` / `INACTIVE_SCHOOL_DAY` / `SCHEDULE_IN_BREAK_SLOT` | Konfigurasi slot jadwal bertumpuk, atau jadwal dibuat pada hari nonaktif / jam istirahat `schedule-settings`. |
 | `401` | `UNAUTHORIZED` / `INVALID_TOKEN` / `TOKEN_REVOKED` | Token kosong/expired/tidak valid/sudah logout. Jalankan `POST /auth/refresh` (tenant) atau login ulang (`super_service`). |
 | `403` | `TENANT_MISMATCH` | Token sekolah A dipakai di URL `:schoolSlug` sekolah B. Bersihkan session sekolah tersebut dan login ulang. |
 | `403` | `FORBIDDEN` / `CLASS_ACCESS_DENIED` / `FORBIDDEN_TARGET_ROLE` | Role atau kepemilikan data tidak diizinkan (misal guru input nilai di luar jadwalnya, atau mengirim pengumuman ke kelas yang tidak diwalikan/diampu). |

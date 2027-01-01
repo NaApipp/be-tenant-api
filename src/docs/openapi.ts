@@ -32,8 +32,10 @@ export const openApiSpec = {
     { name: "Classes", description: "Manajemen kelas, wali kelas, dan enrollment siswa (admin)" },
     { name: "Accounts", description: "Manajemen akun user tenant (admin)" },
     { name: "Invoices", description: "Daftar dan detail invois sekolah dari DB admin (admin, read-only)" },
-    { name: "Schedules", description: "Manajemen & daftar jadwal pelajaran" },
-    { name: "Attendances", description: "Absensi harian siswa per kelas" },
+    { name: "Schedules", description: "Manajemen & daftar jadwal pelajaran (termasuk room/roomId & bulk)" },
+    { name: "Schedule Settings", description: "Konfigurasi hari aktif & slot jam pelajaran/istirahat" },
+    { name: "Rooms", description: "Master ruang kelas, lab, aula, dan lapangan" },
+    { name: "Attendances", description: "Absensi harian siswa per kelas & ekspor XLSX/CSV" },
     { name: "Grades", description: "Nilai siswa (tugas, UTS, UAS)" },
     { name: "Report Cards", description: "E-Rapor (submit guru mapel, validasi wali kelas, teruskan ke TU, cetak, dan akses siswa)" },
     { name: "Journals", description: "Jurnal mengajar guru" },
@@ -41,6 +43,9 @@ export const openApiSpec = {
     { name: "Principal", description: "Ringkasan dashboard kepala sekolah" },
     { name: "Student Portal", description: "Portal agregat siswa (self-service)" },
     { name: "Alumni", description: "Arsip kelulusan, nomor ijazah/SKL, dan cetak dokumen alumni" },
+    { name: "Promotions", description: "Eksekusi kenaikan kelas & kelulusan massal" },
+    { name: "Student Mutations", description: "Arsip mutasi siswa masuk, keluar, dan pindah kelas" },
+    { name: "Expenses", description: "Pencatatan pengeluaran operasional internal sekolah" },
     { name: "School Profile", description: "Manajemen foto profil, logo sekolah (logo_sekolah), visi, dan misi sekolah (super_service)" },
     { name: "Notifications", description: "Notifikasi in-app untuk user sekolah (termasuk notifikasi wali kelas)" },
     { name: "Super Service Auth", description: "Autentikasi akun super_service lintas tenant (/api/v1/super-service/auth)" },
@@ -5238,6 +5243,252 @@ export const openApiSpec = {
           "400": { $ref: "#/components/responses/ValidationError" },
           "401": { $ref: "#/components/responses/UnauthorizedError" },
           "404": { $ref: "#/components/responses/NotFoundError" },
+        },
+      },
+    },
+    "/api/v1/{schoolSlug}/public/school-profile": {
+      get: {
+        tags: ["Public"],
+        summary: "Ambil profil & kop publik sekolah tanpa login",
+        parameters: [{ $ref: "#/components/parameters/SchoolSlug" }],
+        responses: {
+          "200": { description: "Profil publik sekolah (schoolName, logo_sekolah, kop, visi, misi)" },
+          "404": { $ref: "#/components/responses/NotFoundError" },
+        },
+      },
+    },
+    "/api/v1/{schoolSlug}/schedule-settings": {
+      get: {
+        tags: ["Schedule Settings"],
+        summary: "Ambil konfigurasi hari aktif & slot jam pelajaran/istirahat",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ $ref: "#/components/parameters/SchoolSlug" }],
+        responses: {
+          "200": { description: "Konfigurasi jadwal sekolah (atau default jika belum diatur)" },
+          "401": { $ref: "#/components/responses/UnauthorizedError" },
+        },
+      },
+      put: {
+        tags: ["Schedule Settings"],
+        summary: "Simpan/perbarui konfigurasi hari aktif & slot jam pelajaran/istirahat (admin)",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ $ref: "#/components/parameters/SchoolSlug" }],
+        responses: {
+          "200": { description: "Konfigurasi jadwal berhasil disimpan" },
+          "400": { $ref: "#/components/responses/ValidationError" },
+          "401": { $ref: "#/components/responses/UnauthorizedError" },
+          "403": { $ref: "#/components/responses/ForbiddenError" },
+        },
+      },
+    },
+    "/api/v1/{schoolSlug}/rooms": {
+      get: {
+        tags: ["Rooms"],
+        summary: "List master ruang",
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { $ref: "#/components/parameters/SchoolSlug" },
+          { $ref: "#/components/parameters/PageQuery" },
+          { $ref: "#/components/parameters/LimitQuery" },
+        ],
+        responses: {
+          "200": { description: "Daftar ruang" },
+          "401": { $ref: "#/components/responses/UnauthorizedError" },
+        },
+      },
+      post: {
+        tags: ["Rooms"],
+        summary: "Tambah master ruang (admin)",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ $ref: "#/components/parameters/SchoolSlug" }],
+        responses: {
+          "201": { description: "Ruang berhasil dibuat" },
+          "400": { $ref: "#/components/responses/ValidationError" },
+          "409": { description: "Nama ruang sudah terdaftar" },
+        },
+      },
+    },
+    "/api/v1/{schoolSlug}/rooms/{id}": {
+      patch: {
+        tags: ["Rooms"],
+        summary: "Ubah data ruang (admin)",
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { $ref: "#/components/parameters/SchoolSlug" },
+          { $ref: "#/components/parameters/ResourceId" },
+        ],
+        responses: {
+          "200": { description: "Ruang berhasil diperbarui" },
+          "404": { $ref: "#/components/responses/NotFoundError" },
+        },
+      },
+      delete: {
+        tags: ["Rooms"],
+        summary: "Hapus ruang (admin)",
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { $ref: "#/components/parameters/SchoolSlug" },
+          { $ref: "#/components/parameters/ResourceId" },
+        ],
+        responses: {
+          "200": { description: "Ruang berhasil dihapus" },
+          "404": { $ref: "#/components/responses/NotFoundError" },
+        },
+      },
+    },
+    "/api/v1/{schoolSlug}/schedules/bulk": {
+      post: {
+        tags: ["Schedules"],
+        summary: "Buat atau salin jadwal massal (partial success)",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ $ref: "#/components/parameters/SchoolSlug" }],
+        responses: {
+          "200": { description: "Ringkasan created, failed, dan summary" },
+          "400": { $ref: "#/components/responses/ValidationError" },
+        },
+      },
+    },
+    "/api/v1/{schoolSlug}/attendances/export": {
+      get: {
+        tags: ["Attendances"],
+        summary: "Ekspor rekap absensi ke file XLSX atau CSV",
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { $ref: "#/components/parameters/SchoolSlug" },
+          {
+            name: "format",
+            in: "query",
+            schema: { type: "string", enum: ["xlsx", "csv"], default: "xlsx" },
+          },
+        ],
+        responses: {
+          "200": { description: "File binary XLSX/CSV" },
+          "401": { $ref: "#/components/responses/UnauthorizedError" },
+          "403": { $ref: "#/components/responses/ForbiddenError" },
+        },
+      },
+    },
+    "/api/v1/{schoolSlug}/promotions/batch": {
+      post: {
+        tags: ["Promotions"],
+        summary: "Eksekusi kenaikan kelas & kelulusan massal (admin)",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ $ref: "#/components/parameters/SchoolSlug" }],
+        responses: {
+          "200": { description: "Ringkasan processed, failed, dan summary" },
+          "400": { $ref: "#/components/responses/ValidationError" },
+        },
+      },
+    },
+    "/api/v1/{schoolSlug}/student-mutations": {
+      get: {
+        tags: ["Student Mutations"],
+        summary: "List arsip mutasi siswa",
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { $ref: "#/components/parameters/SchoolSlug" },
+          { $ref: "#/components/parameters/PageQuery" },
+          { $ref: "#/components/parameters/LimitQuery" },
+        ],
+        responses: {
+          "200": { description: "Daftar mutasi siswa" },
+        },
+      },
+      post: {
+        tags: ["Student Mutations"],
+        summary: "Catat mutasi siswa baru (admin)",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ $ref: "#/components/parameters/SchoolSlug" }],
+        responses: {
+          "201": { description: "Mutasi siswa berhasil dicatat" },
+        },
+      },
+    },
+    "/api/v1/{schoolSlug}/student-mutations/{id}": {
+      patch: {
+        tags: ["Student Mutations"],
+        summary: "Ubah arsip mutasi siswa (admin)",
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { $ref: "#/components/parameters/SchoolSlug" },
+          { $ref: "#/components/parameters/ResourceId" },
+        ],
+        responses: {
+          "200": { description: "Mutasi siswa diperbarui" },
+        },
+      },
+      delete: {
+        tags: ["Student Mutations"],
+        summary: "Hapus arsip mutasi siswa (admin)",
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { $ref: "#/components/parameters/SchoolSlug" },
+          { $ref: "#/components/parameters/ResourceId" },
+        ],
+        responses: {
+          "200": { description: "Mutasi siswa dihapus" },
+        },
+      },
+    },
+    "/api/v1/{schoolSlug}/expenses": {
+      get: {
+        tags: ["Expenses"],
+        summary: "List pengeluaran operasional sekolah",
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { $ref: "#/components/parameters/SchoolSlug" },
+          { $ref: "#/components/parameters/PageQuery" },
+          { $ref: "#/components/parameters/LimitQuery" },
+        ],
+        responses: {
+          "200": { description: "Daftar pengeluaran sekolah" },
+        },
+      },
+      post: {
+        tags: ["Expenses"],
+        summary: "Catat pengeluaran operasional baru (admin)",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ $ref: "#/components/parameters/SchoolSlug" }],
+        responses: {
+          "201": { description: "Pengeluaran berhasil dicatat" },
+        },
+      },
+    },
+    "/api/v1/{schoolSlug}/expenses/{id}": {
+      get: {
+        tags: ["Expenses"],
+        summary: "Detail pengeluaran operasional sekolah",
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { $ref: "#/components/parameters/SchoolSlug" },
+          { $ref: "#/components/parameters/ResourceId" },
+        ],
+        responses: {
+          "200": { description: "Detail pengeluaran" },
+        },
+      },
+      patch: {
+        tags: ["Expenses"],
+        summary: "Ubah pengeluaran operasional (admin)",
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { $ref: "#/components/parameters/SchoolSlug" },
+          { $ref: "#/components/parameters/ResourceId" },
+        ],
+        responses: {
+          "200": { description: "Pengeluaran diperbarui" },
+        },
+      },
+      delete: {
+        tags: ["Expenses"],
+        summary: "Hapus pengeluaran operasional (admin)",
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { $ref: "#/components/parameters/SchoolSlug" },
+          { $ref: "#/components/parameters/ResourceId" },
+        ],
+        responses: {
+          "200": { description: "Pengeluaran dihapus" },
         },
       },
     },
