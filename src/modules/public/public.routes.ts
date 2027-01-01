@@ -1,7 +1,10 @@
 import { Router } from "express";
 import { validate } from "../../middlewares/validate";
-import { publicScheduleController } from "./public.controller";
-import { publicScheduleSchema } from "./public.schema";
+import {
+  publicScheduleController,
+  publicSchoolProfileController,
+} from "./public.controller";
+import { publicScheduleSchema, publicSchoolProfileSchema } from "./public.schema";
 
 const publicRouter = Router({ mergeParams: true });
 
@@ -10,6 +13,11 @@ publicRouter.get(
   "/schedule",
   validate(publicScheduleSchema),
   publicScheduleController
+);
+publicRouter.get(
+  "/school-profile",
+  validate(publicSchoolProfileSchema),
+  publicSchoolProfileController
 );
 
 export default publicRouter;

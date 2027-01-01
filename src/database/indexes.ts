@@ -91,6 +91,28 @@ export async function ensureTenantIndexes(db: Db): Promise<void> {
       { academicYearId: 1, semester: 1, day: 1, teacherId: 1, startTime: 1, endTime: 1 },
       { name: "idx_schedules_teacher_slot" }
     ),
+    c.schedules.createIndex(
+      { academicYearId: 1, semester: 1, day: 1, roomId: 1, startTime: 1, endTime: 1 },
+      {
+        partialFilterExpression: { roomId: { $exists: true } },
+        name: "idx_schedules_room_slot",
+      }
+    ),
+
+    // rooms
+    c.rooms.createIndex({ name: 1 }, { unique: true, name: "uniq_rooms_name" }),
+
+    // student_mutations
+    c.studentMutations.createIndex(
+      { studentId: 1, mutationDate: -1 },
+      { name: "idx_student_mutations_student_date" }
+    ),
+
+    // expenses
+    c.expenses.createIndex(
+      { expenseDate: -1, category: 1 },
+      { name: "idx_expenses_date_category" }
+    ),
 
     // attendances (unik: satu siswa satu absensi per tanggal)
     c.attendances.createIndex(

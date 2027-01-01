@@ -32,4 +32,8 @@ export const publicScheduleSchema = z.object({
     .strict(),
 });
 
+export const publicSchoolProfileSchema = z.object({
+  params: tenantParams,
+});
+
 export type PublicScheduleQuery = z.infer<typeof publicScheduleSchema>["query"];

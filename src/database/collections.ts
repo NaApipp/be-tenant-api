@@ -184,9 +184,81 @@ export interface ScheduleDoc {
   classId: ObjectId;
   subjectId: ObjectId;
   teacherId: ObjectId;
+  roomId?: ObjectId | null;
+  room?: string | null;
   day: DayOfWeek;
   startTime: string;
   endTime: string;
+  createdAt?: Date;
+  updatedAt?: Date;
+}
+
+export interface ScheduleSlotConfig {
+  label: string;
+  startTime: string; // HH:mm
+  endTime: string; // HH:mm
+  isBreak: boolean;
+}
+
+export interface ScheduleSettingsDoc {
+  _id?: ObjectId;
+  activeDays: DayOfWeek[];
+  slots: ScheduleSlotConfig[];
+  updatedBy?: ObjectId;
+  createdAt?: Date;
+  updatedAt?: Date;
+}
+
+export type RoomType = "kelas" | "lab" | "lapangan" | "aula" | "lainnya";
+
+export interface RoomDoc {
+  _id?: ObjectId;
+  name: string;
+  code?: string;
+  capacity?: number;
+  type: RoomType;
+  isActive: boolean;
+  createdAt?: Date;
+  updatedAt?: Date;
+}
+
+export type StudentMutationType = "masuk" | "keluar" | "pindah_kelas";
+
+export interface StudentMutationDoc {
+  _id?: ObjectId;
+  studentId: ObjectId;
+  academicYearId?: ObjectId;
+  type: StudentMutationType;
+  mutationDate: string; // YYYY-MM-DD
+  fromClassId?: ObjectId | null;
+  toClassId?: ObjectId | null;
+  targetSchool?: string | null;
+  originSchool?: string | null;
+  letterNumber?: string | null;
+  reason?: string | null;
+  notes?: string | null;
+  recordedBy: ObjectId;
+  createdAt?: Date;
+  updatedAt?: Date;
+}
+
+export type ExpenseCategory =
+  | "operasional"
+  | "sarpras"
+  | "gaji_honor"
+  | "kegiatan"
+  | "lainnya";
+
+export interface ExpenseDoc {
+  _id?: ObjectId;
+  title: string;
+  category: ExpenseCategory;
+  amount: number;
+  expenseDate: string; // YYYY-MM-DD
+  vendor?: string | null;
+  referenceNumber?: string | null;
+  notes?: string | null;
+  recordedBy: ObjectId;
   createdAt?: Date;
   updatedAt?: Date;
 }
@@ -409,6 +481,10 @@ export const TENANT_COLLECTIONS = {
   reportCardSettings: "report_card_settings",
   schoolProfile: "school_profile",
   notifications: "notifications",
+  scheduleSettings: "schedule_settings",
+  rooms: "rooms",
+  studentMutations: "student_mutations",
+  expenses: "expenses",
 } as const;
 
 export function getAdminCollections(adminDb: Db): {
@@ -446,5 +522,13 @@ export function getTenantCollections(db: Db) {
     ),
     schoolProfile: db.collection<SchoolProfileDoc>(TENANT_COLLECTIONS.schoolProfile),
     notifications: db.collection<NotificationDoc>(TENANT_COLLECTIONS.notifications),
+    scheduleSettings: db.collection<ScheduleSettingsDoc>(
+      TENANT_COLLECTIONS.scheduleSettings
+    ),
+    rooms: db.collection<RoomDoc>(TENANT_COLLECTIONS.rooms),
+    studentMutations: db.collection<StudentMutationDoc>(
+      TENANT_COLLECTIONS.studentMutations
+    ),
+    expenses: db.collection<ExpenseDoc>(TENANT_COLLECTIONS.expenses),
   };
 }

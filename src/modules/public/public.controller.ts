@@ -22,3 +22,21 @@ export async function publicScheduleController(
     next(err);
   }
 }
+
+export async function publicSchoolProfileController(
+  _req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const db = res.locals.db;
+    if (!db) {
+      throw new AppError(500, "TENANT_CONTEXT_MISSING", "Konteks database tenant tidak tersedia.");
+    }
+
+    const data = await publicService.getPublicSchoolProfile(db, res.locals.school);
+    sendSuccess(res, data, 200);
+  } catch (err) {
+    next(err);
+  }
+}

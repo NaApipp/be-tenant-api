@@ -1,4 +1,8 @@
 import { Db, ObjectId } from "mongodb";
+import { SchoolDoc } from "../../database/collections";
+import { toIdString } from "../../utils/objectId";
+import { resolveSchoolIdentity } from "../school-profile/school-profile.constants";
+import { findSchoolProfile } from "../school-profile/school-profile.repository";
 import {
   PublicScheduleFilter,
   findPublicClassesByIds,
@@ -81,6 +85,8 @@ export async function getPublicSchedule(db: Db, query: PublicScheduleQuery) {
               name: tch.name,
             }
           : null,
+        roomId: s.roomId ? s.roomId.toHexString() : null,
+        room: s.room ?? null,
       };
     }),
     meta: {
@@ -88,5 +94,28 @@ export async function getPublicSchedule(db: Db, query: PublicScheduleQuery) {
       limit: query.limit,
       total,
     },
+  };
+}
+
+export async function getPublicSchoolProfile(db: Db, school?: SchoolDoc) {
+  const profile = await findSchoolProfile(db);
+  const identity = resolveSchoolIdentity(profile);
+
+  return {
+    schoolId: school?._id ? toIdString(school._id) : null,
+    schoolName: school?.name ?? null,
+    npsn: identity.npsn,
+    fotoProfile: profile?.fotoProfile ?? null,
+    logo_sekolah: profile?.logo_sekolah ?? null,
+    logoPemda: profile?.logoPemda ?? null,
+    logoGaruda: identity.logoGaruda,
+    logoTutWuriHandayani: identity.logoTutWuriHandayani,
+    nomenklaturKementerian: identity.nomenklaturKementerian,
+    visi: profile?.visi ?? null,
+    misi: profile?.misi ?? null,
+    kopBaris1: profile?.kopBaris1 ?? null,
+    kopBaris2: profile?.kopBaris2 ?? null,
+    alamatLengkap: profile?.alamatLengkap ?? null,
+    teleponEmailKop: profile?.teleponEmailKop ?? null,
   };
 }
