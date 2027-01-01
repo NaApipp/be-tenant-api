@@ -19,6 +19,7 @@ import studentPortalRouter from "../modules/student-portal/student-portal.routes
 import publicRouter from "../modules/public/public.routes";
 import schoolProfileRouter from "../modules/school-profile/school-profile.routes";
 import notificationsRouter from "../modules/notifications/notifications.routes";
+import monitoringRouter from "../modules/monitoring/monitoring.routes";
 
 const apiV1Router = Router({ mergeParams: true });
 
@@ -43,5 +44,6 @@ apiV1Router.use("/student", studentPortalRouter);
 apiV1Router.use("/public", publicRouter);
 apiV1Router.use("/school-profile", schoolProfileRouter);
 apiV1Router.use("/notifications", notificationsRouter);
+apiV1Router.use("/monitoring", monitoringRouter);
 
 export default apiV1Router;
