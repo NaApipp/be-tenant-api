@@ -100,6 +100,11 @@ export const createTuAdminSchema = z.object({
     .strict(),
 });
 
+export const deleteAccountSchema = z.object({
+  params: idParams,
+  query: z.object({}).strict(),
+});
+
 export type ListAccountsQuery = z.infer<typeof listAccountsSchema>["query"];
 export type UpdateAccountInput = z.infer<typeof updateAccountSchema>["body"];
 export type BulkAccountsInput = z.infer<typeof bulkAccountsSchema>["body"];

@@ -6,6 +6,7 @@ import { validate } from "../../middlewares/validate";
 import {
   bulkController,
   createTuAdminController,
+  deleteController,
   listController,
   resetPasswordController,
   updateController,
@@ -13,6 +14,7 @@ import {
 import {
   bulkAccountsSchema,
   createTuAdminSchema,
+  deleteAccountSchema,
   listAccountsSchema,
   resetPasswordSchema,
   updateAccountSchema,
@@ -32,6 +34,7 @@ accountsRouter.use(authMiddleware, requireRole("admin"));
 accountsRouter.get("/", validate(listAccountsSchema), listController);
 accountsRouter.post("/bulk", validate(bulkAccountsSchema), bulkController);
 accountsRouter.patch("/:id", validate(updateAccountSchema), updateController);
+accountsRouter.delete("/:id", validate(deleteAccountSchema), deleteController);
 accountsRouter.post("/:id/reset-password", validate(resetPasswordSchema), resetPasswordController);
 
 export default accountsRouter;

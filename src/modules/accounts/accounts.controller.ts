@@ -105,6 +105,21 @@ export async function bulkController(
   }
 }
 
+export async function deleteController(
+  _req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const { db, userId } = getContext(res);
+    const params = res.locals.validatedParams as { id: string };
+    const result = await accountsService.removeAccount(db, userId, params.id);
+    sendSuccess(res, result);
+  } catch (err) {
+    next(err);
+  }
+}
+
 export async function resetPasswordController(
   req: Request,
   res: Response,
@@ -119,6 +134,21 @@ export async function resetPasswordController(
       params.id,
       (req.body ?? {}) as ResetAccountPasswordInput
     );
+    sendSuccess(res, result);
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function deleteController(
+  _req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const { db, userId } = getContext(res);
+    const params = res.locals.validatedParams as { id: string };
+    const result = await accountsService.removeAccount(db, userId, params.id);
     sendSuccess(res, result);
   } catch (err) {
     next(err);

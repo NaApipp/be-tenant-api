@@ -6,6 +6,7 @@ import { parseObjectId } from "../../utils/objectId";
 import {
   bulkUpdateStatus,
   createAuditLog,
+  deleteAccountById,
   findAccountByEmail,
   findAccountById,
   findAccountByIdentifier,
@@ -267,4 +268,38 @@ export async function createTuAdminAccount(
   }
 
   return formatAccount(created);
+}
+
+export async function removeAccount(
+  db: Db,
+  actorUserIdHex: string,
+  idParam: string
+) {
+  const id = parseObjectId(idParam, "id");
+  if (id.toHexString() === actorUserIdHex) {
+    throw new AppError(
+      400,
+      "CANNOT_DELETE_SELF",
+      "Anda tidak dapat menghapus akun Anda sendiri."
+    );
+  }
+
+  const existing = await findAccountById(db, id);
+  if (!existing) {
+    throw new AppError(404, "ACCOUNT_NOT_FOUND", "Akun tidak ditemukan.");
+  }
+
+  const deleted = await deleteAccountById(db, id);
+  if (!deleted) {
+    throw new AppError(404, "ACCOUNT_NOT_FOUND", "Akun tidak ditemukan.");
+  }
+
+  await createAuditLog(
+    db,
+    new ObjectId(actorUserIdHex),
+    "account.delete",
+    `user:${id.toHexString()}`
+  );
+
+  return { deleted: true, id: idParam };
 }

@@ -151,6 +151,13 @@ export async function findDefaultDobPasswordByUserId(
   return null;
 }
 
+export async function deleteAccountById(db: Db, id: ObjectId): Promise<boolean> {
+  const { users, authTokens } = getTenantCollections(db);
+  await authTokens.deleteMany({ userId: id });
+  const result = await users.deleteOne({ _id: id });
+  return result.deletedCount > 0;
+}
+
 export async function createAuditLog(
   db: Db,
   userId: ObjectId,

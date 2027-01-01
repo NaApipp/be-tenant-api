@@ -77,6 +77,23 @@ export const updateAttendanceSchema = z.object({
     .strict(),
 });
 
+export const exportAttendancesSchema = z.object({
+  params: tenantParams,
+  query: z
+    .object({
+      format: z.enum(["xlsx", "csv"]).default("xlsx"),
+      classId: objectIdStringSchema.optional(),
+      academicYearId: objectIdStringSchema.optional(),
+      semester: z.enum(["ganjil", "genap"]).optional(),
+      date: dateStringSchema.optional(),
+      startDate: dateStringSchema.optional(),
+      endDate: dateStringSchema.optional(),
+      status: attendanceStatusSchema.optional(),
+    })
+    .strict(),
+});
+
 export type ListAttendancesQuery = z.infer<typeof listAttendancesSchema>["query"];
+export type ExportAttendancesQuery = z.infer<typeof exportAttendancesSchema>["query"];
 export type BulkUpsertAttendanceInput = z.infer<typeof bulkUpsertAttendanceSchema>["body"];
 export type UpdateAttendanceInput = z.infer<typeof updateAttendanceSchema>["body"];

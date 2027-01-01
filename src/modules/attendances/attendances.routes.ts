@@ -4,11 +4,13 @@ import { requireRole } from "../../middlewares/role";
 import { validate } from "../../middlewares/validate";
 import {
   bulkUpsertController,
+  exportController,
   listController,
   updateController,
 } from "./attendances.controller";
 import {
   bulkUpsertAttendanceSchema,
+  exportAttendancesSchema,
   listAttendancesSchema,
   updateAttendanceSchema,
 } from "./attendances.schema";
@@ -17,6 +19,12 @@ const attendancesRouter = Router({ mergeParams: true });
 
 attendancesRouter.use(authMiddleware);
 
+attendancesRouter.get(
+  "/export",
+  requireRole("admin", "principal", "teacher"),
+  validate(exportAttendancesSchema),
+  exportController
+);
 attendancesRouter.get(
   "/",
   requireRole("admin", "principal", "teacher", "student"),

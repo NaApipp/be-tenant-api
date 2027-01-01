@@ -1,5 +1,6 @@
 import { Db, ObjectId, WithId } from "mongodb";
-import { AttendanceDoc, UserRole } from "../../database/collections";
+import * as XLSX from "xlsx";
+import { AttendanceDoc, UserRole, getTenantCollections } from "../../database/collections";
 import { AppError } from "../../utils/errors";
 import { parseObjectId } from "../../utils/objectId";
 import {
@@ -18,6 +19,7 @@ import {
 } from "./attendances.repository";
 import {
   BulkUpsertAttendanceInput,
+  ExportAttendancesQuery,
   ListAttendancesQuery,
   UpdateAttendanceInput,
 } from "./attendances.schema";
@@ -295,4 +297,106 @@ export async function editAttendance(
 
   const [enriched] = await enrichAttendances(db, [updated]);
   return enriched;
+}
+
+export async function exportAttendancesFile(
+  db: Db,
+  actor: { userIdHex: string; role: UserRole },
+  query: ExportAttendancesQuery
+): Promise<{ buffer: Buffer; filename: string; contentType: string }> {
+  const filter: AttendanceListFilter = {};
+  if (query.date) filter.date = query.date;
+  if (query.startDate) filter.startDate = query.startDate;
+  if (query.endDate) filter.endDate = query.endDate;
+  if (query.status) filter.status = query.status;
+
+  const actorUserId = new ObjectId(actor.userIdHex);
+
+  if (actor.role === "teacher") {
+    const teacher = await findTeacherByUserId(db, actorUserId);
+    if (!teacher) {
+      throw new AppError(404, "TEACHER_NOT_FOUND", "Profil guru untuk akun ini tidak ditemukan.");
+    }
+    const homeroomClasses = await findHomeroomClassesByTeacherId(db, teacher._id);
+    const homeroomClassIds = homeroomClasses.map((c) => c._id);
+
+    if (query.classId) {
+      const requestedClassId = new ObjectId(query.classId);
+      if (!homeroomClassIds.some((cid) => cid.equals(requestedClassId))) {
+        throw new AppError(
+          403,
+          "FORBIDDEN",
+          "Anda hanya dapat mengekspor absensi kelas yang Anda walikan."
+        );
+      }
+      filter.classIds = [requestedClassId];
+    } else {
+      filter.classIds = homeroomClassIds;
+    }
+  } else {
+    if (query.classId) {
+      filter.classId = new ObjectId(query.classId);
+    } else if (query.academicYearId) {
+      const { classes } = getTenantCollections(db);
+      const yearClasses = await classes
+        .find({ academicYearId: new ObjectId(query.academicYearId) }, { projection: { _id: 1 } })
+        .toArray();
+      filter.classIds = yearClasses.map((c) => c._id);
+    }
+  }
+
+  let items: WithId<AttendanceDoc>[] = [];
+  if (!filter.classIds || filter.classIds.length > 0) {
+    const result = await listAttendances(db, filter, { page: 1, limit: 10000 });
+    items = result.items;
+  }
+
+  const enriched = await enrichAttendances(db, items);
+  const rows = enriched.map((item, idx) => ({
+    No: idx + 1,
+    Tanggal: item.date,
+    NISN: item.student?.nisn ?? "",
+    Nama_Siswa: item.student?.name ?? "",
+    Kelas: item.class?.name ?? "",
+    Tingkat: item.class?.grade ?? "",
+    Status: item.status,
+    Dicatat_Oleh: item.recordedByUser?.name ?? item.recordedByUser?.identifier ?? "",
+  }));
+
+  const worksheet = XLSX.utils.json_to_sheet(
+    rows.length > 0
+      ? rows
+      : [
+          {
+            No: "",
+            Tanggal: "",
+            NISN: "",
+            Nama_Siswa: "",
+            Kelas: "",
+            Tingkat: "",
+            Status: "",
+            Dicatat_Oleh: "",
+          },
+        ]
+  );
+  const workbook = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(workbook, worksheet, "Rekap Absensi");
+
+  const dateSuffix = query.date ?? new Date().toISOString().slice(0, 10);
+  if (query.format === "csv") {
+    const csv = XLSX.utils.sheet_to_csv(worksheet);
+    return {
+      buffer: Buffer.from(csv, "utf-8"),
+      filename: `rekap-absensi-${dateSuffix}.csv`,
+      contentType: "text/csv; charset=utf-8",
+    };
+  }
+
+  const buffer = XLSX.write(workbook, { type: "buffer", bookType: "xlsx" }) as Buffer;
+  return {
+    buffer,
+    filename: `rekap-absensi-${dateSuffix}.xlsx`,
+    contentType:
+      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  };
 }

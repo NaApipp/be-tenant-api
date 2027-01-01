@@ -3,6 +3,7 @@ import { AppError } from "../../utils/errors";
 import { sendSuccess } from "../../utils/response";
 import {
   BulkUpsertAttendanceInput,
+  ExportAttendancesQuery,
   ListAttendancesQuery,
   UpdateAttendanceInput,
 } from "./attendances.schema";
@@ -34,6 +35,29 @@ export async function listController(
       query
     );
     sendSuccess(res, items, 200, meta);
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function exportController(
+  _req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const { db, userId, role } = getContext(res);
+    const query = res.locals.validatedQuery as ExportAttendancesQuery;
+    const { buffer, filename, contentType } =
+      await attendancesService.exportAttendancesFile(
+        db,
+        { userIdHex: userId, role },
+        query
+      );
+
+    res.setHeader("Content-Type", contentType);
+    res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
+    res.status(200).send(buffer);
   } catch (err) {
     next(err);
   }
