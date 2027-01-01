@@ -154,13 +154,32 @@ export const updateReportCardSettingsSchema = z.object({
   query: z.object({}).strict(),
   body: z
     .object({
+      academicYearId: objectIdStringSchema.optional(),
+      semester: semesterSchema.optional(),
       raporMode: reportCardModeSchema.optional(),
+      assessmentDeadline: z
+        .string()
+        .trim()
+        .regex(/^\d{4}-\d{2}-\d{2}$/, "assessmentDeadline harus berformat YYYY-MM-DD.")
+        .nullable()
+        .optional(),
       ...administrationFields,
     })
     .strict()
-    .refine((data) => Object.keys(data).length > 0, {
-      message: "Minimal satu field pengaturan harus diisi.",
-    }),
+    .refine(
+      (data) =>
+        data.raporMode !== undefined ||
+        data.assessmentDeadline !== undefined ||
+        data.endorsementPlace !== undefined ||
+        data.endorsementDate !== undefined ||
+        data.principalTitle !== undefined ||
+        data.principalName !== undefined ||
+        data.principalNip !== undefined ||
+        data.principalSignature !== undefined,
+      {
+        message: "Minimal satu field pengaturan harus diisi.",
+      }
+    ),
 });
 
 export const reportCardIdSchema = z.object({

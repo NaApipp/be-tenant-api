@@ -1136,6 +1136,7 @@ export async function getReportCardSettings(db: Db) {
   const settings = await findReportCardSettings(db);
   return {
     raporMode: settings?.raporMode ?? "semester",
+    assessmentDeadline: settings?.assessmentDeadline ?? null,
     ...formatAdministration(settings),
     updatedAt: settings?.updatedAt ?? null,
   };
@@ -1147,7 +1148,8 @@ export async function updateReportCardSettings(
   input: UpdateReportCardSettingsInput
 ) {
   const actorUserId = new ObjectId(actorUserIdHex);
-  const updated = await upsertReportCardSettings(db, input, actorUserId);
+  const { academicYearId: _ay, semester: _sem, ...settingsData } = input;
+  const updated = await upsertReportCardSettings(db, settingsData, actorUserId);
 
   await createAuditLog(
     db,
@@ -1158,6 +1160,7 @@ export async function updateReportCardSettings(
 
   return {
     raporMode: updated.raporMode ?? "semester",
+    assessmentDeadline: updated.assessmentDeadline ?? null,
     ...formatAdministration(updated),
     updatedAt: updated.updatedAt ?? null,
   };

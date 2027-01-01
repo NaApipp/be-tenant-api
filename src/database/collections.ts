@@ -330,6 +330,7 @@ export interface ReportCardDoc {
 export interface ReportCardSettingsDoc {
   _id?: ObjectId;
   raporMode?: ReportCardMode;
+  assessmentDeadline?: string | null; // YYYY-MM-DD
   endorsementPlace?: string;
   endorsementDate?: string;
   principalTitle?: string;
