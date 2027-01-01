@@ -20,6 +20,11 @@ import publicRouter from "../modules/public/public.routes";
 import schoolProfileRouter from "../modules/school-profile/school-profile.routes";
 import notificationsRouter from "../modules/notifications/notifications.routes";
 import monitoringRouter from "../modules/monitoring/monitoring.routes";
+import scheduleSettingsRouter from "../modules/schedule-settings/schedule-settings.routes";
+import roomsRouter from "../modules/rooms/rooms.routes";
+import promotionsRouter from "../modules/promotions/promotions.routes";
+import studentMutationsRouter from "../modules/student-mutations/student-mutations.routes";
+import expensesRouter from "../modules/expenses/expenses.routes";
 
 const apiV1Router = Router({ mergeParams: true });
 
@@ -45,5 +50,10 @@ apiV1Router.use("/public", publicRouter);
 apiV1Router.use("/school-profile", schoolProfileRouter);
 apiV1Router.use("/notifications", notificationsRouter);
 apiV1Router.use("/monitoring", monitoringRouter);
+apiV1Router.use("/schedule-settings", scheduleSettingsRouter);
+apiV1Router.use("/rooms", roomsRouter);
+apiV1Router.use("/promotions", promotionsRouter);
+apiV1Router.use("/student-mutations", studentMutationsRouter);
+apiV1Router.use("/expenses", expensesRouter);
 
 export default apiV1Router;
