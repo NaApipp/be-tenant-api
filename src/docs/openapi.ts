@@ -2658,6 +2658,17 @@ export const openApiSpec = {
           "409": { $ref: "#/components/responses/ConflictError" },
         },
       },
+      delete: {
+        tags: ["Accounts"],
+        summary: "Hapus permanen akun user (admin)",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ $ref: "#/components/parameters/SchoolSlug" }, { $ref: "#/components/parameters/ResourceId" }],
+        responses: {
+          "200": { description: "Akun berhasil dihapus" },
+          "400": { $ref: "#/components/responses/ValidationError" },
+          "404": { $ref: "#/components/responses/NotFoundError" },
+        },
+      },
     },
     "/api/v1/{schoolSlug}/accounts/{id}/reset-password": {
       post: {

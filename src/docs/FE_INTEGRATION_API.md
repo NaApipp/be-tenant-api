@@ -124,16 +124,24 @@ Role yang tersedia: `admin`, `principal`, `teacher`, `student`, plus endpoint `P
 | **Subjects** | `POST`, `PATCH`, `DELETE /subjects` | ✅ | ❌ | ❌ | ❌ | ❌ |
 | **Teachers** | `GET /teachers`, `GET /teachers/:id` | ✅ | ✅ | ❌ | ❌ | ❌ |
 | **Teachers** | `POST /teachers`, `PATCH`, `DELETE /teachers/:id`, `/teachers/import*`, `/teachers/bulk` | ✅ | ❌ | ❌ | ❌ | ❌ |
-| **Students** | `GET`, `POST`, `GET /:id`, `PATCH`, `DELETE /students` | ✅ | ❌ | ❌ | ❌ | ❌ |
+| **Students** | `GET /students/:id` | ✅ | ❌ | ✅ | ❌ | ❌ |
+| **Students** | `GET`, `POST`, `PATCH`, `DELETE /students` | ✅ | ❌ | ❌ | ❌ | ❌ |
 | **Students** | `POST\|PUT\|PATCH /:id/photo` (alias `/:id/pas-foto`) | ✅ | ❌ | ❌ | ✅ (miliknya) | ❌ |
 | **Classes** | `GET /classes`, `GET /classes/:id/students` | ✅ | ❌ | ✅ (wali/yg diajar) | ❌ | ❌ |
 | **Classes** | `POST`, `PATCH`, `DELETE /classes`, `PUT /:id/homeroom`, `POST /:id/students` | ✅ | ❌ | ❌ | ❌ | ❌ |
 | **Accounts** | `POST /accounts/admin` | ❌ | ❌ | ❌ | ❌ | ✅ (`super_service`) |
-| **Accounts** | `GET /accounts`, `POST /accounts/bulk`, `PATCH /accounts/:id`, `POST /accounts/:id/reset-password` | ✅ | ❌ | ❌ | ❌ | ❌ |
+| **Accounts** | `GET /accounts`, `POST /accounts/bulk`, `PATCH /accounts/:id`, `DELETE /accounts/:id`, `POST /accounts/:id/reset-password` | ✅ | ❌ | ❌ | ❌ | ❌ |
 | **Invoices** | `GET /invoices`, `GET /invoices/:id` | ✅ | ❌ | ❌ | ❌ | ❌ |
+| **Expenses** | `GET /expenses`, `GET /expenses/:id` | ✅ | ✅ | ❌ | ❌ | ❌ |
+| **Expenses** | `POST /expenses`, `PATCH /expenses/:id`, `DELETE /expenses/:id` | ✅ | ❌ | ❌ | ❌ | ❌ |
+| **Schedule Settings** | `GET /schedule-settings` | ✅ | ✅ | ✅ | ✅ | ❌ |
+| **Schedule Settings** | `PUT /schedule-settings` | ✅ | ❌ | ❌ | ❌ | ❌ |
+| **Rooms** | `GET /rooms` | ✅ | ✅ | ✅ | ✅ | ❌ |
+| **Rooms** | `POST /rooms`, `PATCH /rooms/:id`, `DELETE /rooms/:id` | ✅ | ❌ | ❌ | ❌ | ❌ |
 | **Schedules** | `GET /schedules` | ✅ (all) | ✅ (all) | ✅ (miliknya) | ✅ (kelasnya) | ❌ |
-| **Schedules** | `POST`, `PATCH`, `DELETE /schedules` | ✅ | ❌ | ❌ | ❌ | ❌ |
+| **Schedules** | `POST /schedules`, `POST /schedules/bulk`, `PATCH`, `DELETE /schedules` | ✅ | ❌ | ❌ | ❌ | ❌ |
 | **Attendances** | `GET /attendances` | ✅ (all) | ✅ (all) | ✅ (wali kelas) | ✅ (miliknya) | ❌ |
+| **Attendances** | `GET /attendances/export` | ✅ (all) | ✅ (all) | ✅ (wali kelas) | ❌ | ❌ |
 | **Attendances** | `POST /attendances`, `PATCH /attendances/:id` | ✅ | ❌ | ✅ (wali kelas) | ❌ | ❌ |
 | **Grades** | `GET /grades` | ✅ (all) | ✅ (all) | ✅ (yg diajar) | ✅ (miliknya) | ❌ |
 | **Grades** | `POST`, `PATCH`, `DELETE /grades` | ❌ | ❌ | ✅ (yg diajar) | ❌ | ❌ |
@@ -156,7 +164,10 @@ Role yang tersedia: `admin`, `principal`, `teacher`, `student`, plus endpoint `P
 | **Student Portal** | `GET /student/portal` | ❌ | ❌ | ❌ | ✅ | ❌ |
 | **Alumni** | `GET /alumni`, `GET /alumni/:studentId`, `GET /alumni/:studentId/certificate`, `GET\|POST /alumni/:studentId/print` | ✅ | ✅ | ❌ | ❌ | ❌ |
 | **Alumni** | `POST /alumni`, `PATCH /alumni/:studentId` | ✅ | ❌ | ❌ | ❌ | ❌ |
-| **Public Schedule** | `GET /public/schedule` | ✅ | ✅ | ✅ | ✅ | ✅ |
+| **Promotions** | `POST /promotions/batch` | ✅ | ❌ | ❌ | ❌ | ❌ |
+| **Student Mutations** | `GET /student-mutations` | ✅ | ✅ | ❌ | ❌ | ❌ |
+| **Student Mutations** | `POST /student-mutations`, `PATCH`, `DELETE /student-mutations/:id` | ✅ | ❌ | ❌ | ❌ | ❌ |
+| **Public** | `GET /public/schedule`, `GET /public/school-profile` | ✅ | ✅ | ✅ | ✅ | ✅ |
 
 ---
 
