@@ -102,40 +102,7 @@ export async function getAllAttendances(
 
   const actorUserId = new ObjectId(actor.userIdHex);
 
-  if (actor.role === "teacher") {
-    const teacher = await findTeacherByUserId(db, actorUserId);
-    if (!teacher) {
-      throw new AppError(404, "TEACHER_NOT_FOUND", "Profil guru untuk akun ini tidak ditemukan.");
-    }
-    const homeroomClasses = await findHomeroomClassesByTeacherId(db, teacher._id);
-    const homeroomClassIds = homeroomClasses.map((c) => c._id);
-
-    if (homeroomClassIds.length === 0) {
-      return {
-        items: [],
-        meta: { page: query.page, limit: query.limit, total: 0 },
-      };
-    }
-
-    if (query.classId) {
-      const requestedClassId = new ObjectId(query.classId);
-      const isHomeroom = homeroomClassIds.some((cid) => cid.equals(requestedClassId));
-      if (!isHomeroom) {
-        throw new AppError(
-          403,
-          "FORBIDDEN",
-          "Anda hanya dapat melihat absensi kelas yang Anda walikan."
-        );
-      }
-      filter.classIds = [requestedClassId];
-    } else {
-      filter.classIds = homeroomClassIds;
-    }
-
-    if (query.studentId) {
-      filter.studentId = new ObjectId(query.studentId);
-    }
-  } else if (actor.role === "student") {
+  if (actor.role === "student") {
     // Siswa hanya melihat data absensi miliknya sendiri
     const student = await findStudentByUserId(db, actorUserId);
     if (!student) {
@@ -153,7 +120,7 @@ export async function getAllAttendances(
       filter.classId = new ObjectId(query.classId);
     }
   } else {
-    // admin / principal
+    // admin / principal / teacher (termasuk guru non-wali kelas)
     if (query.classId) filter.classId = new ObjectId(query.classId);
     if (query.studentId) filter.studentId = new ObjectId(query.studentId);
   }
