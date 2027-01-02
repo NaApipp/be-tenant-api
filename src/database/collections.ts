@@ -223,12 +223,14 @@ export interface RoomDoc {
 }
 
 export type StudentMutationType = "masuk" | "keluar" | "pindah_kelas";
+export type StudentMutationStatus = "draft" | "pending" | "approved" | "rejected";
 
 export interface StudentMutationDoc {
   _id?: ObjectId;
   studentId: ObjectId;
   academicYearId?: ObjectId;
   type: StudentMutationType;
+  status?: StudentMutationStatus;
   mutationDate: string; // YYYY-MM-DD
   fromClassId?: ObjectId | null;
   toClassId?: ObjectId | null;
@@ -297,12 +299,16 @@ export interface JournalDoc {
   updatedAt?: Date;
 }
 
+export type AnnouncementStatus = "draft" | "published" | "archived";
+
 export interface AnnouncementDoc {
   _id?: ObjectId;
   title: string;
   content: string;
   targetRoles: UserRole[];
   targetClassIds?: ObjectId[];
+  status?: AnnouncementStatus;
+  readCount?: number;
   createdBy: ObjectId; // userId
   publishedAt: Date;
   createdAt?: Date;
@@ -439,17 +445,18 @@ export interface NotificationDoc {
   _id?: ObjectId;
   recipientUserId: ObjectId;
   senderUserId: ObjectId;
-  type: "report_card_notify";
+  type: "report_card_notify" | "announcement_notify";
   title: string;
   message: string;
   data?: {
-    classId: ObjectId;
-    className: string;
-    academicYearId: ObjectId;
-    academicYear: string;
-    semester: Semester;
+    classId?: ObjectId;
+    className?: string;
+    academicYearId?: ObjectId;
+    academicYear?: string;
+    semester?: Semester;
     subjectId?: ObjectId;
     subjectName?: string;
+    announcementId?: ObjectId;
   };
   isRead: boolean;
   readAt?: Date;

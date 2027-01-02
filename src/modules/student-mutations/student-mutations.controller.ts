@@ -5,6 +5,7 @@ import {
   CreateStudentMutationInput,
   ListStudentMutationsQuery,
   UpdateStudentMutationInput,
+  UpdateStudentMutationStatusInput,
 } from "./student-mutations.schema";
 import * as mutationsService from "./student-mutations.service";
 
@@ -82,6 +83,45 @@ export async function deleteController(
     const params = res.locals.validatedParams as { id: string };
     const result = await mutationsService.removeStudentMutation(db, params.id);
     sendSuccess(res, result);
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function updateStatusController(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const { db, userId } = getContext(res);
+    const params = res.locals.validatedParams as { id: string };
+    const updated = await mutationsService.changeStudentMutationStatus(
+      db,
+      userId,
+      params.id,
+      req.body as UpdateStudentMutationStatusInput
+    );
+    sendSuccess(res, updated);
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function printController(
+  _req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const { db } = getContext(res);
+    const params = res.locals.validatedParams as { id: string };
+    const data = await mutationsService.getStudentMutationPrintData(
+      db,
+      params.id,
+      res.locals.school
+    );
+    sendSuccess(res, data);
   } catch (err) {
     next(err);
   }

@@ -20,13 +20,14 @@ function formatNotification(doc: WithId<NotificationDoc>) {
     message: doc.message,
     data: doc.data
       ? {
-          classId: doc.data.classId.toHexString(),
-          className: doc.data.className,
-          academicYearId: doc.data.academicYearId.toHexString(),
-          academicYear: doc.data.academicYear,
-          semester: doc.data.semester,
+          classId: doc.data.classId?.toHexString() ?? null,
+          className: doc.data.className ?? null,
+          academicYearId: doc.data.academicYearId?.toHexString() ?? null,
+          academicYear: doc.data.academicYear ?? null,
+          semester: doc.data.semester ?? null,
           subjectId: doc.data.subjectId?.toHexString() ?? null,
           subjectName: doc.data.subjectName ?? null,
+          announcementId: doc.data.announcementId?.toHexString() ?? null,
         }
       : null,
     isRead: doc.isRead,

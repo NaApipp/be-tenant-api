@@ -1,5 +1,10 @@
 import { Db, ObjectId, WithId } from "mongodb";
-import { AnnouncementDoc, ClassDoc, UserRole } from "../../database/collections";
+import {
+  AnnouncementDoc,
+  AnnouncementStatus,
+  ClassDoc,
+  UserRole,
+} from "../../database/collections";
 import { AppError } from "../../utils/errors";
 import { parseObjectId } from "../../utils/objectId";
 import {
@@ -9,12 +14,14 @@ import {
   deleteAnnouncementById,
   findActiveAcademicYear,
   findAnnouncementById,
+  findAnnouncementRecipientUserIds,
   findClassesByAcademicYear,
   findClassesByIds,
   findHomeroomClass,
   findStudentClassIdForAcademicYear,
   findTaughtClassIds,
   findTeacherByUserId,
+  insertAnnouncementNotifications,
   listAnnouncements,
   updateAnnouncementById,
 } from "./announcements.repository";
@@ -51,6 +58,8 @@ function formatAnnouncement(
         : { id, name: null, grade: null, major: null };
     }),
     createdBy: doc.createdBy.toHexString(),
+    status: doc.status ?? "published",
+    readCount: doc.readCount ?? 0,
     publishedAt: doc.publishedAt,
     createdAt: doc.createdAt ?? null,
     updatedAt: doc.updatedAt ?? null,
@@ -417,4 +426,95 @@ export async function removeAnnouncement(
   );
 
   return { deleted: true };
+}
+
+export async function getAnnouncementDetail(db: Db, idParam: string) {
+  const id = parseObjectId(idParam, "id");
+  const doc = await findAnnouncementById(db, id);
+  if (!doc) {
+    throw new AppError(404, "ANNOUNCEMENT_NOT_FOUND", "Pengumuman tidak ditemukan.");
+  }
+
+  const classIds = doc.targetClassIds ?? [];
+  const classes = await findClassesByIds(db, classIds);
+  const classMap = new Map(classes.map((c) => [c._id.toHexString(), c]));
+
+  return formatAnnouncement(doc, classMap);
+}
+
+export async function changeAnnouncementStatus(
+  db: Db,
+  actorUserIdHex: string,
+  idParam: string,
+  status: AnnouncementStatus
+) {
+  const actorUserId = new ObjectId(actorUserIdHex);
+  const id = parseObjectId(idParam, "id");
+
+  const existing = await findAnnouncementById(db, id);
+  if (!existing) {
+    throw new AppError(404, "ANNOUNCEMENT_NOT_FOUND", "Pengumuman tidak ditemukan.");
+  }
+
+  const updated = await updateAnnouncementById(db, id, {
+    status,
+    ...(status === "published" ? { publishedAt: new Date() } : {}),
+  });
+  if (!updated) {
+    throw new AppError(404, "ANNOUNCEMENT_NOT_FOUND", "Pengumuman tidak ditemukan.");
+  }
+
+  await createAuditLog(
+    db,
+    actorUserId,
+    `announcement.${status === "published" ? "publish" : "archive"}`,
+    `announcement:${id.toHexString()}`
+  );
+
+  return {
+    id: updated._id.toHexString(),
+    status: updated.status ?? status,
+  };
+}
+
+export async function notifyAnnouncement(
+  db: Db,
+  actorUserIdHex: string,
+  idParam: string,
+  channels: Array<"in_app" | "wa" | "email"> = ["in_app"]
+) {
+  const actorUserId = new ObjectId(actorUserIdHex);
+  const id = parseObjectId(idParam, "id");
+
+  const existing = await findAnnouncementById(db, id);
+  if (!existing) {
+    throw new AppError(404, "ANNOUNCEMENT_NOT_FOUND", "Pengumuman tidak ditemukan.");
+  }
+
+  const uniqueChannels = Array.from(new Set(channels));
+  let sentCount = 0;
+
+  if (uniqueChannels.includes("in_app")) {
+    const recipients = await findAnnouncementRecipientUserIds(db, existing);
+    sentCount = await insertAnnouncementNotifications(
+      db,
+      existing,
+      actorUserId,
+      recipients
+    );
+  }
+
+  await createAuditLog(
+    db,
+    actorUserId,
+    "announcement.notify",
+    `announcement:${id.toHexString()}`
+  );
+
+  return {
+    announcementId: existing._id.toHexString(),
+    sentCount,
+    failedCount: 0,
+    channels: uniqueChannels,
+  };
 }

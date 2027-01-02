@@ -159,7 +159,7 @@
 ### 10. Attendances (`/attendances`)
 | Method | Endpoint | Auth / Role | Query / Aturan Penting |
 |---|---|---|---|
-| `GET` | `/attendances` | `admin`, `principal`, `teacher`, `student` | Query: `page`, `limit`, `classId`, `studentId`, `date`, `startDate`, `endDate`, `status`. `teacher` hanya kelas yang ia walikan; `student` hanya miliknya sendiri. |
+| `GET` | `/attendances` | `admin`, `principal`, `teacher`, `student` | Query: `page`, `limit`, `classId`, `studentId`, `date`, `startDate`, `endDate`, `status`. Semua `teacher` (termasuk non-wali kelas) dapat mengakses dan memfilter `classId`/`studentId` seperti `admin`/`principal`; `student` hanya miliknya sendiri. |
 | `GET` | `/attendances/export` | `admin`, `principal`, `teacher` | Ekspor rekap absensi ke file binary `.xlsx` atau `.csv` (`?format=xlsx\|csv`, default `xlsx`). Filter opsional: `classId`, `academicYearId`, `semester`, `date`, `startDate`, `endDate`, `status`. `teacher` hanya kelas yang ia walikan. |
 | `POST` | `/attendances` | `teacher` (wali kelas), `admin` | Input massal harian per kelas (`classId`, `date`, `records: [{ studentId, status }]`). Status: `hadir`, `izin`, `sakit`, `alpa`. Bersifat **upsert** (unik: `studentId + date`). `recordedBy` dari token. |
 | `PATCH` | `/attendances/:id` | `teacher` (wali kelas), `admin` | Koreksi `status` satu data absensi. |
@@ -199,10 +199,14 @@
 ### 13. Announcements (`/announcements`)
 | Method | Endpoint | Auth / Role | Query / Aturan Penting |
 |---|---|---|---|
-| `GET` | `/announcements` | Login (semua role) | Query: `page`, `limit`, `targetRole` (khusus `admin`/`principal`), `classId`, `search`. `teacher` melihat pengumuman untuk `teacher` atau yang dibuatnya sendiri (`createdBy`). `student` hanya melihat pengumuman global `student` atau yang menargetkan kelas aktifnya. |
+| `GET` | `/announcements` | Login (semua role) | Query: `page`, `limit`, `targetRole` (khusus `admin`/`principal`), `classId`, `search`. Mengembalikan `status` (`draft`\|`published`\|`archived`, default `published`) dan `readCount`. `teacher` melihat pengumuman untuk `teacher` atau yang dibuatnya sendiri (`createdBy`). `student` hanya melihat pengumuman global `student` atau yang menargetkan kelas aktifnya. |
 | `GET` | `/announcements/targets` | `admin`, `principal`, `teacher` | Mengembalikan daftar kelas tujuan yang diizinkan pada tahun ajaran aktif (`homeroomClass`, `taughtClasses`, `allowedClasses` dengan flag `isHomeroom`/`isTaught`) untuk dropdown FE. |
+| `GET` | `/announcements/:id` | Login (semua role) | Mengembalikan detail satu pengumuman lengkap beserta `targetClasses`, `status`, dan `readCount`. `404 ANNOUNCEMENT_NOT_FOUND` jika tidak ditemukan. |
 | `POST` | `/announcements` | `admin`, `principal`, `teacher` | Wajib `title`, `content`, opsional `publishedAt` (ISO datetime). Untuk `teacher`: wajib `targetClassIds` (hanya kelas yang diwalikan atau diampu pada tahun ajaran aktif) dan `targetRoles` otomatis `["student"]`. Untuk `admin`/`principal`: `targetClassIds` opsional; jika diisi tanpa `targetRoles`, default `["student"]`. `createdBy` dari token. |
 | `PATCH` | `/announcements/:id` | `admin`, `principal` | Ubah pengumuman (`title`, `content`, `targetRoles`, `targetClassIds`, `publishedAt`). |
+| `POST` | `/announcements/:id/publish` | `admin`, `principal` | Mengubah `status` pengumuman menjadi `published` dan memperbarui `publishedAt` ke waktu saat ini. Response: `{ id, status: "published" }`. |
+| `POST` | `/announcements/:id/archive` | `admin`, `principal` | Mengubah `status` pengumuman menjadi `archived`. Response: `{ id, status: "archived" }`. |
+| `POST` | `/announcements/:id/notify` | `admin`, `principal` | Body opsional: `{ channels: ["in_app" \| "wa" \| "email"] }` (default `["in_app"]`). Kanal `in_app` mengirim dokumen ke koleksi `notifications` (`type: "announcement_notify"`) untuk penerima sesuai `targetRoles`/`targetClassIds`; kanal `wa` & `email` masih stub. Response: `{ announcementId, sentCount, failedCount, channels }`. |
 | `DELETE` | `/announcements/:id` | `admin`, `principal` | Hapus pengumuman. |
 
 ### 14. Principal Dashboard (`/principal`)
@@ -235,7 +239,7 @@
 ### 18. School Profile (`/school-profile`)
 | Method | Endpoint | Auth / Role | Query / Aturan Penting |
 |---|---|---|---|
-| `GET` | `/school-profile` | `admin`, `principal`, `teacher`, `student`, `super_service` | Mengambil profil, NPSN, kop surat, & aset cetak sekolah (`npsn`, `fotoProfile`, `logo_sekolah`, `logoPemda`, `logoGaruda`, `logoTutWuriHandayani`, `nomenklaturKementerian`, `visi`, `misi`, `kopBaris1`, `kopBaris2`, `alamatLengkap`, `teleponEmailKop`, `schoolId`, `schoolName`). `logoGaruda`, `logoTutWuriHandayani`, dan `nomenklaturKementerian` memiliki nilai default dari backend. |
+| `GET` | `/school-profile` | Publik (tanpa login) | Mengambil profil, NPSN, kop surat, & aset cetak sekolah (`npsn`, `fotoProfile`, `logo_sekolah`, `logoPemda`, `logoGaruda`, `logoTutWuriHandayani`, `nomenklaturKementerian`, `visi`, `misi`, `kopBaris1`, `kopBaris2`, `alamatLengkap`, `teleponEmailKop`, `schoolId`, `schoolName`). `logoGaruda`, `logoTutWuriHandayani`, dan `nomenklaturKementerian` memiliki nilai default dari backend. Tidak memerlukan token. |
 | `PUT` | `/school-profile` | `super_service`, `admin`, `principal` | Upsert `npsn` (8 digit angka), `visi`, `misi`, `kopBaris1`, `kopBaris2`, `alamatLengkap`, `teleponEmailKop`, `logoGaruda` (URL/Base64/null), `logoTutWuriHandayani` (URL/Base64/null), `nomenklaturKementerian` (string/null). Minimal satu field wajib diisi. Isi `null`/`""` pada logo nasional/nomenklatur untuk reset ke default. |
 | `PATCH` | `/school-profile` | `super_service`, `admin`, `principal` | Alias `PUT /school-profile` untuk pembaruan parsial profil / kop surat / identitas cetak. |
 | `POST` | `/school-profile/foto` | `super_service`, `admin`, `principal` | Upload foto profil sekolah (`multipart/form-data`, field `fotoProfile` atau `file`, `.jpg`/`.jpeg`/`.png`/`.webp`, maks 2 MB), disimpan sebagai Data URL base64. |
@@ -278,8 +282,10 @@
 ### 22. Student Mutations (`/student-mutations`)
 | Method | Endpoint | Auth / Role | Query / Aturan Penting |
 |---|---|---|---|
-| `GET` | `/student-mutations` | `admin`, `principal` | List arsip mutasi siswa (`page`, `limit`, `studentId`, `academicYearId`, `type`: `masuk`\|`keluar`\|`pindah_kelas`, `startDate`, `endDate`, `search`). |
+| `GET` | `/student-mutations` | `admin`, `principal` | List arsip mutasi siswa (`page`, `limit`, `studentId`, `academicYearId`, `type`: `masuk`\|`keluar`\|`pindah_kelas`, `startDate`, `endDate`, `search`). Setiap item menyertakan `status` (`draft`\|`pending`\|`approved`\|`rejected`, default `pending`). |
+| `GET` | `/student-mutations/:id/print` | `admin`, `principal` | Mengembalikan payload JSON siap cetak surat mutasi A4: detail mutasi ditambah objek `school` (`name`, `npsn`, `logo_sekolah`, `logoPemda`, `kopBaris1`, `kopBaris2`, `alamatLengkap`, `teleponEmailKop`) dan `administration` (`principalName`, `principalNip`). |
 | `POST` | `/student-mutations` | `admin` | Catat mutasi siswa (`studentId`, `type`, `mutationDate`, opsional `academicYearId`, `fromClassId`, `toClassId`, `targetSchool`, `originSchool`, `letterNumber`, `reason`, `notes`). Otomatis sinkronkan `status` siswa/akun (`keluar` -> `inactive`, `masuk` -> `active`) dan `enrollments` (`pindah_kelas`/`masuk`). |
+| `PATCH` | `/student-mutations/:id/status` | `admin` | Perbarui `status` mutasi (`draft`\|`pending`\|`approved`\|`rejected`), opsional `letterNumber` & `notes`. Saat `status === "approved"`, otomatis menyinkronkan `students`/`users` (`keluar` -> `inactive`, `masuk` -> `active`) dan `enrollments` (`masuk`/`pindah_kelas`). |
 | `PATCH` | `/student-mutations/:id` | `admin` | Perbarui metadata mutasi (`mutationDate`, `targetSchool`, `originSchool`, `letterNumber`, `reason`, `notes`). |
 | `DELETE` | `/student-mutations/:id` | `admin` | Hapus arsip mutasi siswa. |
 

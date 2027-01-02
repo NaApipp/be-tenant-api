@@ -6,13 +6,17 @@ import {
   createController,
   deleteController,
   listController,
+  printController,
   updateController,
+  updateStatusController,
 } from "./student-mutations.controller";
 import {
   createStudentMutationSchema,
   deleteStudentMutationSchema,
   listStudentMutationsSchema,
+  printStudentMutationSchema,
   updateStudentMutationSchema,
+  updateStudentMutationStatusSchema,
 } from "./student-mutations.schema";
 
 const studentMutationsRouter = Router({ mergeParams: true });
@@ -30,6 +34,18 @@ studentMutationsRouter.post(
   requireRole("admin"),
   validate(createStudentMutationSchema),
   createController
+);
+studentMutationsRouter.get(
+  "/:id/print",
+  requireRole("admin", "principal"),
+  validate(printStudentMutationSchema),
+  printController
+);
+studentMutationsRouter.patch(
+  "/:id/status",
+  requireRole("admin"),
+  validate(updateStudentMutationStatusSchema),
+  updateStatusController
 );
 studentMutationsRouter.patch(
   "/:id",

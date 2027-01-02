@@ -168,7 +168,7 @@ export async function updateAnnouncementById(
   setFields: Partial<
     Pick<
       AnnouncementDoc,
-      "title" | "content" | "targetRoles" | "targetClassIds" | "publishedAt"
+      "title" | "content" | "targetRoles" | "targetClassIds" | "publishedAt" | "status"
     >
   >
 ): Promise<WithId<AnnouncementDoc> | null> {
@@ -199,4 +199,68 @@ export async function createAuditLog(
     target,
     createdAt: new Date(),
   });
+}
+
+export async function findAnnouncementRecipientUserIds(
+  db: Db,
+  announcement: WithId<AnnouncementDoc>
+): Promise<ObjectId[]> {
+  const { users, enrollments, students } = getTenantCollections(db);
+  const recipientSet = new Map<string, ObjectId>();
+
+  const targetClassIds = announcement.targetClassIds ?? [];
+  const roles = announcement.targetRoles ?? [];
+
+  if (targetClassIds.length > 0 && roles.includes("student")) {
+    const enrolled = await enrollments
+      .find({ classId: { $in: targetClassIds } }, { projection: { studentId: 1 } })
+      .toArray();
+    const studentIds = enrolled.map((e) => e.studentId);
+    if (studentIds.length > 0) {
+      const studentDocs = await students
+        .find({ _id: { $in: studentIds } }, { projection: { userId: 1 } })
+        .toArray();
+      for (const s of studentDocs) {
+        if (s.userId) recipientSet.set(s.userId.toHexString(), s.userId);
+      }
+    }
+  }
+
+  const nonClassRoles =
+    targetClassIds.length > 0 ? roles.filter((r) => r !== "student") : roles;
+  if (nonClassRoles.length > 0) {
+    const matchedUsers = await users
+      .find({ role: { $in: nonClassRoles }, status: "active" }, { projection: { _id: 1 } })
+      .toArray();
+    for (const u of matchedUsers) {
+      recipientSet.set(u._id.toHexString(), u._id);
+    }
+  }
+
+  return Array.from(recipientSet.values());
+}
+
+export async function insertAnnouncementNotifications(
+  db: Db,
+  announcement: WithId<AnnouncementDoc>,
+  senderUserId: ObjectId,
+  recipientUserIds: ObjectId[]
+): Promise<number> {
+  if (recipientUserIds.length === 0) return 0;
+  const { notifications } = getTenantCollections(db);
+  const now = new Date();
+  const docs = recipientUserIds.map((recipientUserId) => ({
+    recipientUserId,
+    senderUserId,
+    type: "announcement_notify" as const,
+    title: announcement.title,
+    message: announcement.content,
+    data: {
+      announcementId: announcement._id,
+    },
+    isRead: false,
+    createdAt: now,
+  }));
+  const result = await notifications.insertMany(docs);
+  return result.insertedCount;
 }

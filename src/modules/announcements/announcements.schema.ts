@@ -64,6 +64,30 @@ export const updateAnnouncementSchema = z.object({
     }),
 });
 
+export const getAnnouncementByIdSchema = z.object({
+  params: idParams,
+  query: z.object({}).strict(),
+});
+
+export const announcementActionSchema = z.object({
+  params: idParams,
+  query: z.object({}).strict(),
+});
+
+export const notifyAnnouncementSchema = z.object({
+  params: idParams,
+  query: z.object({}).strict(),
+  body: z
+    .object({
+      channels: z
+        .array(z.enum(["in_app", "wa", "email"]))
+        .min(1)
+        .default(["in_app"]),
+    })
+    .strict()
+    .optional(),
+});
+
 export const deleteAnnouncementSchema = z.object({
   params: idParams,
   query: z.object({}).strict(),
@@ -72,3 +96,4 @@ export const deleteAnnouncementSchema = z.object({
 export type ListAnnouncementsQuery = z.infer<typeof listAnnouncementsSchema>["query"];
 export type CreateAnnouncementInput = z.infer<typeof createAnnouncementSchema>["body"];
 export type UpdateAnnouncementInput = z.infer<typeof updateAnnouncementSchema>["body"];
+export type NotifyAnnouncementInput = z.infer<typeof notifyAnnouncementSchema>["body"];

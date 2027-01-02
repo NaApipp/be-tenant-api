@@ -18,6 +18,7 @@ const dateStringSchema = z
   .regex(/^\d{4}-\d{2}-\d{2}$/, "Format tanggal wajib YYYY-MM-DD.");
 
 export const mutationTypeSchema = z.enum(["masuk", "keluar", "pindah_kelas"]);
+export const mutationStatusSchema = z.enum(["draft", "pending", "approved", "rejected"]);
 
 export const listStudentMutationsSchema = z.object({
   params: tenantParams,
@@ -73,6 +74,23 @@ export const updateStudentMutationSchema = z.object({
     }),
 });
 
+export const updateStudentMutationStatusSchema = z.object({
+  params: idParams,
+  query: z.object({}).strict(),
+  body: z
+    .object({
+      status: mutationStatusSchema,
+      letterNumber: z.string().trim().max(100).nullable().optional(),
+      notes: z.string().trim().max(1000).nullable().optional(),
+    })
+    .strict(),
+});
+
+export const printStudentMutationSchema = z.object({
+  params: idParams,
+  query: z.object({}).strict(),
+});
+
 export const deleteStudentMutationSchema = z.object({
   params: idParams,
   query: z.object({}).strict(),
@@ -86,4 +104,7 @@ export type CreateStudentMutationInput = z.infer<
 >["body"];
 export type UpdateStudentMutationInput = z.infer<
   typeof updateStudentMutationSchema
+>["body"];
+export type UpdateStudentMutationStatusInput = z.infer<
+  typeof updateStudentMutationStatusSchema
 >["body"];
