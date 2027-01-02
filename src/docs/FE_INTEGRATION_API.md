@@ -140,7 +140,7 @@ Role yang tersedia: `admin`, `principal`, `teacher`, `student`, plus endpoint `P
 | **Rooms** | `POST /rooms`, `PATCH /rooms/:id`, `DELETE /rooms/:id` | ✅ | ❌ | ❌ | ❌ | ❌ |
 | **Schedules** | `GET /schedules` | ✅ (all) | ✅ (all) | ✅ (miliknya) | ✅ (kelasnya) | ❌ |
 | **Schedules** | `POST /schedules`, `POST /schedules/bulk`, `PATCH`, `DELETE /schedules` | ✅ | ❌ | ❌ | ❌ | ❌ |
-| **Attendances** | `GET /attendances` | ✅ (all) | ✅ (all) | ✅ (wali kelas) | ✅ (miliknya) | ❌ |
+| **Attendances** | `GET /attendances` | ✅ (all) | ✅ (all) | ✅ (all) | ✅ (miliknya) | ❌ |
 | **Attendances** | `GET /attendances/export` | ✅ (all) | ✅ (all) | ✅ (wali kelas) | ❌ | ❌ |
 | **Attendances** | `POST /attendances`, `PATCH /attendances/:id` | ✅ | ❌ | ✅ (wali kelas) | ❌ | ❌ |
 | **Grades** | `GET /grades` | ✅ (all) | ✅ (all) | ✅ (yg diajar) | ✅ (miliknya) | ❌ |
@@ -158,16 +158,18 @@ Role yang tersedia: `admin`, `principal`, `teacher`, `student`, plus endpoint `P
 | **Journals** | `POST`, `PATCH`, `DELETE /journals` | ❌ | ❌ | ✅ (miliknya) | ❌ | ❌ |
 | **Announcements** | `GET /announcements` | ✅ (all) | ✅ (all) | ✅ (miliknya + `teacher`) | ✅ (global + kelasnya) | ❌ |
 | **Announcements** | `GET /announcements/targets` | ✅ | ✅ | ✅ (wali kelas & pengampu) | ❌ | ❌ |
+| **Announcements** | `GET /announcements/:id` | ✅ | ✅ | ✅ | ✅ | ❌ |
 | **Announcements** | `POST /announcements` | ✅ | ✅ | ✅ (kelas yang diwali/diampu) | ❌ | ❌ |
+| **Announcements** | `POST /announcements/:id/publish`, `POST /announcements/:id/archive`, `POST /announcements/:id/notify` | ✅ | ✅ | ❌ | ❌ | ❌ |
 | **Announcements** | `PATCH`, `DELETE /announcements/:id` | ✅ | ✅ | ❌ | ❌ | ❌ |
 | **Principal** | `GET /principal/dashboard-summary` | ❌ | ✅ | ❌ | ❌ | ❌ |
 | **Student Portal** | `GET /student/portal` | ❌ | ❌ | ❌ | ✅ | ❌ |
 | **Alumni** | `GET /alumni`, `GET /alumni/:studentId`, `GET /alumni/:studentId/certificate`, `GET\|POST /alumni/:studentId/print` | ✅ | ✅ | ❌ | ❌ | ❌ |
 | **Alumni** | `POST /alumni`, `PATCH /alumni/:studentId` | ✅ | ❌ | ❌ | ❌ | ❌ |
 | **Promotions** | `POST /promotions/batch` | ✅ | ❌ | ❌ | ❌ | ❌ |
-| **Student Mutations** | `GET /student-mutations` | ✅ | ✅ | ❌ | ❌ | ❌ |
-| **Student Mutations** | `POST /student-mutations`, `PATCH`, `DELETE /student-mutations/:id` | ✅ | ❌ | ❌ | ❌ | ❌ |
-| **Public** | `GET /public/schedule`, `GET /public/school-profile` | ✅ | ✅ | ✅ | ✅ | ✅ |
+| **Student Mutations** | `GET /student-mutations`, `GET /student-mutations/:id/print` | ✅ | ✅ | ❌ | ❌ | ❌ |
+| **Student Mutations** | `POST /student-mutations`, `PATCH /student-mutations/:id/status`, `PATCH`, `DELETE /student-mutations/:id` | ✅ | ❌ | ❌ | ❌ | ❌ |
+| **Public** | `GET /public/schedule`, `GET /public/school-profile`, `GET /school-profile` | ✅ | ✅ | ✅ | ✅ | ✅ |
 
 ---
 
@@ -3175,6 +3177,8 @@ Meluluskan siswa secara manual (otomatis mengubah `students.status` dan `users.s
   }
   ```
   - Otomatis menyinkronkan status siswa & user (`keluar` -> `"inactive"`, `masuk` -> `"active"`) serta memperbarui `enrollments` bila `toClassId` diisi pada mutasi `masuk` / `pindah_kelas`.
+- **`PATCH /student-mutations/:id/status` (`admin`):** Body `{ status: "draft" | "pending" | "approved" | "rejected", letterNumber?, notes? }`. Saat `status === "approved"`, otomatis menyinkronkan `students`/`users` (`keluar` -> `"inactive"`, `masuk` -> `"active"`) dan `enrollments` (`masuk` / `pindah_kelas`).
+- **`GET /student-mutations/:id/print` (`admin`, `principal`):** Mengembalikan detail mutasi ditambah objek `school` (kop surat & logo) dan `administration` (`principalName`, `principalNip`) siap cetak A4.
 - **`PATCH /student-mutations/:id` & `DELETE /student-mutations/:id` (`admin`).**
 
 ---

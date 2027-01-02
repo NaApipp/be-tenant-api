@@ -2885,7 +2885,7 @@ export const openApiSpec = {
     "/api/v1/{schoolSlug}/attendances": {
       get: {
         tags: ["Attendances"],
-        summary: "List absensi siswa (admin, principal, teacher wali kelas, student)",
+        summary: "List absensi siswa (admin, principal, semua teacher, student)",
         security: [{ bearerAuth: [] }],
         parameters: [
           { $ref: "#/components/parameters/SchoolSlug" },
@@ -3829,6 +3829,29 @@ export const openApiSpec = {
       },
     },
     "/api/v1/{schoolSlug}/announcements/{id}": {
+      get: {
+        tags: ["Announcements"],
+        summary: "Detail pengumuman (login semua role)",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ $ref: "#/components/parameters/SchoolSlug" }, { $ref: "#/components/parameters/ResourceId" }],
+        responses: {
+          "200": {
+            description: "Detail pengumuman beserta status dan readCount",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    success: { type: "boolean", example: true },
+                    data: { $ref: "#/components/schemas/AnnouncementDto" },
+                  },
+                },
+              },
+            },
+          },
+          "404": { $ref: "#/components/responses/NotFoundError" },
+        },
+      },
       patch: {
         tags: ["Announcements"],
         summary: "Ubah pengumuman (admin, principal)",
@@ -3864,6 +3887,121 @@ export const openApiSpec = {
         parameters: [{ $ref: "#/components/parameters/SchoolSlug" }, { $ref: "#/components/parameters/ResourceId" }],
         responses: {
           "200": { description: "Pengumuman dihapus", content: { "application/json": { schema: { $ref: "#/components/schemas/DeleteResult" } } } },
+          "404": { $ref: "#/components/responses/NotFoundError" },
+        },
+      },
+    },
+    "/api/v1/{schoolSlug}/announcements/{id}/publish": {
+      post: {
+        tags: ["Announcements"],
+        summary: "Publish pengumuman (admin, principal)",
+        description: "Mengubah status pengumuman menjadi `published` dan memperbarui `publishedAt` ke waktu saat ini.",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ $ref: "#/components/parameters/SchoolSlug" }, { $ref: "#/components/parameters/ResourceId" }],
+        responses: {
+          "200": {
+            description: "Status pengumuman diperbarui ke published",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    success: { type: "boolean", example: true },
+                    data: {
+                      type: "object",
+                      properties: {
+                        id: { type: "string" },
+                        status: { type: "string", example: "published" },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+          "404": { $ref: "#/components/responses/NotFoundError" },
+        },
+      },
+    },
+    "/api/v1/{schoolSlug}/announcements/{id}/archive": {
+      post: {
+        tags: ["Announcements"],
+        summary: "Arsipkan pengumuman (admin, principal)",
+        description: "Mengubah status pengumuman menjadi `archived`.",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ $ref: "#/components/parameters/SchoolSlug" }, { $ref: "#/components/parameters/ResourceId" }],
+        responses: {
+          "200": {
+            description: "Status pengumuman diperbarui ke archived",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    success: { type: "boolean", example: true },
+                    data: {
+                      type: "object",
+                      properties: {
+                        id: { type: "string" },
+                        status: { type: "string", example: "archived" },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+          "404": { $ref: "#/components/responses/NotFoundError" },
+        },
+      },
+    },
+    "/api/v1/{schoolSlug}/announcements/{id}/notify": {
+      post: {
+        tags: ["Announcements"],
+        summary: "Kirim notifikasi pengumuman (admin, principal)",
+        description: "Kanal `in_app` mengirim dokumen ke koleksi `notifications` (`type: announcement_notify`). Kanal `wa` dan `email` saat ini masih stub.",
+        security: [{ bearerAuth: [] }],
+        parameters: [{ $ref: "#/components/parameters/SchoolSlug" }, { $ref: "#/components/parameters/ResourceId" }],
+        requestBody: {
+          required: false,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                properties: {
+                  channels: {
+                    type: "array",
+                    items: { type: "string", enum: ["in_app", "wa", "email"] },
+                    default: ["in_app"],
+                  },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          "200": {
+            description: "Hasil pengiriman notifikasi",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    success: { type: "boolean", example: true },
+                    data: {
+                      type: "object",
+                      properties: {
+                        announcementId: { type: "string" },
+                        sentCount: { type: "integer" },
+                        failedCount: { type: "integer" },
+                        channels: { type: "array", items: { type: "string" } },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
           "404": { $ref: "#/components/responses/NotFoundError" },
         },
       },
@@ -4675,9 +4813,8 @@ export const openApiSpec = {
     "/api/v1/{schoolSlug}/school-profile": {
       get: {
         tags: ["School Profile"],
-        summary: "Ambil profil sekolah (fotoProfile, visi, misi)",
-        description: "Memerlukan Bearer token tenant dengan schoolId yang cocok dengan schoolSlug (role admin, principal, teacher, atau student), atau token `super_service`.",
-        security: [{ bearerAuth: [] }],
+        summary: "Ambil profil sekolah publik (fotoProfile, visi, misi, logo)",
+        description: "Endpoint publik (tidak memerlukan Bearer token). Mengembalikan profil sekolah termasuk `visi`, `misi`, `logo_sekolah`, kop surat, dan aset cetak.",
         parameters: [{ $ref: "#/components/parameters/SchoolSlug" }],
         responses: {
           "200": {
@@ -5438,6 +5575,54 @@ export const openApiSpec = {
         ],
         responses: {
           "200": { description: "Mutasi siswa dihapus" },
+        },
+      },
+    },
+    "/api/v1/{schoolSlug}/student-mutations/{id}/status": {
+      patch: {
+        tags: ["Student Mutations"],
+        summary: "Ubah status mutasi siswa (admin)",
+        description: "Saat `status === 'approved'`, otomatis menyinkronkan `students`/`users` (`keluar` -> inactive, `masuk` -> active) dan `enrollments` (`masuk`/`pindah_kelas`).",
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { $ref: "#/components/parameters/SchoolSlug" },
+          { $ref: "#/components/parameters/ResourceId" },
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["status"],
+                properties: {
+                  status: { type: "string", enum: ["draft", "pending", "approved", "rejected"] },
+                  letterNumber: { type: "string", nullable: true },
+                  notes: { type: "string", nullable: true },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          "200": { description: "Status mutasi siswa diperbarui" },
+          "404": { $ref: "#/components/responses/NotFoundError" },
+        },
+      },
+    },
+    "/api/v1/{schoolSlug}/student-mutations/{id}/print": {
+      get: {
+        tags: ["Student Mutations"],
+        summary: "Data cetak surat mutasi siswa A4 (admin, principal)",
+        description: "Mengembalikan detail mutasi ditambah objek `school` (kop surat & logo) dan `administration` (nama & NIP kepala sekolah).",
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { $ref: "#/components/parameters/SchoolSlug" },
+          { $ref: "#/components/parameters/ResourceId" },
+        ],
+        responses: {
+          "200": { description: "Payload JSON siap cetak surat mutasi" },
+          "404": { $ref: "#/components/responses/NotFoundError" },
         },
       },
     },
