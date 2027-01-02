@@ -66,7 +66,7 @@ function schoolProfileWriteAuthMiddleware(
 
 schoolProfileRouter.get(
   "/",
-  schoolProfileReadAuthMiddleware,
+  // schoolProfileReadAuthMiddleware,
   validate(schoolProfileParamsSchema),
   getSchoolProfileController
 );
